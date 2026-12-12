@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+**/dist
+**/.vite
+.git
+.github
+data
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+coverage
