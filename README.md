@@ -132,7 +132,13 @@ Uses [deploy/docker-compose.aws.yml](deploy/docker-compose.aws.yml) + Caddy (`de
 ./deploy/aws-deploy.sh <EC2_PUBLIC_IP> ~/.ssh/meepletable-key.pem
 ```
 
-### 6. Self-Hosted Docker / Docker Compose
+### 6. CI/CD & Auto-Deploy (GitHub Actions)
+
+- **Pull Requests & Pushes to `main`:** `.github/workflows/ci.yml` runs `pnpm build`, `pnpm typecheck`, and all 78 workspace tests (`verify` job).
+- **Auto-Deploy (`main` + manual `workflow_dispatch`):** After `verify` passes, the `deploy` job automatically snapshots a hot SQLite backup (`pre-deploy-<sha>.sqlite` in `/opt/meepletable/backups`), tags the previous Docker image for rollback, streams `HEAD` over SSH into `/opt/meepletable/app`, rebuilds the stack, verifies `GET /api/health` (`"ok":true` & `"gamesCount":8`), and automatically rolls back if health checks fail.
+- **Automated Maintenance:** `.github/dependabot.yml` checks `npm` and `github-actions` updates weekly, while `/etc/cron.d/meepletable-backup` (daily) and `/etc/cron.d/meepletable-docker-prune` (weekly) back up SQLite and prune stale Docker images on EC2.
+
+### 7. Self-Hosted Docker / Docker Compose
 
 ```bash
 docker compose up --build -d
