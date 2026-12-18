@@ -39,7 +39,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://13-233-74-249.sslip.io
+      url: https://meepletable.duckdns.org
     steps:
       - uses: actions/checkout@v4
 
