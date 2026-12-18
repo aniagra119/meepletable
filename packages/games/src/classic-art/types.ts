@@ -26,6 +26,7 @@ export interface PlacedBet {
   exhibition: ExhibitionId;
   slotId: BetSlotId;
   isHighRisk: boolean;
+  multiplier?: 1 | 2 | 3;
 }
 
 export interface ClassicArtMoveRecord {
@@ -37,7 +38,13 @@ export interface ClassicArtMoveRecord {
   playerColor: string;
   kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'NEXT_SEASON';
   cardsPlayed: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
-  betPlaced: { exhibition: ExhibitionId; slotId: BetSlotId; isHighRisk: boolean } | null;
+  betPlaced: {
+    exhibition: ExhibitionId;
+    slotId: BetSlotId;
+    isHighRisk: boolean;
+    multiplier?: 1 | 2 | 3;
+  } | null;
+  discardedHidden?: boolean;
 }
 
 export interface ClassicArtPlayerState {
@@ -49,6 +56,8 @@ export interface ClassicArtPlayerState {
   tokensRemaining: number;
   highRiskAvailable: boolean;
   hasResolvedHighRisk: boolean;
+  hasDoubleChip?: boolean;
+  doubleChipAvailable?: boolean;
   prestige: number;
   lastSeasonDelta: number;
 }
@@ -79,12 +88,14 @@ export type ClassicArtAction =
       type: 'PLACE_HIGH_RISK';
       exhibition: ExhibitionId;
       slotId: BetSlotId;
+      useDoubleChip?: boolean;
     }
   | { type: 'SKIP_HIGH_RISK' }
   | {
       type: 'PLAY_TURN';
-      cardIds: string[]; // 2 cards (or 1 if hand has 1)
-      bet?: { exhibition: ExhibitionId; slotId: BetSlotId };
+      cardIds: string[]; // 2 cards (on final 3-card turn, remaining 1 card is discarded hidden)
+      discardCardId?: string;
+      bet?: { exhibition: ExhibitionId; slotId: BetSlotId; useDoubleChip?: boolean };
     }
   | { type: 'NEXT_SEASON' };
 
@@ -99,6 +110,8 @@ export interface ClassicArtView {
     tokensRemaining: number;
     highRiskAvailable: boolean;
     hasResolvedHighRisk: boolean;
+    hasDoubleChip: boolean;
+    doubleChipAvailable: boolean;
     prestige: number;
     lastSeasonDelta: number;
   }>;

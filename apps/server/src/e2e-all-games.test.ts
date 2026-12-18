@@ -236,8 +236,10 @@ function pickActionFromView(gameId: string, view: Record<string, any>, viewerId:
     case 'classic-art': {
       if (view.phase === 'HIGH_RISK_BET') return { type: 'SKIP_HIGH_RISK' };
       if (view.phase === 'SEASON_SUMMARY') return { type: 'NEXT_SEASON' };
-      const played = (me.hand as Array<any>).slice(0, Math.min(2, me.hand.length)).map((c) => c.id);
-      return { type: 'PLAY_TURN', cardIds: played };
+      const hand = me.hand as Array<any>;
+      const played = hand.slice(0, Math.min(2, hand.length)).map((c) => c.id);
+      const discardCardId = hand.length === 3 ? hand[2]?.id : undefined;
+      return { type: 'PLAY_TURN', cardIds: played, ...(discardCardId ? { discardCardId } : {}) };
     }
 
     case 'skull-king': {

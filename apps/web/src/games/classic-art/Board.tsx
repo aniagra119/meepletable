@@ -24,24 +24,27 @@ const EX_ORDER: Record<ExhibitionId, number> = {
 };
 
 function formatCompactMove(m: ClassicArtMoveRecord): string {
-  if (m.kind === 'SKIP_HIGH_RISK') return 'Skipped 2× bet';
+  if (m.kind === 'SKIP_HIGH_RISK') return 'Skipped opening bet';
   if (m.kind === 'PLACE_HIGH_RISK' && m.betPlaced) {
     const ex = EX_META.find((e) => e.id === m.betPlaced!.exhibition);
     const sl = BET_SLOTS.find((s) => s.id === m.betPlaced!.slotId);
-    return `2× ${ex?.short ?? m.betPlaced.exhibition} [${sl?.label ?? m.betPlaced.slotId}]`;
+    const mult = m.betPlaced.multiplier ?? 2;
+    return `${mult}× ${ex?.short ?? m.betPlaced.exhibition} [${sl?.label ?? m.betPlaced.slotId}]`;
   }
   const cardParts = m.cardsPlayed.map((c) => {
     const ex = EX_META.find((e) => e.id === c.exhibition);
     return `${c.value > 0 ? '+1' : '−1'} ${ex?.short ?? c.exhibition}`;
   });
+  const discardPart = m.discardedHidden ? ' · Discarded 1' : '';
   const betPart = m.betPlaced
     ? (() => {
         const ex = EX_META.find((e) => e.id === m.betPlaced!.exhibition);
         const sl = BET_SLOTS.find((s) => s.id === m.betPlaced!.slotId);
-        return ` · Bet ${ex?.short ?? m.betPlaced.exhibition} [${sl?.label ?? m.betPlaced.slotId}]`;
+        const mult = m.betPlaced.multiplier ?? 1;
+        return ` · ${mult === 2 ? '2× ' : ''}Bet ${ex?.short ?? m.betPlaced.exhibition} [${sl?.label ?? m.betPlaced.slotId}]`;
       })()
     : '';
-  return `${cardParts.join(', ')}${betPart}`;
+  return `${cardParts.join(', ')}${discardPart}${betPart}`;
 }
 
 export function ClassicArtBoard({
@@ -59,10 +62,13 @@ export function ClassicArtBoard({
   const [expandedEx, setExpandedEx] = useState<ExhibitionId | null>(null);
   const [hoveredEx, setHoveredEx] = useState<ExhibitionId | null>(null);
   const [showMoveTrail, setShowMoveTrail] = useState(false);
+  const [highRiskUseDouble, setHighRiskUseDouble] = useState(false);
+  const [betUseDouble, setBetUseDouble] = useState(false);
 
   const me = (viewerId ? view.players.find((p) => p.id === viewerId) : null) ?? view.players[0]!;
   const hand = me.hand ?? [];
   const needCards = Math.min(2, hand.length);
+  const isFinalRound = view.phase === 'SEASON_PLAY' && hand.length <= 3;
 
   // Audio feedback when season closes
   const prevPhaseRef = useRef(view.phase);
@@ -80,7 +86,23 @@ export function ClassicArtBoard({
   useEffect(() => {
     setSelectedCards([]);
     setSelectedBet(null);
+    setBetUseDouble(false);
+    setHighRiskUseDouble(false);
   }, [view.seasonNumber, view.phase, view.currentPlayerId]);
+
+  useEffect(() => {
+    if (!me.doubleChipAvailable) {
+      setHighRiskUseDouble(false);
+      setBetUseDouble(false);
+    }
+  }, [me.doubleChipAvailable]);
+
+  useEffect(() => {
+    if (isFinalRound) {
+      setSelectedBet(null);
+      setBetUseDouble(false);
+    }
+  }, [isFinalRound]);
 
   const seatColors = useMemo(() => buildSeatColorMap(view.players), [view.players]);
 
@@ -271,8 +293,11 @@ export function ClassicArtBoard({
                         }`}
                       />
                     ))}
-                    {p.highRiskAvailable && (
-                      <span className="ml-1 px-1 rounded bg-amber-400/25 border border-amber-300/60 font-mono font-black text-[8.5px] text-amber-200">
+                    {p.doubleChipAvailable && (
+                      <span
+                        title="Double Chip available (2× on regular bet, or 3× Triple on Opening Bet)"
+                        className="ml-1 px-1 rounded bg-amber-400/25 border border-amber-300/60 font-mono font-black text-[8.5px] text-amber-200"
+                      >
                         2×
                       </span>
                     )}
@@ -341,7 +366,7 @@ export function ClassicArtBoard({
                   </span>
 
                   {m.kind === 'SKIP_HIGH_RISK' && (
-                    <span className="text-amber-200/75 font-mono">Skipped 2× bet</span>
+                    <span className="text-amber-200/75 font-mono">Skipped opening bet</span>
                   )}
 
                   {m.cardsPlayed.map((c) => {
@@ -356,13 +381,20 @@ export function ClassicArtBoard({
                     );
                   })}
 
+                  {m.discardedHidden && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-rose-950/80 border border-rose-400/50 font-mono font-bold text-[10px] text-rose-200">
+                      1 hidden discard
+                    </span>
+                  )}
+
                   {m.betPlaced &&
                     (() => {
                       const ex = EX_META.find((e) => e.id === m.betPlaced!.exhibition)!;
                       const sl = BET_SLOTS.find((s) => s.id === m.betPlaced!.slotId)!;
+                      const mult = m.betPlaced.multiplier ?? (m.betPlaced.isHighRisk ? 2 : 1);
                       return (
                         <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/60 font-mono font-bold text-[10px] text-amber-200">
-                          {m.betPlaced!.isHighRisk ? '2× Bet' : 'Bet'} {ex.short} [{sl.label}]
+                          {mult === 3 ? '3× Triple' : mult === 2 ? '2× Bet' : 'Bet'} {ex.short} [{sl.label}]
                         </span>
                       );
                     })()}
@@ -386,31 +418,87 @@ export function ClassicArtBoard({
         )}
       </section>
 
-      {/* 3. HIGH-RISK 2X OPENING PHASE BANNER */}
+      {/* 3. HIGH-RISK 2X / TRIPLE 3X OPENING PHASE BANNER */}
       {view.phase === 'HIGH_RISK_BET' && (
-        <section className="rounded-2xl bg-[#27121b]/95 border-2 border-amber-400/75 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xl">
-          <div className="text-xs">
-            <span className="font-display font-bold text-amber-300 mr-1.5">
-              Opening 2× High-Risk Wager (Season {view.seasonNumber}/{view.totalSeasons}):
+        <section className="rounded-2xl bg-[#27121b]/95 border-2 border-amber-400/75 px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-xl">
+          <div className="text-xs space-y-0.5">
+            <div>
+              <span className="font-display font-bold text-amber-300 mr-1.5">
+                Opening High-Risk Wager (Season {view.seasonNumber}/{view.totalSeasons}):
+              </span>
+              <span className="text-amber-100/90">
+                {!me.hasResolvedHighRisk && isYourTurn
+                  ? `Choose ${highRiskUseDouble ? '3× TRIPLE Bet (uses Double chip)' : '2× High-Risk (Standard chip)'}, then tap an open gallery slot below — or skip.`
+                  : 'Waiting for other curators to place or skip their opening wager…'}
+              </span>
+            </div>
+          </div>
+
+          {!me.hasResolvedHighRisk && isYourTurn && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playChipPlace();
+                  setHighRiskUseDouble(false);
+                }}
+                className={`h-8 px-3 rounded-xl font-bold text-xs border transition cursor-pointer ${
+                  !highRiskUseDouble
+                    ? 'bg-amber-300 text-[#221405] border-white shadow'
+                    : 'bg-black/35 text-amber-100 border-amber-300/40 hover:border-amber-200'
+                }`}
+              >
+                2× High-Risk (1× Chip)
+              </button>
+
+              {me.doubleChipAvailable && me.tokensRemaining > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playChipPlace();
+                    setHighRiskUseDouble(true);
+                  }}
+                  className={`h-8 px-3 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
+                    highRiskUseDouble
+                      ? 'bg-gradient-to-r from-amber-300 to-yellow-200 text-[#221405] border-white ring-2 ring-amber-200/70 shadow-md'
+                      : 'bg-purple-950/75 text-amber-200 border-amber-300/60 hover:border-amber-200'
+                  }`}
+                >
+                  3× TRIPLE BET ★ (Double Chip)
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedBet(null);
+                  sendAction({ type: 'SKIP_HIGH_RISK' }, 'chip');
+                }}
+                className="h-8 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold text-xs border border-white/20 cursor-pointer"
+              >
+                Skip Opening Bet
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* FINAL ROUND BANNER (3 cards left -> hang 2 + discard 1 hidden, no betting!) */}
+      {isFinalRound && (
+        <section className="rounded-2xl bg-[#2c101b]/95 border-2 border-rose-400/75 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-lg text-xs">
+          <div>
+            <span className="font-display font-bold text-rose-200 mr-1.5">
+              🔒 Final Round (Season {view.seasonNumber}/{view.totalSeasons}) — Betting Closed!
             </span>
             <span className="text-amber-100/90">
-              {!me.hasResolvedHighRisk && isYourTurn
-                ? 'Tap any empty slot on the 5-column museum board below to double its Prestige payout, or skip.'
-                : 'Waiting for other curators to place or skip their opening 2× wager…'}
+              {isYourTurn
+                ? 'Pick 2 artworks to hang into the gallery; your remaining 1 card will be discarded face-down.'
+                : 'Curators are hanging their final 2 artworks and discarding 1 hidden.'}
             </span>
           </div>
-          {!me.hasResolvedHighRisk && isYourTurn && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedBet(null);
-                sendAction({ type: 'SKIP_HIGH_RISK' }, 'chip');
-              }}
-              className="h-8 px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#221405] font-extrabold text-xs shadow shrink-0 cursor-pointer"
-            >
-              Skip 2× Bet
-            </button>
-          )}
+          <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-300/50 font-mono text-[10.5px] text-rose-200">
+            No Bets Allowed
+          </span>
         </section>
       )}
 
@@ -585,14 +673,18 @@ export function ClassicArtBoard({
                         isYourTurn &&
                         me.tokensRemaining > 0 &&
                         ((view.phase === 'HIGH_RISK_BET' && !me.hasResolvedHighRisk) ||
-                          view.phase === 'SEASON_PLAY');
+                          (view.phase === 'SEASON_PLAY' && !isFinalRound));
 
-                      const effectivePts =
-                        view.phase === 'HIGH_RISK_BET' ? sl.pts * 2 : sl.pts;
+                      const openMult =
+                        view.phase === 'HIGH_RISK_BET' ? (highRiskUseDouble ? 3 : 2) : 1;
+                      const effectivePts = sl.pts * openMult;
+                      const occMult = occupant
+                        ? (occupant.multiplier ?? (occupant.isHighRisk ? 2 : 1))
+                        : 1;
                       const outcomePts =
                         isSeasonScored && occupant
                           ? isCurrentNet
-                            ? sl.pts * (occupant.isHighRisk ? 2 : 1)
+                            ? sl.pts * occMult
                             : 0
                           : null;
 
@@ -621,12 +713,18 @@ export function ClassicArtBoard({
                                     type: 'PLACE_HIGH_RISK',
                                     exhibition: ex.id,
                                     slotId: sl.id,
+                                    ...(highRiskUseDouble ? { useDoubleChip: true } : {}),
                                   },
                                   'chip',
                                 );
                               } else {
                                 playChipPlace();
-                                setSelectedBet(isPicked ? null : { exhibition: ex.id, slotId: sl.id });
+                                if (isPicked) {
+                                  setSelectedBet(null);
+                                  setBetUseDouble(false);
+                                } else {
+                                  setSelectedBet({ exhibition: ex.id, slotId: sl.id });
+                                }
                               }
                             }}
                             className={`w-full min-h-[44px] rounded-xl border-2 px-2 py-1 flex items-center justify-between gap-1.5 transition ${
@@ -671,7 +769,9 @@ export function ClassicArtBoard({
                                 >
                                   {effectivePts}★
                                   {view.phase === 'HIGH_RISK_BET' && (
-                                    <span className="ml-0.5 text-[8.5px] opacity-80">(2×)</span>
+                                    <span className="ml-0.5 text-[8.5px] opacity-85">
+                                      ({openMult}×)
+                                    </span>
                                   )}
                                 </span>
                                 {isProjectedNet && hintsEnabled ? (
@@ -701,6 +801,7 @@ export function ClassicArtBoard({
                                 name={owner.name}
                                 color={ownerColor}
                                 isHighRisk={occupant.isHighRisk}
+                                multiplier={occMult as 1 | 2 | 3}
                                 isNew={isNewBet}
                                 outcomePts={outcomePts}
                               />
@@ -743,7 +844,9 @@ export function ClassicArtBoard({
             </span>
             <span className="text-[11px] text-pink-200/80">
               {view.phase === 'SEASON_PLAY' && isYourTurn
-                ? `Pick ${needCards} artwork(s) · Tap any open board slot above to place a chip · ↻ for catalog counts`
+                ? isFinalRound
+                  ? 'Final Round: pick 2 artworks to hang; your last 1 card will be discarded hidden!'
+                  : `Pick ${needCards} artwork(s) · Tap any open board slot above to place a chip · ↻ for catalog counts`
                 : 'Hover a card to spotlight its gallery column · Tap ↻ for catalog counts'}
             </span>
           </div>
@@ -754,6 +857,11 @@ export function ClassicArtBoard({
                 key={card.id}
                 card={card}
                 selected={selectedCards.includes(card.id)}
+                willBeDiscarded={
+                  isFinalRound &&
+                  selectedCards.length === needCards &&
+                  !selectedCards.includes(card.id)
+                }
                 disabled={!isYourTurn || view.phase !== 'SEASON_PLAY'}
                 exhibitedCards={view.gallery[card.exhibition].cards}
                 handCards={hand}
@@ -785,20 +893,48 @@ export function ClassicArtBoard({
                   </span>
                 );
               })}
+              {isFinalRound && selectedCards.length === needCards && hand.length === 3 && (
+                <span className="px-1.5 py-0.5 rounded bg-rose-950/90 border border-rose-400/60 font-mono text-[10px] text-rose-200">
+                  + 1 Hidden Discard
+                </span>
+              )}
             </div>
-            <div className="text-amber-100/85 truncate flex items-center gap-2">
-              {selectedBet && selectedBetEx && selectedBetSlot ? (
+            <div className="text-amber-100/85 flex flex-wrap items-center gap-2">
+              {isFinalRound ? (
+                <span className="text-rose-200">
+                  🔒 Final round — betting closed (remaining card discarded face-down)
+                </span>
+              ) : selectedBet && selectedBetEx && selectedBetSlot ? (
                 <>
                   <span>
-                    Bet Chip: <strong>{selectedBetEx.name}</strong> on{' '}
-                    <strong>[{selectedBetSlot.label}]</strong> ({selectedBetSlot.pts}★)
+                    Bet: <strong>{selectedBetEx.name}</strong> [{selectedBetSlot.label}] (
+                    {selectedBetSlot.pts * (betUseDouble ? 2 : 1)}★)
                   </span>
+                  {me.doubleChipAvailable && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playChipPlace();
+                        setBetUseDouble((d) => !d);
+                      }}
+                      className={`px-2 py-0.5 rounded-md font-mono font-extrabold text-[10.5px] border cursor-pointer ${
+                        betUseDouble
+                          ? 'bg-amber-300 text-[#221405] border-white'
+                          : 'bg-white/10 text-amber-200 border-amber-300/50'
+                      }`}
+                    >
+                      {betUseDouble ? '2× Double ON' : 'Use 2× Double'}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setSelectedBet(null)}
+                    onClick={() => {
+                      setSelectedBet(null);
+                      setBetUseDouble(false);
+                    }}
                     className="text-pink-300 hover:text-white underline text-[11px] shrink-0 cursor-pointer"
                   >
-                    Clear Bet
+                    Clear
                   </button>
                 </>
               ) : (
@@ -811,20 +947,32 @@ export function ClassicArtBoard({
             type="button"
             disabled={selectedCards.length !== needCards}
             onClick={() => {
+              const discardCardId =
+                isFinalRound && hand.length === 3
+                  ? hand.find((c) => !selectedCards.includes(c.id))?.id
+                  : undefined;
               sendAction(
                 {
                   type: 'PLAY_TURN',
                   cardIds: selectedCards,
-                  ...(selectedBet ? { bet: selectedBet } : {}),
+                  ...(discardCardId ? { discardCardId } : {}),
+                  ...(!isFinalRound && selectedBet
+                    ? { bet: { ...selectedBet, ...(betUseDouble ? { useDoubleChip: true } : {}) } }
+                    : {}),
                 },
                 'hang',
               );
               setSelectedCards([]);
               setSelectedBet(null);
+              setBetUseDouble(false);
             }}
             className="h-10 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-[#221405] font-extrabold text-xs shadow-md shrink-0 cursor-pointer disabled:cursor-default"
           >
-            {selectedBet ? 'Hang Art & Lock Bet' : `Hang ${selectedCards.length}/${needCards} Works`}
+            {isFinalRound && hand.length === 3
+              ? 'Hang 2 & Discard 1 Hidden'
+              : selectedBet
+                ? 'Hang Art & Lock Bet'
+                : `Hang ${selectedCards.length}/${needCards} Works`}
           </button>
         </div>
       )}

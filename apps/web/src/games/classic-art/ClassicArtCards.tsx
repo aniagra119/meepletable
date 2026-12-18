@@ -16,6 +16,7 @@ export interface PlacedBet {
   exhibition: ExhibitionId;
   slotId: BetSlotId;
   isHighRisk: boolean;
+  multiplier?: 1 | 2 | 3;
 }
 
 export interface ClassicArtMoveRecord {
@@ -27,7 +28,13 @@ export interface ClassicArtMoveRecord {
   playerColor: string;
   kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'NEXT_SEASON';
   cardsPlayed: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
-  betPlaced: { exhibition: ExhibitionId; slotId: BetSlotId; isHighRisk: boolean } | null;
+  betPlaced: {
+    exhibition: ExhibitionId;
+    slotId: BetSlotId;
+    isHighRisk: boolean;
+    multiplier?: 1 | 2 | 3;
+  } | null;
+  discardedHidden?: boolean;
 }
 
 export interface ClassicArtPlayerView {
@@ -40,6 +47,8 @@ export interface ClassicArtPlayerView {
   tokensRemaining: number;
   highRiskAvailable: boolean;
   hasResolvedHighRisk: boolean;
+  hasDoubleChip?: boolean;
+  doubleChipAvailable?: boolean;
   prestige: number;
   lastSeasonDelta: number;
 }
@@ -60,9 +69,14 @@ export interface ClassicArtView {
 }
 
 export type ClassicArtAction =
-  | { type: 'PLACE_HIGH_RISK'; exhibition: ExhibitionId; slotId: BetSlotId }
+  | { type: 'PLACE_HIGH_RISK'; exhibition: ExhibitionId; slotId: BetSlotId; useDoubleChip?: boolean }
   | { type: 'SKIP_HIGH_RISK' }
-  | { type: 'PLAY_TURN'; cardIds: string[]; bet?: { exhibition: ExhibitionId; slotId: BetSlotId } }
+  | {
+      type: 'PLAY_TURN';
+      cardIds: string[];
+      discardCardId?: string;
+      bet?: { exhibition: ExhibitionId; slotId: BetSlotId; useDoubleChip?: boolean };
+    }
   | { type: 'NEXT_SEASON' };
 
 export const EX_META: Array<{
@@ -175,6 +189,7 @@ export function PredictionChip({
   name,
   color,
   isHighRisk,
+  multiplier,
   isNew,
   outcomePts,
 }: {
@@ -182,12 +197,22 @@ export function PredictionChip({
   name: string;
   color: string;
   isHighRisk: boolean;
+  multiplier?: 1 | 2 | 3;
   isNew?: boolean;
   outcomePts?: number | null; // null = pending, >0 = won, 0 = missed
 }) {
+  const effectiveMult = multiplier ?? (isHighRisk ? 2 : 1);
   return (
     <div
-      title={`${name}${isHighRisk ? ' (2× High-Risk)' : ''}${
+      title={`${name}${
+        effectiveMult === 3
+          ? ' (3× Triple Bet)'
+          : effectiveMult === 2
+            ? isHighRisk
+              ? ' (2× High-Risk)'
+              : ' (2× Double Chip)'
+            : ''
+      }${
         outcomePts !== undefined && outcomePts !== null
           ? outcomePts > 0
             ? ` · Won +${outcomePts}★`
@@ -201,9 +226,15 @@ export function PredictionChip({
     >
       <span className="text-sm leading-none drop-shadow">{avatar}</span>
 
-      {isHighRisk && (
-        <span className="absolute -top-1.5 -right-1.5 px-1 py-0.2 rounded-full bg-amber-300 text-[#221405] border border-amber-950 font-mono font-black text-[8px] leading-tight shadow">
-          2×
+      {effectiveMult > 1 && (
+        <span
+          className={`absolute -top-1.5 -right-1.5 px-1 py-0.2 rounded-full border border-amber-950 font-mono font-black text-[8px] leading-tight shadow ${
+            effectiveMult === 3
+              ? 'bg-gradient-to-r from-amber-300 to-yellow-200 text-[#221405] ring-1 ring-amber-200'
+              : 'bg-amber-300 text-[#221405]'
+          }`}
+        >
+          {effectiveMult}×
         </span>
       )}
 
@@ -326,6 +357,7 @@ export function MiniGalleryWall({
 export function MuseumArtworkCard({
   card,
   selected,
+  willBeDiscarded,
   disabled,
   exhibitedCards,
   handCards,
@@ -335,6 +367,7 @@ export function MuseumArtworkCard({
 }: {
   card: ArtCard;
   selected?: boolean;
+  willBeDiscarded?: boolean;
   disabled?: boolean;
   exhibitedCards: ArtCard[];
   handCards: ArtCard[];
@@ -375,9 +408,11 @@ export function MuseumArtworkCard({
           className={`card-3d-face rounded-2xl overflow-hidden border-2 flex flex-col shadow-lg ${
             selected
               ? 'bg-[#2a1520] border-amber-300 ring-3 ring-amber-400/65'
-              : isCritique
-                ? 'bg-[#260e16] border-rose-400/75 text-rose-50'
-                : 'bg-[#f6eedb] border-[#d3b37a] text-[#21170e]'
+              : willBeDiscarded
+                ? 'bg-[#1c1018] border-rose-400/60 text-rose-100 opacity-70 grayscale-[30%]'
+                : isCritique
+                  ? 'bg-[#260e16] border-rose-400/75 text-rose-50'
+                  : 'bg-[#f6eedb] border-[#d3b37a] text-[#21170e]'
           }`}
         >
           <button
@@ -416,6 +451,11 @@ export function MuseumArtworkCard({
               {selected && (
                 <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-amber-300 text-[#221405] text-[9.5px] font-extrabold shadow">
                   Hang Card ✓
+                </span>
+              )}
+              {!selected && willBeDiscarded && (
+                <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-rose-900/95 text-rose-100 border border-rose-300/60 text-[9px] font-extrabold shadow">
+                  DISCARDED (HIDDEN)
                 </span>
               )}
             </div>
