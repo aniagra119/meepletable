@@ -18,6 +18,18 @@ export interface PlacedBet {
   isHighRisk: boolean;
 }
 
+export interface ClassicArtMoveRecord {
+  id: number;
+  seasonNumber: number;
+  playerId: string;
+  playerName: string;
+  playerAvatar: string;
+  playerColor: string;
+  kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'NEXT_SEASON';
+  cardsPlayed: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
+  betPlaced: { exhibition: ExhibitionId; slotId: BetSlotId; isHighRisk: boolean } | null;
+}
+
 export interface ClassicArtPlayerView {
   id: string;
   name: string;
@@ -44,6 +56,7 @@ export interface ClassicArtView {
   bets: PlacedBet[];
   hiddenRemovedCount: number;
   lastSeasonTotals: Record<ExhibitionId, number> | null;
+  recentMoves?: ClassicArtMoveRecord[];
 }
 
 export type ClassicArtAction =
@@ -55,44 +68,68 @@ export type ClassicArtAction =
 export const EX_META: Array<{
   id: ExhibitionId;
   name: string;
+  short: string;
+  hex: string;
   artUrl: string;
   pillClass: string;
   accentBorder: string;
+  columnTint: string;
+  headerBg: string;
 }> = [
   {
     id: 'portraits',
     name: 'Portraits',
+    short: 'POR',
+    hex: '#f43f5e',
     artUrl: '/art/classic-art/art-portraits.webp',
-    pillClass: 'bg-rose-950/75 border-rose-400/50 text-rose-100',
-    accentBorder: 'border-rose-400/45',
+    pillClass: 'bg-rose-950/85 border-rose-400/60 text-rose-100',
+    accentBorder: 'border-rose-400/50',
+    columnTint: 'bg-rose-950/20',
+    headerBg: 'from-rose-950/90 via-rose-900/45 to-[#1b0c15]',
   },
   {
     id: 'landscapes',
     name: 'Landscapes',
+    short: 'LAN',
+    hex: '#10b981',
     artUrl: '/art/classic-art/art-landscapes.webp',
-    pillClass: 'bg-emerald-950/75 border-emerald-400/50 text-emerald-100',
-    accentBorder: 'border-emerald-400/45',
+    pillClass: 'bg-emerald-950/85 border-emerald-400/60 text-emerald-100',
+    accentBorder: 'border-emerald-400/50',
+    columnTint: 'bg-emerald-950/20',
+    headerBg: 'from-emerald-950/90 via-emerald-900/45 to-[#121917]',
   },
   {
     id: 'still_life',
     name: 'Still Life',
+    short: 'STL',
+    hex: '#f59e0b',
     artUrl: '/art/classic-art/art-still-life.webp',
-    pillClass: 'bg-amber-950/75 border-amber-400/50 text-amber-100',
-    accentBorder: 'border-amber-400/45',
+    pillClass: 'bg-amber-950/85 border-amber-400/60 text-amber-100',
+    accentBorder: 'border-amber-400/50',
+    columnTint: 'bg-amber-950/20',
+    headerBg: 'from-amber-950/90 via-amber-900/45 to-[#1c140c]',
   },
   {
     id: 'sculptures',
     name: 'Sculptures',
+    short: 'SCU',
+    hex: '#06b6d4',
     artUrl: '/art/classic-art/art-sculptures.webp',
-    pillClass: 'bg-cyan-950/75 border-cyan-400/50 text-cyan-100',
-    accentBorder: 'border-cyan-400/45',
+    pillClass: 'bg-cyan-950/85 border-cyan-400/60 text-cyan-100',
+    accentBorder: 'border-cyan-400/50',
+    columnTint: 'bg-cyan-950/20',
+    headerBg: 'from-cyan-950/90 via-cyan-900/45 to-[#0d1920]',
   },
   {
     id: 'mythology',
     name: 'Mythology',
+    short: 'MYT',
+    hex: '#8b5cf6',
     artUrl: '/art/classic-art/art-mythology.webp',
-    pillClass: 'bg-violet-950/75 border-violet-400/50 text-violet-100',
-    accentBorder: 'border-violet-400/45',
+    pillClass: 'bg-violet-950/85 border-violet-400/60 text-violet-100',
+    accentBorder: 'border-violet-400/50',
+    columnTint: 'bg-violet-950/20',
+    headerBg: 'from-violet-950/90 via-violet-900/45 to-[#160f24]',
   },
 ];
 
@@ -100,16 +137,191 @@ export const BET_SLOTS: Array<{
   id: BetSlotId;
   label: string;
   pts: number;
+  zone: 'rare' | 'plentiful';
   matches: (n: number) => boolean;
 }> = [
-  { id: 'le2', label: '≤2', pts: 6, matches: (n) => n <= 2 },
-  { id: 'eq3', label: '3', pts: 4, matches: (n) => n === 3 },
-  { id: 'eq4', label: '4', pts: 2, matches: (n) => n === 4 },
-  { id: 'eq5', label: '5', pts: 2, matches: (n) => n === 5 },
-  { id: 'eq6', label: '6', pts: 3, matches: (n) => n === 6 },
-  { id: 'eq7', label: '7', pts: 5, matches: (n) => n === 7 },
-  { id: 'ge8', label: '≥8', pts: 7, matches: (n) => n >= 8 },
+  { id: 'le2', label: '≤2', pts: 6, zone: 'rare', matches: (n) => n <= 2 },
+  { id: 'eq3', label: '3', pts: 4, zone: 'rare', matches: (n) => n === 3 },
+  { id: 'eq4', label: '4', pts: 2, zone: 'rare', matches: (n) => n === 4 },
+  { id: 'eq5', label: '5', pts: 2, zone: 'plentiful', matches: (n) => n === 5 },
+  { id: 'eq6', label: '6', pts: 3, zone: 'plentiful', matches: (n) => n === 6 },
+  { id: 'eq7', label: '7', pts: 5, zone: 'plentiful', matches: (n) => n === 7 },
+  { id: 'ge8', label: '≥8', pts: 7, zone: 'plentiful', matches: (n) => n >= 8 },
 ];
+
+export const CHIP_PALETTE = ['#e11d48', '#0284c7', '#10b981', '#f59e0b', '#8b5cf6'];
+
+/** Ensures every seated player has an unmistakable, consistent chip color on the board. */
+export function buildSeatColorMap(players: ClassicArtPlayerView[]): Map<string, string> {
+  const map = new Map<string, string>();
+  const used = new Set<string>();
+  players.forEach((p, idx) => {
+    const candidate = p.color?.trim().toLowerCase();
+    let chosen = CHIP_PALETTE[idx % CHIP_PALETTE.length]!;
+    if (candidate && candidate.startsWith('#') && !used.has(candidate)) {
+      chosen = p.color;
+    } else {
+      const free = CHIP_PALETTE.find((hex) => !used.has(hex.toLowerCase()));
+      if (free) chosen = free;
+    }
+    used.add(chosen.toLowerCase());
+    map.set(p.id, chosen);
+  });
+  return map;
+}
+
+export function PredictionChip({
+  avatar,
+  name,
+  color,
+  isHighRisk,
+  isNew,
+  outcomePts,
+}: {
+  avatar: string;
+  name: string;
+  color: string;
+  isHighRisk: boolean;
+  isNew?: boolean;
+  outcomePts?: number | null; // null = pending, >0 = won, 0 = missed
+}) {
+  return (
+    <div
+      title={`${name}${isHighRisk ? ' (2× High-Risk)' : ''}${
+        outcomePts !== undefined && outcomePts !== null
+          ? outcomePts > 0
+            ? ` · Won +${outcomePts}★`
+            : ' · Missed'
+          : ''
+      }`}
+      style={{ backgroundColor: color }}
+      className={`prediction-chip relative w-8 h-8 rounded-full border-2 border-dashed border-white/85 flex items-center justify-center shrink-0 transition-transform ${
+        isNew ? 'ring-2 ring-amber-300 animate-move-highlight scale-105' : ''
+      } ${outcomePts === 0 ? 'opacity-45 grayscale-[35%]' : ''}`}
+    >
+      <span className="text-sm leading-none drop-shadow">{avatar}</span>
+
+      {isHighRisk && (
+        <span className="absolute -top-1.5 -right-1.5 px-1 py-0.2 rounded-full bg-amber-300 text-[#221405] border border-amber-950 font-mono font-black text-[8px] leading-tight shadow">
+          2×
+        </span>
+      )}
+
+      {isNew && (
+        <span className="absolute -bottom-1.5 -left-1.5 px-1 rounded bg-amber-400 text-[#221405] font-mono font-black text-[7.5px] leading-tight shadow">
+          NEW
+        </span>
+      )}
+
+      {outcomePts !== undefined && outcomePts !== null && (
+        <span
+          className={`absolute -bottom-1.5 -right-1.5 px-1 rounded font-mono font-black text-[8px] leading-tight border shadow ${
+            outcomePts > 0
+              ? 'bg-emerald-500 text-white border-emerald-200'
+              : 'bg-rose-700 text-white border-rose-300'
+          }`}
+        >
+          {outcomePts > 0 ? `+${outcomePts}` : '✗'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function MiniGalleryWall({
+  cards,
+  newCardIds,
+  exhibition,
+}: {
+  cards: ArtCard[];
+  newCardIds: Set<string>;
+  exhibition: (typeof EX_META)[number];
+}) {
+  const positives = cards.filter((c) => c.value > 0);
+  const negatives = cards.filter((c) => c.value < 0);
+  const cancelledPairs = Math.min(positives.length, negatives.length);
+
+  if (cards.length === 0) {
+    return (
+      <div className="min-h-[42px] rounded-xl border border-dashed border-white/15 bg-black/25 flex items-center justify-center px-2">
+        <span className="text-[10px] text-amber-100/45 italic">No art hung yet</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-[42px] rounded-xl bg-black/30 border border-white/10 p-1.5 space-y-1">
+      <div className="flex flex-wrap items-center gap-1">
+        {positives.map((c, idx) => {
+          const isCancelled = idx < cancelledPairs;
+          const isNew = newCardIds.has(c.id);
+          return (
+            <div
+              key={c.id}
+              title={`${c.title} (+1)${isCancelled ? ' — Cancelled by Critique' : ''}${
+                isNew ? ' — Newly hung!' : ''
+              }`}
+              className={`relative w-6 h-8 rounded overflow-hidden border transition ${
+                isNew
+                  ? 'border-amber-300 ring-2 ring-amber-300/80 animate-move-highlight z-10'
+                  : isCancelled
+                    ? 'border-rose-400/50 opacity-50'
+                    : 'border-[#d3b37a]/85 shadow-sm'
+              }`}
+            >
+              <img
+                src={exhibition.artUrl}
+                alt={c.title}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+              {isCancelled && (
+                <div className="absolute inset-0 bg-rose-950/65 flex items-center justify-center text-[10px] font-black text-rose-200">
+                  ✕
+                </div>
+              )}
+              {isNew && (
+                <span className="absolute inset-x-0 bottom-0 bg-amber-400 text-[#221405] text-[6.5px] font-black text-center leading-tight">
+                  NEW
+                </span>
+              )}
+            </div>
+          );
+        })}
+
+        {negatives.map((c) => {
+          const isNew = newCardIds.has(c.id);
+          return (
+            <div
+              key={c.id}
+              title={`${c.title} (Critique −1)`}
+              className={`relative w-6 h-8 rounded overflow-hidden border flex items-center justify-center bg-[#2a0c14] ${
+                isNew
+                  ? 'border-amber-300 ring-2 ring-amber-300/80 animate-move-highlight z-10'
+                  : 'border-rose-400/80 shadow-sm'
+              }`}
+            >
+              <img
+                src="/art/classic-art/art-critique.webp"
+                alt={c.title}
+                loading="lazy"
+                className="w-full h-full object-cover opacity-80"
+              />
+              <span className="absolute top-0.5 right-0.5 px-0.5 rounded bg-rose-600 text-white font-mono font-black text-[7.5px] leading-none">
+                −1
+              </span>
+              {isNew && (
+                <span className="absolute inset-x-0 bottom-0 bg-amber-400 text-[#221405] text-[6.5px] font-black text-center leading-tight">
+                  NEW
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function MuseumArtworkCard({
   card,
@@ -119,6 +331,7 @@ export function MuseumArtworkCard({
   handCards,
   hiddenCount,
   onClick,
+  onHover,
 }: {
   card: ArtCard;
   selected?: boolean;
@@ -127,6 +340,7 @@ export function MuseumArtworkCard({
   handCards: ArtCard[];
   hiddenCount: number;
   onClick?: () => void;
+  onHover?: (ex: ExhibitionId | null) => void;
 }) {
   const [flipped, setFlipped] = useState(false);
   const meta = EX_META.find((e) => e.id === card.exhibition)!;
@@ -149,6 +363,8 @@ export function MuseumArtworkCard({
   return (
     <div
       onContextMenu={handleFlip}
+      onMouseEnter={() => onHover?.(card.exhibition)}
+      onMouseLeave={() => onHover?.(null)}
       className={`card-3d-scene relative h-[168px] select-none ${
         !disabled ? 'hand-card-lift' : ''
       }`}
@@ -158,7 +374,7 @@ export function MuseumArtworkCard({
         <div
           className={`card-3d-face rounded-2xl overflow-hidden border-2 flex flex-col shadow-lg ${
             selected
-              ? 'bg-[#2a1520] border-amber-300 ring-3 ring-amber-400/60'
+              ? 'bg-[#2a1520] border-amber-300 ring-3 ring-amber-400/65'
               : isCritique
                 ? 'bg-[#260e16] border-rose-400/75 text-rose-50'
                 : 'bg-[#f6eedb] border-[#d3b37a] text-[#21170e]'
@@ -168,6 +384,8 @@ export function MuseumArtworkCard({
             type="button"
             disabled={disabled || !onClick}
             onClick={onClick}
+            onFocus={() => onHover?.(card.exhibition)}
+            onBlur={() => onHover?.(null)}
             className="w-full h-full text-left flex flex-col justify-between overflow-hidden disabled:opacity-75 cursor-pointer disabled:cursor-default focus:outline-none"
           >
             {/* Oil Painting Window */}
@@ -197,7 +415,7 @@ export function MuseumArtworkCard({
               </div>
               {selected && (
                 <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-amber-300 text-[#221405] text-[9.5px] font-extrabold shadow">
-                  Selected ✓
+                  Hang Card ✓
                 </span>
               )}
             </div>

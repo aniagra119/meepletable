@@ -28,6 +28,18 @@ export interface PlacedBet {
   isHighRisk: boolean;
 }
 
+export interface ClassicArtMoveRecord {
+  id: number;
+  seasonNumber: number;
+  playerId: string;
+  playerName: string;
+  playerAvatar: string;
+  playerColor: string;
+  kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'NEXT_SEASON';
+  cardsPlayed: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
+  betPlaced: { exhibition: ExhibitionId; slotId: BetSlotId; isHighRisk: boolean } | null;
+}
+
 export interface ClassicArtPlayerState {
   id: string;
   name: string;
@@ -58,6 +70,8 @@ export interface ClassicArtState {
   bets: PlacedBet[];
   hiddenRemovedCount: number;
   lastSeasonTotals: Record<ExhibitionId, number> | null;
+  moveSeq?: number;
+  recentMoves?: ClassicArtMoveRecord[];
 }
 
 export type ClassicArtAction =
@@ -98,4 +112,5 @@ export interface ClassicArtView {
   bets: PlacedBet[];
   hiddenRemovedCount: number;
   lastSeasonTotals: Record<ExhibitionId, number> | null;
+  recentMoves: ClassicArtMoveRecord[];
 }

@@ -103,6 +103,12 @@ describe('Classic Art rules, masking & scoring', () => {
     ).state;
     state = classicArtGame.applyAction(state, 'p2', { type: 'SKIP_HIGH_RISK' }, rng).state;
     expect(state.phase).toBe('SEASON_PLAY');
+    expect(state.recentMoves).toHaveLength(2);
+    expect(state.recentMoves?.[0]).toMatchObject({
+      playerId: 'p1',
+      kind: 'PLACE_HIGH_RISK',
+      betPlaced: { exhibition: 'portraits', slotId: 'le2', isHighRisk: true },
+    });
 
     // Give P2 only 1 token left and miss bet -> should drop to 0 -> auto-refund to 6
     state = {
@@ -123,6 +129,14 @@ describe('Classic Art rules, masking & scoring', () => {
       rng,
     ).state;
 
+    expect(state.recentMoves).toHaveLength(4);
+    expect(state.recentMoves?.[2]?.cardsPlayed).toHaveLength(2);
+    expect(state.recentMoves?.[3]).toMatchObject({
+      playerId: 'p2',
+      kind: 'PLAY_TURN',
+      betPlaced: { exhibition: 'portraits', slotId: 'ge8', isHighRisk: false },
+    });
+
     expect(state.phase).toBe('SEASON_SUMMARY');
     const p1 = state.players[0]!;
     const p2 = state.players[1]!;
@@ -136,6 +150,8 @@ describe('Classic Art rules, masking & scoring', () => {
     const s2 = classicArtGame.applyAction(state, 'p1', { type: 'NEXT_SEASON' }, rng).state;
     expect(s2.seasonNumber).toBe(2);
     expect(s2.starterIndex).toBe(1);
+    expect(s2.recentMoves).toEqual([]);
+    expect((s2.moveSeq ?? 0) >= 4).toBe(true);
   });
 
   it('completes full 2p (2s), 3p (3s), and 5p (3s) games cleanly', () => {

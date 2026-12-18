@@ -11,6 +11,7 @@ import { BET_SLOTS, buildClassicArtDeck, EXHIBITIONS } from './data.js';
 import type {
   ArtCard,
   ClassicArtAction,
+  ClassicArtMoveRecord,
   ClassicArtOptions,
   ClassicArtPlayerState,
   ClassicArtState,
@@ -44,6 +45,7 @@ function setupSeason(
   totalSeasons: number,
   starterIndex: number,
   rng: SeededRNG,
+  moveSeq = 0,
 ): ClassicArtState {
   let deck = rng.shuffle(buildClassicArtDeck());
   const gallery = emptyGallery();
@@ -77,6 +79,8 @@ function setupSeason(
     bets: [],
     hiddenRemovedCount: deck.length,
     lastSeasonTotals: null,
+    moveSeq,
+    recentMoves: [],
   };
 }
 
@@ -303,16 +307,38 @@ export const classicArtGame: GameDefinition<
         action.type === 'PLACE_HIGH_RISK'
           ? (EXHIBITIONS.find((e) => e.id === action.exhibition)?.name ?? action.exhibition)
           : '';
+      const slotLabel =
+        action.type === 'PLACE_HIGH_RISK'
+          ? (BET_SLOTS.find((s) => s.id === action.slotId)?.label ?? action.slotId)
+          : '';
+      const nextSeq = (state.moveSeq ?? 0) + 1;
+      const moveRecord: ClassicArtMoveRecord = {
+        id: nextSeq,
+        seasonNumber: state.seasonNumber,
+        playerId: player.id,
+        playerName: player.name,
+        playerAvatar: player.avatar,
+        playerColor: player.color,
+        kind: action.type,
+        cardsPlayed: [],
+        betPlaced:
+          action.type === 'PLACE_HIGH_RISK'
+            ? { exhibition: action.exhibition, slotId: action.slotId, isHighRisk: true }
+            : null,
+      };
+      const recentMoves = [...(state.recentMoves ?? []), moveRecord].slice(-15);
       return {
         state: {
           ...state,
           players,
           bets,
           phase: allDone ? 'SEASON_PLAY' : 'HIGH_RISK_BET',
+          moveSeq: nextSeq,
+          recentMoves,
         },
         summary:
           action.type === 'PLACE_HIGH_RISK'
-            ? `${player.name} placed a 2× High-Risk bet on ${exName}`
+            ? `${player.name} placed a 2× High-Risk bet on ${exName} [${slotLabel}]`
             : `${player.name} skipped High-Risk bet`,
       };
     }
@@ -321,7 +347,14 @@ export const classicArtGame: GameDefinition<
       const nextSeason = state.seasonNumber + 1;
       const nextStarter = nextIndex(state.starterIndex, state.players.length);
       return {
-        state: setupSeason(state.players, nextSeason, state.totalSeasons, nextStarter, rng),
+        state: setupSeason(
+          state.players,
+          nextSeason,
+          state.totalSeasons,
+          nextStarter,
+          rng,
+          state.moveSeq ?? 0,
+        ),
         summary: `Started Season ${nextSeason}`,
         revealedHiddenInfo: true,
       };
@@ -366,30 +399,65 @@ export const classicArtGame: GameDefinition<
         : p,
     );
 
+    const nextSeq = (state.moveSeq ?? 0) + 1;
+    const moveRecord: ClassicArtMoveRecord = {
+      id: nextSeq,
+      seasonNumber: state.seasonNumber,
+      playerId: player.id,
+      playerName: player.name,
+      playerAvatar: player.avatar,
+      playerColor: player.color,
+      kind: 'PLAY_TURN',
+      cardsPlayed: playedCards.map((c) => ({
+        id: c.id,
+        exhibition: c.exhibition,
+        value: c.value,
+        title: c.title,
+      })),
+      betPlaced: action.bet
+        ? { exhibition: action.bet.exhibition, slotId: action.bet.slotId, isHighRisk: false }
+        : null,
+    };
+    const recentMoves = [...(state.recentMoves ?? []), moveRecord].slice(-15);
+
     const updated: ClassicArtState = {
       ...state,
       players,
       gallery: nextGallery,
       bets: nextBets,
       turnIndex: nextIndex(pIdx, players.length),
+      moveSeq: nextSeq,
+      recentMoves,
     };
+
+    const cardsSummary = playedCards
+      .map((c) => {
+        const name = EXHIBITIONS.find((e) => e.id === c.exhibition)?.name ?? c.exhibition;
+        return `${c.value > 0 ? '+1' : '−1'} ${name}`;
+      })
+      .join(', ');
+    const betExName = action.bet
+      ? EXHIBITIONS.find((e) => e.id === action.bet!.exhibition)?.name ?? action.bet.exhibition
+      : '';
+    const betSlotLabel = action.bet
+      ? BET_SLOTS.find((s) => s.id === action.bet!.slotId)?.label ?? action.bet.slotId
+      : '';
 
     const allHandsEmpty = players.every((p) => p.hand.length === 0);
     if (allHandsEmpty) {
       return {
         state: scoreSeason(updated),
-        summary: `${player.name} played final cards — Season ${state.seasonNumber} scored!`,
+        summary: `${player.name} hung ${cardsSummary}${
+          action.bet ? ` & bet ${betExName} [${betSlotLabel}]` : ''
+        } — Season ${state.seasonNumber} scored!`,
         revealedHiddenInfo: true,
       };
     }
 
-    const betExName = action.bet
-      ? EXHIBITIONS.find((e) => e.id === action.bet!.exhibition)?.name ?? action.bet.exhibition
-      : '';
     return {
       state: updated,
-      summary: `${player.name} played ${playedCards.length} artwork(s)${
-        action.bet ? ` & bet on ${betExName}` : ''
+      summary: `${player.name} hung ${cardsSummary}${
+        action.bet ? ` & bet ${betExName} [${betSlotLabel}]` : ''
       }`,
     };
   },
@@ -428,6 +496,7 @@ export const classicArtGame: GameDefinition<
       bets: state.bets,
       hiddenRemovedCount: state.hiddenRemovedCount,
       lastSeasonTotals: state.lastSeasonTotals,
+      recentMoves: state.recentMoves ?? [],
     };
   },
 
