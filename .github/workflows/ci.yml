@@ -39,7 +39,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://meepletable.duckdns.org
+      url: https://rollnight.duckdns.org
     steps:
       - uses: actions/checkout@v4
 
