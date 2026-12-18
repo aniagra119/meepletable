@@ -1,0 +1,40 @@
+# MeepleTable — Game Catalog & Rules Reference
+
+## 1. Century: Spice Road (2–5 players)
+- **Deck & Setup:** 43 Merchant cards, 36 Point cards, 6-card Market Row, 5-card Point Row, Gold (3 VP) & Silver (1 VP) coin stacks (`2 × players` each). Every player begins with `Create 2 Yellow` + `Upgrade 2` and seat-ordered starting spices (`3Y`, `4Y`, `4Y`, `3Y+1R`, `3Y+1R`).
+- **Turn Actions:** Play a Merchant card (Produce, Upgrade, or repeatable Trade), Acquire a Merchant card (placing 1 spice on each skipped card to its left and taking any accumulated spices), Claim a Point card, or Rest.
+- **Limits & Endgame:** 10-cube caravan cap (`DISCARD_EXCESS` sub-phase). Triggers at 6 Point cards (2–3p) or 5 Point cards (4–5p), finishing the round equally. Non-yellow spices left in caravan score 1 VP each.
+
+## 2. Wingspan (1–5 players)
+- **Components:** 66 unique Birds across Forest/Grassland/Wetland, 14 Bonus Cards, 12 Round Goals, 5-die Birdfeeder, 3-card Bird Tray, 4 rounds (`8 / 7 / 6 / 5` action cubes).
+- **Opening Draft:** Simultaneous pick from 5 birds + 5 food (1 each) + 2 bonus cards keeping `birds + food = 5` and 1 bonus card.
+- **Powers & Payments:** Supports `white` (when played), `brown` (right-to-left on habitat activation), and `pink` (between turns) powers, plus 2-for-1 wild food substitution and legal Birdfeeder rerolls (empty or all dice identical).
+
+## 3. Decrypto (4–8 players, 2 teams)
+- **Setup:** White and Black teams each receive 4 strictly hidden Keywords (`#1–#4`).
+- **Rounds (1–8):** Rotating Encryptors draw a secret 3-digit code from the 24 permutations of `1..4` and transmit 3 clues. Teammates Decrypt their own code; starting Round 2, opponents try to Intercept it using the 4-column clue history sheets.
+- **Win/Loss:** 2 Interceptions wins immediately; 2 Miscommunications loses immediately.
+
+## 4. Faraway (2–6 players)
+- **Components:** 68 Region cards (durations `1–68`) + 45 Sanctuary cards.
+- **Flow (8 Rounds):** Simultaneously play 1 Region from hand left-to-right, then resolve in ascending duration order: earn a Sanctuary (`1 + visible Clues` drawn, keep 1) if your new duration exceeds your previous card's duration, then draft 1 Region from the center market.
+- **Reverse Scoring:** Regions score right-to-left (`8 → 1`); each card's prerequisites and quest only see cards to its right plus Sanctuaries.
+
+## 5. Classic Art (2–5 players)
+- **Deck:** 65 cards across 5 Exhibitions (11 `+1` positive and 2 `-1` negative critique cards per exhibition).
+- **Seasons:** Optional `2×` High-Risk opening bet, then turns playing 2 cards into the communal gallery and optionally placing 1 prediction chip on an exclusive slot (`≤2` to `≥8`).
+- **Scoring & Catch-Up:** Correct bets score Prestige and return the chip; missed bets forfeit the chip. Dropping to `≤1` chip refunds all 6 chips for the next season.
+
+## 6. Skull King (2–8 players)
+- **Deck (70 cards, 2021 edition):** 4 suits `1–14` (`jolly_roger` black trump), 5 Escapes, 5 Pirates, 2 Mermaids, 1 Skull King, 1 Tigress.
+- **Flow:** 10 rounds (`1..10` cards). Simultaneous secret bidding followed by trick play.
+- **2021 Bonuses (awarded only on exact bid):** Mermaid captures Skull King (`+40`), Skull King captures Pirates (`+30` each), Pirate captures Mermaids (`+20` each), colored 14s (`+10`), Black 14 (`+20`).
+
+## 7. Jungo (2–5 players)
+- **Deck (72 cards):** 8 copies each of `1–8` plus 8 dual cards (`1/2`, `3/4`, `5/6`, `7/8` × 2).
+- **Core Constraint:** Hand order is permanently fixed—never sorted. Play a contiguous matching combo beating the table (more cards, or equal cards with higher value), or draw 1 card to discard, insert anywhere, or immediately shout `JUNGO!`.
+
+## 8. Dixit (3–8 players)
+- **Deck:** 84 custom surreal procedural SVG dreamscapes.
+- **3-Player Variant:** Hand size 7; non-storytellers submit 2 decoys each (5-card pool). 4–8 players use hand size 6 and 1 decoy.
+- **Scoring:** Some guessers correct → Storyteller +3 & correct guessers +3. All or none correct → Storyteller 0 & others +2. Plus +1 per vote received on decoy cards. Ends at 30 points or empty deck.

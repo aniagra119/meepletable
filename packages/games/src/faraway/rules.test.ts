@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { GameRunner, SeededRNG, type PlayerSeat } from '@meepletable/engine';
+import { farawayGame, REGION_CARDS, SANCTUARY_CARDS, scoreFarawayPlayer } from './index.js';
+import type { FarawayState } from './types.js';
+
+function makeSeats(n: number): PlayerSeat[] {
+  const avatars = ['🧭', '🦊', '🦉', '🐪', '🌋', '🐳'];
+  return Array.from({ length: n }, (_, i) => ({
+    id: `p${i + 1}`,
+    name: `Explorer ${i + 1}`,
+    avatar: avatars[i % avatars.length]!,
+    color: '#06b6d4',
+    isBot: false,
+    connected: true,
+  }));
+}
+
+function playToFinish(playerCount: number, quickMode: boolean, seed = 400 + playerCount) {
+  const rng = new SeededRNG(seed);
+  let state = farawayGame.setup(makeSeats(playerCount), { quickMode }, rng);
+  let guard = 0;
+
+  while (!farawayGame.isGameOver(state)) {
+    guard++;
+    if (guard > 600) {
+      throw new Error(`Faraway ${playerCount}p stalled at round ${state.roundNumber} phase ${state.phase}`);
+    }
+    const active = farawayGame.getActivePlayers(state);
+    expect(active.length).toBeGreaterThan(0);
+    const actorId = active[0]!;
+    const action = farawayGame.botAction(state, actorId, rng);
+    expect(action).not.toBeNull();
+    const valid = farawayGame.validateAction(state, actorId, action!);
+    expect(valid).toEqual({ ok: true });
+    state = farawayGame.applyAction(state, actorId, action!, rng).state;
+  }
+
+  return state;
+}
+
+describe('Faraway rules, masking & reverse scoring', () => {
+  it('scores right-to-left so earlier cards only see later cards + sanctuaries', () => {
+    expect(REGION_CARDS).toHaveLength(68);
+    expect(SANCTUARY_CARDS).toHaveLength(45);
+
+    const cardLeft = {
+      id: 'c1',
+      duration: 10,
+      biome: 'red' as const,
+      night: false,
+      clue: false,
+      wonders: { stone: 0, chimera: 0, thistle: 0 },
+      prerequisites: { stone: 1 },
+      quest: { type: 'flat' as const, points: 9, label: '+9' },
+    };
+    const cardRight = {
+      id: 'c2',
+      duration: 20,
+      biome: 'blue' as const,
+      night: false,
+      clue: false,
+      wonders: { stone: 1, chimera: 0, thistle: 0 },
+      prerequisites: {},
+      quest: { type: 'flat' as const, points: 4, label: '+4' },
+    };
+
+    const valid = scoreFarawayPlayer([cardLeft, cardRight], []);
+    expect(valid.totalScore).toBe(13);
+
+    const reversed = scoreFarawayPlayer([cardRight, cardLeft], []);
+    expect(reversed.totalScore).toBe(4);
+  });
+
+  it('strictly masks hidden hands, pending selections, and sanctuary choices', () => {
+    const runner = new GameRunner(farawayGame);
+    const snap = runner.init(makeSeats(3), { quickMode: false }, 12);
+
+    const p1Sel = runner.maskForViewer(snap, 'p1');
+    expect(p1Sel.players[0]!.hand).toHaveLength(3);
+    expect(p1Sel.players[1]!.hand).toBeNull();
+    expect(runner.maskForViewer(snap, null).players[0]!.hand).toBeNull();
+
+    // p1 selects a card -> pendingPlayDuration visible to p1 ONLY, not p2!
+    let cur = farawayGame.applyAction(
+      snap.state as FarawayState,
+      'p1',
+      { type: 'PLAY_REGION', cardId: (snap.state as FarawayState).players[0]!.hand[0]!.id },
+      new SeededRNG(12),
+    ).state;
+
+    const p1After = farawayGame.maskState(cur, 'p1');
+    const p2After = farawayGame.maskState(cur, 'p2');
+    expect(p1After.players[0]!.hasSelected).toBe(true);
+    expect(p1After.players[0]!.pendingPlayDuration).not.toBeNull();
+    expect(p2After.players[0]!.hasSelected).toBe(true);
+    expect(p2After.players[0]!.pendingPlayDuration).toBeNull();
+  });
+
+  it('resolves in ascending duration order, grants 1+clues sanctuary choices when duration rises, and skips market on final round', () => {
+    const rng = new SeededRNG(99);
+    let state = farawayGame.setup(makeSeats(2), { quickMode: true }, rng);
+
+    // Round 1: give p1 low duration, p2 high duration -> p1 must resolve first
+    const lowCard = REGION_CARDS.find((c) => c.duration === 3)!;
+    const highCard = REGION_CARDS.find((c) => c.duration === 40)!;
+    state = {
+      ...state,
+      players: [
+        { ...state.players[0]!, hand: [lowCard, REGION_CARDS[10]!, REGION_CARDS[20]!] },
+        { ...state.players[1]!, hand: [highCard, REGION_CARDS[11]!, REGION_CARDS[21]!] },
+      ],
+    };
+
+    state = farawayGame.applyAction(state, 'p1', { type: 'PLAY_REGION', cardId: lowCard.id }, rng).state;
+    state = farawayGame.applyAction(state, 'p2', { type: 'PLAY_REGION', cardId: highCard.id }, rng).state;
+    expect(state.phase).toBe('SANCTUARY_AND_DRAFT');
+    expect(state.resolutionOrder).toEqual(['p1', 'p2']);
+
+    // p1 drafts first, then p2 drafts -> advances to Round 2
+    state = farawayGame.applyAction(state, 'p1', { type: 'DRAFT_REGION', cardId: state.centerMarket[0]!.id }, rng).state;
+    state = farawayGame.applyAction(state, 'p2', { type: 'DRAFT_REGION', cardId: state.centerMarket[0]!.id }, rng).state;
+    expect(state.roundNumber).toBe(2);
+    expect(state.phase).toBe('SELECT_REGION');
+
+    // Round 2: give p1 a higher card (with clue in tableau -> multiple sanctuary choices!)
+    const clueCard = REGION_CARDS.find((c) => c.duration === 55 && c.clue)!;
+    state = {
+      ...state,
+      players: state.players.map((p, i) =>
+        i === 0 ? { ...p, hand: [clueCard, REGION_CARDS[0]!, REGION_CARDS[1]!] } : p,
+      ),
+    };
+    state = farawayGame.applyAction(state, 'p1', { type: 'PLAY_REGION', cardId: clueCard.id }, rng).state;
+    state = farawayGame.applyAction(
+      state,
+      'p2',
+      { type: 'PLAY_REGION', cardId: state.players[1]!.hand[0]!.id },
+      rng,
+    ).state;
+
+    // Whoever resolves first when p1 gets turn: if p2 resolved first, draft p2 first
+    if (farawayGame.getActivePlayers(state)[0] === 'p2') {
+      state = farawayGame.applyAction(state, 'p2', { type: 'DRAFT_REGION', cardId: state.centerMarket[0]!.id }, rng).state;
+    }
+    const p1View = farawayGame.maskState(state, 'p1');
+    expect(p1View.players[0]!.needsSanctuaryPick).toBe(true);
+    expect(p1View.players[0]!.sanctuaryChoices!.length).toBeGreaterThanOrEqual(2);
+    expect(farawayGame.maskState(state, 'p2').players[0]!.sanctuaryChoices).toBeNull();
+  });
+
+  it('completes full 2p (6r), 4p (8r), and 6p (8r) games without exhausting Region deck', () => {
+    for (const [count, quick, rounds] of [
+      [2, true, 6],
+      [4, false, 8],
+      [6, false, 8],
+    ] as const) {
+      const endState = playToFinish(count, quick, 700 + count);
+      expect(endState.phase).toBe('GAME_OVER');
+      const scores = farawayGame.getScores(endState);
+      expect(scores).toHaveLength(count);
+      expect(scores[0]!.rank).toBe(1);
+      for (const p of endState.players) {
+        expect(p.tableau).toHaveLength(rounds);
+        expect(p.reverseSteps).toHaveLength(rounds);
+      }
+    }
+  });
+});

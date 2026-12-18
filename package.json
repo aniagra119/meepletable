@@ -1,0 +1,26 @@
+{
+  "name": "meepletable",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-friction, mobile-first online board game arena for friend groups",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:server": "pnpm --filter @meepletable/server dev",
+    "dev:web": "pnpm --filter @meepletable/web dev",
+    "build": "pnpm --filter @meepletable/engine build && pnpm --filter @meepletable/games build && pnpm --filter @meepletable/server build && pnpm --filter @meepletable/web build",
+    "start": "node apps/server/dist/index.js",
+    "test": "pnpm --filter @meepletable/engine test && pnpm --filter @meepletable/games test && pnpm --filter @meepletable/server test",
+    "typecheck": "pnpm -r typecheck",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,102 @@
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Fastify, { type FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
+import { createDefaultRegistry } from '@meepletable/games';
+import { openDatabase } from './db/schema.js';
+import { Repository } from './db/repository.js';
+import { IdentityService } from './services/identity.js';
+import { RoomManager } from './services/roomManager.js';
+import { WsHub } from './services/wsHub.js';
+import { registerApiRoutes } from './routes/api.js';
+
+export interface ServerConfig {
+  dbPath?: string;
+  botDelayMs?: number;
+  publicBaseUrl?: string;
+  staticDir?: string;
+  logger?: boolean;
+}
+
+export interface ServerContext {
+  app: FastifyInstance;
+  rooms: RoomManager;
+  identity: IdentityService;
+  wsHub: WsHub;
+  close: () => Promise<void>;
+}
+
+export async function createServer(config: ServerConfig = {}): Promise<ServerContext> {
+  const dbPath = config.dbPath ?? process.env.DB_PATH ?? './data/meepletable.sqlite';
+  const db = openDatabase(dbPath);
+  const repo = new Repository(db);
+  const registry = createDefaultRegistry();
+  const identity = new IdentityService(repo);
+  const wsHub = new WsHub(identity);
+
+  const rooms = new RoomManager(repo, registry, {
+    botDelayMs: config.botDelayMs ?? 900,
+    publicBaseUrl: config.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '',
+    isPlayerConnected: (code, pid) => wsHub.isPlayerConnected(code, pid),
+    onRoomChanged: (code) => wsHub.broadcastRoom(code),
+  });
+  wsHub.attachManager(rooms);
+
+  const app = Fastify({ logger: config.logger ?? false, trustProxy: true });
+  await app.register(cors, { origin: true });
+
+  app.setErrorHandler((err, _req, reply) => {
+    const status = (err as { statusCode?: number }).statusCode ?? 500;
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    reply.code(status).send({ error: message });
+  });
+
+  registerApiRoutes(app, { registry, identity, rooms });
+
+  // Serve compiled web PWA if present
+  const here = dirname(fileURLToPath(import.meta.url));
+  const defaultWebDist = resolve(here, '../../web/dist');
+  const staticDir = config.staticDir ?? defaultWebDist;
+
+  if (existsSync(staticDir)) {
+    await app.register(fastifyStatic, {
+      root: staticDir,
+      prefix: '/',
+      wildcard: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (filePath.includes('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (filePath.includes('/art/') || filePath.includes('/sfx/')) {
+          res.setHeader('Cache-Control', 'public, max-age=604800');
+        }
+      },
+    });
+
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api/') || req.url.startsWith('/ws')) {
+        return reply.code(404).send({ error: 'Not found' });
+      }
+      return reply.sendFile('index.html');
+    });
+  }
+
+  app.server.on('upgrade', (req, socket, head) => {
+    wsHub.handleUpgrade(req, socket, head);
+  });
+
+  return {
+    app,
+    rooms,
+    identity,
+    wsHub,
+    close: async () => {
+      wsHub.closeAll();
+      await app.close();
+      db.close();
+    },
+  };
+}

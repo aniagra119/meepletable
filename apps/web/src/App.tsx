@@ -1,0 +1,184 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import type { ActiveTableItem, GameMeta, RoomDetail } from '@meepletable/engine';
+import {
+  api,
+  clearStoredSession,
+  loadStoredSession,
+  saveStoredSession,
+  type StoredSession,
+} from './lib/api';
+import { useRoomSocket } from './lib/useRoomSocket';
+import { NamePrompt } from './components/NamePrompt';
+import { HomeView } from './components/HomeView';
+import { LobbyView } from './components/LobbyView';
+import { GameShell } from './components/GameShell';
+
+function parseRoomFromPath(): string | null {
+  const m = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)/);
+  return m ? m[1]!.toUpperCase() : null;
+}
+
+export function App() {
+  const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
+  const [games, setGames] = useState<GameMeta[]>([]);
+  const [tables, setTables] = useState<ActiveTableItem[]>([]);
+  const [activeCode, setActiveCode] = useState<string | null>(() => parseRoomFromPath());
+
+  const {
+    room,
+    setRoom,
+    connected,
+    error: socketError,
+    clearError,
+    sendAction,
+    sendUndo,
+    sendChat,
+  } = useRoomSocket(session ? activeCode : null, session?.token ?? null);
+
+  // Sync browser back/forward navigation
+  useEffect(() => {
+    const onPop = () => setActiveCode(parseRoomFromPath());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigateToRoom = useCallback((code: string | null) => {
+    setActiveCode(code);
+    setRoom(null);
+    const nextUrl = code ? `/room/${code}` : '/';
+    if (window.location.pathname !== nextUrl) {
+      window.history.pushState({}, '', nextUrl);
+    }
+  }, [setRoom]);
+
+  // Load game shelf
+  useEffect(() => {
+    void api.listGames().then((res) => setGames(res.games));
+  }, []);
+
+  // Verify stored token & load player's active tables
+  const refreshTables = useCallback(() => {
+    if (!session) return;
+    void api
+      .listMyTables(session.token)
+      .then((res) => setTables(res.tables))
+      .catch(() => {
+        // Ignore transient network errors
+      });
+  }, [session]);
+
+  useEffect(() => {
+    if (!session) return;
+    void api
+      .getMe(session.token)
+      .then((res) => {
+        const updated = { token: session.token, profile: res.profile };
+        saveStoredSession(updated);
+        refreshTables();
+      })
+      .catch(() => {
+        clearStoredSession();
+        setSession(null);
+      });
+  }, [session?.token]);
+
+  // Auto-join lobby if user opens an invite URL /room/CODE
+  useEffect(() => {
+    if (!session || !activeCode || room) return;
+    void api
+      .joinRoom(session.token, activeCode)
+      .then((res) => setRoom(res.room))
+      .catch(async () => {
+        try {
+          const res = await api.getRoom(activeCode, session.token);
+          setRoom(res.room);
+        } catch {
+          // Room not found
+        }
+      });
+  }, [session, activeCode, room, setRoom]);
+
+  if (!session) {
+    return (
+      <NamePrompt
+        title={activeCode ? `Join Table ${activeCode}` : 'Pull up a chair at MeepleTable'}
+        subtitle={
+          activeCode
+            ? 'Pick a nickname to sit down at your friend’s table — no password needed.'
+            : 'No account or password needed — pick a name and play with friends.'
+        }
+        onComplete={(created) => {
+          saveStoredSession(created);
+          setSession(created);
+        }}
+      />
+    );
+  }
+
+  if (activeCode && room) {
+    if (room.status === 'lobby') {
+      return (
+        <LobbyView
+          room={room}
+          viewerId={session.profile.id}
+          token={session.token}
+          onBack={() => {
+            refreshTables();
+            navigateToRoom(null);
+          }}
+          onRoomUpdated={(r: RoomDetail) => setRoom(r)}
+        />
+      );
+    }
+
+    return (
+      <GameShell
+        room={room}
+        viewerId={session.profile.id}
+        token={session.token}
+        connected={connected}
+        socketError={socketError}
+        onClearError={clearError}
+        onAction={(action) => sendAction(action, room.version)}
+        onUndo={sendUndo}
+        onChat={sendChat}
+        onBack={() => {
+          refreshTables();
+          navigateToRoom(null);
+        }}
+        onRoomUpdated={(r: RoomDetail) => setRoom(r)}
+      />
+    );
+  }
+
+  if (activeCode && !room) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col items-center justify-center p-6 gap-4">
+        <div className="text-sm text-slate-400">Connecting to table {activeCode}...</div>
+        <button
+          type="button"
+          onClick={() => navigateToRoom(null)}
+          className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-semibold"
+        >
+          Back to Game Shelf
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <HomeView
+      profile={session.profile}
+      token={session.token}
+      games={games}
+      tables={tables}
+      onOpenRoom={(code) => navigateToRoom(code)}
+      onRefreshTables={refreshTables}
+      onSignOut={() => {
+        clearStoredSession();
+        setSession(null);
+        setTables([]);
+      }}
+    />
+  );
+}

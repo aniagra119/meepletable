@@ -1,0 +1,14 @@
+services:
+  meepletable:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - DB_PATH=/app/data/meepletable.sqlite
+    volumes:
+      - meepletable_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  meepletable_data:
