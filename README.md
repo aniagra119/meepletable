@@ -124,7 +124,15 @@ fly deploy
 
 Connect the GitHub repository in Railway; `railway.json` automatically builds with `Dockerfile` and wires `/api/health`.
 
-### 5. Self-Hosted Docker / Docker Compose
+### 5. AWS EC2 (Persistent SQLite + Automatic HTTPS)
+
+Uses [deploy/docker-compose.aws.yml](deploy/docker-compose.aws.yml) + Caddy (`deploy/Caddyfile`) with automatic TLS via `sslip.io` (or a custom domain) and SQLite persisted on EBS at `/opt/meepletable/data/meepletable.sqlite`:
+
+```bash
+./deploy/aws-deploy.sh <EC2_PUBLIC_IP> ~/.ssh/meepletable-key.pem
+```
+
+### 6. Self-Hosted Docker / Docker Compose
 
 ```bash
 docker compose up --build -d
