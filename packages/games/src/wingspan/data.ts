@@ -151,9 +151,9 @@ export const BIRD_DECK: readonly BirdCard[] = BIRD_SPECS.map((s, idx) => ({
 }));
 
 export const BONUS_CARDS: readonly BonusCard[] = [
-  { id: 'bn-anatomist', name: 'Anatomist', description: 'Birds with body/color words or wingspan < 30cm', tiers: [{ minCount: 2, points: 3 }, { minCount: 4, points: 7 }], predicateId: 'small_span' },
+  { id: 'bn-anatomist', name: 'Anatomist', description: 'Birds with wingspan < 30cm', tiers: [{ minCount: 2, points: 3 }, { minCount: 4, points: 7 }], predicateId: 'small_span' },
   { id: 'bn-bird-bander', name: 'Bird Bander', description: 'Birds that live in Forest', tiers: [{ minCount: 3, points: 4 }, { minCount: 5, points: 7 }], predicateId: 'forest_birds' },
-  { id: 'bn-ecologist', name: 'Ecologist', description: 'Birds in your smallest habitat (min × 2 pts)', tiers: [{ minCount: 1, points: 2 }, { minCount: 2, points: 4 }, { minCount: 3, points: 6 }, { minCount: 4, points: 8 }], predicateId: 'smallest_habitat' },
+  { id: 'bn-ecologist', name: 'Ecologist', description: 'Birds in your smallest habitat (min × 2 pts)', tiers: [{ minCount: 1, points: 2 }, { minCount: 2, points: 4 }, { minCount: 3, points: 6 }, { minCount: 4, points: 8 }, { minCount: 5, points: 10 }], predicateId: 'smallest_habitat' },
   { id: 'bn-falconer', name: 'Falconer', description: 'Birds with brown predator powers', tiers: [{ minCount: 2, points: 4 }, { minCount: 3, points: 7 }], predicateId: 'predator_birds' },
   { id: 'bn-forester', name: 'Forester', description: 'Birds with Cavity nests', tiers: [{ minCount: 3, points: 4 }, { minCount: 5, points: 8 }], predicateId: 'cavity_nests' },
   { id: 'bn-prairie', name: 'Prairie Manager', description: 'Birds with Ground nests', tiers: [{ minCount: 3, points: 4 }, { minCount: 5, points: 8 }], predicateId: 'ground_nests' },

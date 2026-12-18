@@ -251,4 +251,77 @@ describe('Wingspan rules & deck', () => {
       }
     }
   });
+
+  it('supports 5-bird habitat trade bonus, exposes birdDiscardCount, skips predator_die at 0 outside dice, and fires pink lay_eggs only on Grassland actions', () => {
+    const rng = new SeededRNG(4111);
+    let cur = wingspanGame.setup(makeSeats(2), { totalRounds: 2 }, rng);
+    for (const p of cur.players) {
+      cur = wingspanGame.applyAction(cur, p.id, wingspanGame.botAction(cur, p.id, rng)!, rng).state;
+    }
+
+    const dummyBird = BIRD_DECK[0]!;
+    const avocet = BIRD_DECK.find((b) => b.pinkTrigger === 'lay_eggs')!;
+    const predatorBird = BIRD_DECK.find((b) => b.powerEffect?.kind === 'predator_die')!;
+    const eggBird = BIRD_DECK.find((b) => b.powerEffect?.kind === 'lay_eggs')!;
+
+    cur = {
+      ...cur,
+      turnIndex: 0,
+      birdfeeder: ['seed', 'fruit', 'fish', 'rodent', 'invertebrate'], // all 5 dice inside -> 0 outside
+      players: [
+        {
+          ...cur.players[0]!,
+          food: { invertebrate: 2, seed: 2, fish: 2, fruit: 2, rodent: 2 },
+          habitats: {
+            forest: [
+              { card: predatorBird, eggs: 0, cachedFood: 0, tuckedCards: 0 },
+              { card: dummyBird, eggs: 0, cachedFood: 0, tuckedCards: 0 },
+              { card: dummyBird, eggs: 0, cachedFood: 0, tuckedCards: 0 },
+              { card: dummyBird, eggs: 0, cachedFood: 0, tuckedCards: 0 },
+              { card: dummyBird, eggs: 0, cachedFood: 0, tuckedCards: 0 },
+            ],
+            grassland: [{ card: eggBird, eggs: 2, cachedFood: 0, tuckedCards: 0 }],
+            wetland: [],
+          },
+        },
+        {
+          ...cur.players[1]!,
+          habitats: {
+            forest: [],
+            grassland: [{ card: avocet, eggs: 0, cachedFood: 0, tuckedCards: 0 }],
+            wetland: [],
+          },
+        },
+      ],
+    };
+
+    expect(wingspanGame.maskState(cur, 'p1').birdDiscardCount).toBe(cur.birdDiscard.length);
+
+    // 5-bird column supports +1 trade bonus
+    expect(
+      wingspanGame.validateAction(cur, 'p1', {
+        type: 'ACTIVATE_HABITAT',
+        habitat: 'forest',
+        tradeBonus: true,
+        tradeCardId: cur.players[0]!.hand[0]!.id,
+      }).ok,
+    ).toBe(true);
+
+    // Activating Forest when all 5 dice are in feeder -> 0 dice outside -> predator_die caches 0
+    cur = wingspanGame.applyAction(cur, 'p1', { type: 'ACTIVATE_HABITAT', habitat: 'forest' }, rng).state;
+    expect(cur.pendingStep?.kind).toBe('PICK_FEEDER_DICE');
+    cur = wingspanGame.applyAction(cur, 'p1', { type: 'SKIP_STEP' }, rng).state;
+    expect(cur.players[0]!.habitats.forest[0]!.cachedFood).toBe(0);
+
+    // P2 skips turn back to P1
+    cur = wingspanGame.applyAction(cur, 'p2', { type: 'ACTIVATE_HABITAT', habitat: 'wetland' }, rng).state;
+    while (cur.phase === 'RESOLVING' && cur.pendingStep) {
+      cur = wingspanGame.applyAction(cur, 'p2', { type: 'SKIP_STEP' }, rng).state;
+    }
+
+    // P1 activates Grassland -> pink lay_eggs MUST trigger on P2's American Avocet!
+    expect(cur.turnIndex).toBe(0);
+    cur = wingspanGame.applyAction(cur, 'p1', { type: 'ACTIVATE_HABITAT', habitat: 'grassland' }, rng).state;
+    expect(cur.players[1]!.habitats.grassland[0]!.eggs).toBe(1);
+  });
 });

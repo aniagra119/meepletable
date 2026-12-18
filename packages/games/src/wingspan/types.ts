@@ -206,6 +206,7 @@ export interface WingspanView {
   activePlayerIds: string[];
   phase: WingspanPhase;
   birdDeckCount: number;
+  birdDiscardCount: number;
   birdTray: BirdCard[];
   birdfeeder: DieFace[];
   canRerollFeeder: boolean;

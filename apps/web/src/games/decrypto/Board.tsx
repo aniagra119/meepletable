@@ -92,8 +92,13 @@ export function DecryptoBoard({
       const hit = upperFilled.find((c) => kwSet.has(c));
       if (hit) return `Clue "${hit}" cannot match one of your secret keywords.`;
     }
+    const priorClues = new Set(
+      myTeam.history.flatMap((rec) => rec.clues.map((c) => c.trim().toUpperCase())),
+    );
+    const reused = upperFilled.find((c) => priorClues.has(c));
+    if (reused) return `Clue "${reused}" was already used in an earlier round.`;
     return null;
-  }, [clues, myTeam.keywords]);
+  }, [clues, myTeam.keywords, myTeam.history]);
 
   const submit = (action: DecryptoAction) => {
     playTeletypeSend();

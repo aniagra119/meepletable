@@ -157,4 +157,38 @@ describe('Dixit rules & invariants', () => {
     expect(dixitGame.isGameOver(s8)).toBe(true);
     expect(dixitGame.getScores(s8)).toHaveLength(8);
   });
+
+  it('caps decoy vote bonus at +3 points and ends game when draw pile empties on refill', () => {
+    const runner = new GameRunner(dixitGame);
+    let snap = runner.init(makeSeats(6), { targetScore: 30 }, 313);
+    const stCard = snap.state.players[0]!.hand[0]!.id;
+    let res = runner.dispatch(snap, 'p1', { type: 'SUBMIT_STORYTELLER_CLUE', cardId: stCard, clue: 'Midnight harbor' }, true);
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+
+    for (const id of ['p2', 'p3', 'p4', 'p5', 'p6']) {
+      const p = snap.state.players.find((x) => x.id === id)!;
+      res = runner.dispatch(snap, id, { type: 'SUBMIT_DECOYS', cardIds: [p.hand[0]!.id] }, true);
+      if (!res.ok) throw new Error(res.error);
+      snap = res.snapshot;
+    }
+
+    // Shrink deck to exact refill need (cardsNeeded = 6) so exhausting last cards triggers GAME_OVER
+    snap = { ...snap, state: { ...snap.state, deck: snap.state.deck.slice(0, 6) } };
+
+    // All 4 non-p2 voters vote for p2's decoy (4 votes -> capped at +3 bonus!)
+    const p2Slot = snap.state.pool.find((e) => e.ownerId === 'p2')!.slotIndex;
+    const stSlot = snap.state.pool.find((e) => e.ownerId === 'p1')!.slotIndex;
+    for (const id of ['p3', 'p4', 'p5', 'p6']) {
+      res = runner.dispatch(snap, id, { type: 'SUBMIT_VOTE', slotIndex: p2Slot }, true);
+      if (!res.ok) throw new Error(res.error);
+      snap = res.snapshot;
+    }
+    res = runner.dispatch(snap, 'p2', { type: 'SUBMIT_VOTE', slotIndex: stSlot }, true);
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+
+    expect(snap.state.players[1]!.lastBreakdown?.decoyBonus).toBe(3); // capped at +3 despite 4 decoy votes!
+    expect(snap.state.phase).toBe('GAME_OVER'); // ended cleanly when deck had exactly cardsNeeded left
+  });
 });

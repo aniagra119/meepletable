@@ -109,6 +109,7 @@ export interface WingspanView {
   activePlayerIds: string[];
   phase: 'OPENING_DRAFT' | 'TURN' | 'RESOLVING' | 'GAME_OVER';
   birdDeckCount: number;
+  birdDiscardCount?: number;
   birdTray: BirdCard[];
   birdfeeder: DieFace[];
   canRerollFeeder: boolean;
@@ -223,6 +224,7 @@ export function evaluateBonusCardCount(
       );
     case 'predator_birds':
       return all.filter((b) => {
+        if (b.card.powerColor !== 'brown') return false;
         const t = b.card.powerText.toLowerCase();
         return t.includes('predator') || t.includes('roll outside feeder');
       }).length;

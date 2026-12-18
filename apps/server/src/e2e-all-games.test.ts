@@ -144,7 +144,7 @@ function pickActionFromView(gameId: string, view: Record<string, any>, viewerId:
             copy[next] = (copy[next] ?? 0) + 1;
             steps.push(pick);
           }
-          if (steps.length > 0) return { type: 'PLAY_MERCHANT', cardId: c.id, upgrades: steps };
+          if (steps.length > 0) return { type: 'PLAY_MERCHANT', cardId: c.id, upgradeSteps: steps };
         }
         if (c.kind === 'produce') return { type: 'PLAY_MERCHANT', cardId: c.id };
       }
@@ -224,11 +224,11 @@ function pickActionFromView(gameId: string, view: Record<string, any>, viewerId:
       if (view.phase === 'SELECT_REGION') {
         return { type: 'PLAY_REGION', cardId: me.hand[0].id };
       }
-      if (me.needsSanctuaryPick && me.sanctuaryChoices?.length > 0) {
-        return { type: 'PICK_SANCTUARY', sanctuaryId: me.sanctuaryChoices[0].id };
-      }
       if (me.needsDraftPick && view.centerMarket.length > 0) {
         return { type: 'DRAFT_REGION', cardId: view.centerMarket[0].id };
+      }
+      if (me.needsSanctuaryPick && me.sanctuaryChoices?.length > 0) {
+        return { type: 'PICK_SANCTUARY', sanctuaryId: me.sanctuaryChoices[0].id };
       }
       return null;
     }

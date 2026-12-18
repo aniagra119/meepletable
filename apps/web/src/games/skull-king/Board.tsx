@@ -205,7 +205,20 @@ export function SkullKingBoard({
 
                 <div className="flex items-center gap-1.5 text-amber-200/75 font-semibold shrink-0">
                   {p.bonusPoints > 0 && (
-                    <span className="text-amber-300 font-black">+{p.bonusPoints}</span>
+                    <span
+                      className={`font-black ${
+                        bust || (view.phase === 'ROUND_SUMMARY' && p.tricksWon !== p.bid)
+                          ? 'text-rose-300/60 line-through'
+                          : 'text-amber-300'
+                      }`}
+                      title={
+                        bust || (view.phase === 'ROUND_SUMMARY' && p.tricksWon !== p.bid)
+                          ? 'Bonus forfeited unless exact bid is met'
+                          : 'Accumulated bonus points'
+                      }
+                    >
+                      +{p.bonusPoints}
+                    </span>
                   )}
                   <span>{p.handCount}🃏</span>
                 </div>
@@ -233,7 +246,11 @@ export function SkullKingBoard({
                 <SkullSuitPill suit={view.ledSuit} />
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100/80">
-                  {view.trick.length === 0 ? 'Lead any card' : 'No led suit (Special lead)'}
+                  {view.trick.length === 0
+                    ? 'Lead any card'
+                    : view.suitLockedNone
+                      ? 'No led suit (Character lead)'
+                      : 'Escape led — next numbered card sets suit'}
                 </span>
               )
             )}

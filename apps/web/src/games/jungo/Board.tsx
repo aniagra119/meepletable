@@ -89,7 +89,9 @@ export function JungoBoard({
   const activeDeclared =
     chosenDualVal !== null && commonValues.includes(chosenDualVal)
       ? chosenDualVal
-      : (commonValues[0] ?? null);
+      : (commonValues.find((v) => beatsTable(slice.length, v, view.table)) ??
+        commonValues[0] ??
+        null);
 
   const canBeat =
     activeDeclared !== null && beatsTable(slice.length, activeDeclared, view.table);
@@ -162,11 +164,12 @@ export function JungoBoard({
     return copy;
   }, [hand, view.drawnCard, jungoInsertIdx]);
 
-  // All valid JUNGO combos when placing drawn card at a given slot
+  // All valid JUNGO combos (including legal subsets) when placing drawn card at a given slot
   const getJungoCombosAt = (insertIdx: number) => {
     if (!view.drawnCard) return [];
     const temp = hand.slice();
     temp.splice(insertIdx, 0, view.drawnCard);
+    const seen = new Set<string>();
     const options: Array<{
       insertDrawnAt: number;
       startIndex: number;
@@ -180,18 +183,24 @@ export function JungoBoard({
       while (l > 0 && temp[l - 1]!.values.includes(v)) l--;
       let r = insertIdx;
       while (r + 1 < temp.length && temp[r + 1]!.values.includes(v)) r++;
-      const cnt = r - l + 1;
-      if (beatsTable(cnt, v, view.table)) {
-        options.push({
-          insertDrawnAt: insertIdx,
-          startIndex: l,
-          endIndex: r,
-          declaredValue: v,
-          len: cnt,
-        });
+      for (let s = l; s <= insertIdx; s++) {
+        for (let e = r; e >= insertIdx; e--) {
+          const cnt = e - s + 1;
+          if (!beatsTable(cnt, v, view.table)) continue;
+          const key = `${s}:${e}:${v}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          options.push({
+            insertDrawnAt: insertIdx,
+            startIndex: s,
+            endIndex: e,
+            declaredValue: v,
+            len: cnt,
+          });
+        }
       }
     }
-    return options;
+    return options.sort((a, b) => b.len - a.len || b.declaredValue - a.declaredValue);
   };
 
   // Precompute whether inserting drawn card at each slot yields a match or instant JUNGO!

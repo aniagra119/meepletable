@@ -328,22 +328,22 @@ export const farawayGame: GameDefinition<
       const activeId = state.resolutionOrder[state.resolutionCursor];
       if (activeId !== playerId) return { ok: false, error: 'Not your turn to resolve' };
 
-      if (player.needsSanctuaryPick) {
-        if (action.type !== 'PICK_SANCTUARY') {
-          return { ok: false, error: 'Must pick a Sanctuary card first' };
+      if (player.needsDraftPick) {
+        if (action.type !== 'DRAFT_REGION') {
+          return { ok: false, error: 'Must draft a Region card from the market first' };
         }
-        if (!player.sanctuaryChoices?.some((s) => s.id === action.sanctuaryId)) {
-          return { ok: false, error: 'Sanctuary choice not found' };
+        if (!state.centerMarket.some((c) => c.id === action.cardId)) {
+          return { ok: false, error: 'Region not in center market' };
         }
         return { ok: true };
       }
 
-      if (player.needsDraftPick) {
-        if (action.type !== 'DRAFT_REGION') {
-          return { ok: false, error: 'Must draft a Region card from the market' };
+      if (player.needsSanctuaryPick) {
+        if (action.type !== 'PICK_SANCTUARY') {
+          return { ok: false, error: 'Must pick a Sanctuary card' };
         }
-        if (!state.centerMarket.some((c) => c.id === action.cardId)) {
-          return { ok: false, error: 'Region not in center market' };
+        if (!player.sanctuaryChoices?.some((s) => s.id === action.sanctuaryId)) {
+          return { ok: false, error: 'Sanctuary choice not found' };
         }
         return { ok: true };
       }
@@ -414,22 +414,14 @@ export const farawayGame: GameDefinition<
       );
       const sanctuaryDeck = [...state.sanctuaryDeck, ...discarded];
 
-      if (!player.needsDraftPick) {
-        const nextState = setupResolutionStep({
-          ...state,
-          players,
-          sanctuaryDeck,
-          resolutionCursor: state.resolutionCursor + 1,
-        });
-        return {
-          state: nextState,
-          summary: `${player.name} claimed a Sanctuary`,
-          revealedHiddenInfo: true,
-        };
-      }
-
+      const nextState = setupResolutionStep({
+        ...state,
+        players,
+        sanctuaryDeck,
+        resolutionCursor: state.resolutionCursor + 1,
+      });
       return {
-        state: { ...state, players, sanctuaryDeck },
+        state: nextState,
         summary: `${player.name} claimed a Sanctuary`,
         revealedHiddenInfo: true,
       };
@@ -444,6 +436,13 @@ export const farawayGame: GameDefinition<
         ? { ...p, hand: [...p.hand, drafted], needsDraftPick: false }
         : p,
     );
+
+    if (player.needsSanctuaryPick) {
+      return {
+        state: { ...state, players, centerMarket },
+        summary: `${player.name} drafted Region #${drafted.duration}`,
+      };
+    }
 
     const nextState = setupResolutionStep({
       ...state,
@@ -504,12 +503,13 @@ export const farawayGame: GameDefinition<
   getScores(state: FarawayState): GameScore[] {
     return rankScores(
       state.players.map((p) => {
-        const sumDurations = p.tableau.reduce((acc, c) => acc + c.duration, 0);
+        const lowestDuration =
+          p.tableau.length > 0 ? Math.min(...p.tableau.map((c) => c.duration)) : 999;
         const regionPts = p.totalScore - p.sanctuaryPoints;
         return {
           playerId: p.id,
           score: p.totalScore,
-          tieBreaker: -sumDurations,
+          tieBreaker: -lowestDuration,
           breakdown: {
             'Region Quests': regionPts,
             Sanctuaries: p.sanctuaryPoints,
@@ -534,11 +534,11 @@ export const farawayGame: GameDefinition<
       const card = rng.pick(player.hand);
       return { type: 'PLAY_REGION', cardId: card.id };
     }
-    if (player.needsSanctuaryPick && player.sanctuaryChoices && player.sanctuaryChoices.length > 0) {
-      return { type: 'PICK_SANCTUARY', sanctuaryId: player.sanctuaryChoices[0]!.id };
-    }
     if (player.needsDraftPick && state.centerMarket.length > 0) {
       return { type: 'DRAFT_REGION', cardId: state.centerMarket[0]!.id };
+    }
+    if (player.needsSanctuaryPick && player.sanctuaryChoices && player.sanctuaryChoices.length > 0) {
+      return { type: 'PICK_SANCTUARY', sanctuaryId: player.sanctuaryChoices[0]!.id };
     }
     return null;
   },

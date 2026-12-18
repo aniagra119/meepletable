@@ -60,6 +60,7 @@ export interface SkullKingView {
   phase: 'BIDDING' | 'TRICK_PLAY' | 'ROUND_SUMMARY' | 'GAME_OVER';
   trick: PlayedTrickCard[];
   ledSuit: SkullSuit | null;
+  suitLockedNone?: boolean;
   lastTrickWinnerId: string | null;
   lastTrickSummary: string | null;
   lastTrick: PlayedTrickCard[] | null;

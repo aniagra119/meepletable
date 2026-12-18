@@ -143,9 +143,55 @@ describe('Faraway rules, masking & reverse scoring', () => {
       state = farawayGame.applyAction(state, 'p2', { type: 'DRAFT_REGION', cardId: state.centerMarket[0]!.id }, rng).state;
     }
     const p1View = farawayGame.maskState(state, 'p1');
+    expect(p1View.players[0]!.needsDraftPick).toBe(true);
     expect(p1View.players[0]!.needsSanctuaryPick).toBe(true);
     expect(p1View.players[0]!.sanctuaryChoices!.length).toBeGreaterThanOrEqual(2);
     expect(farawayGame.maskState(state, 'p2').players[0]!.sanctuaryChoices).toBeNull();
+
+    // Must DRAFT_REGION before PICK_SANCTUARY
+    expect(
+      farawayGame.validateAction(state, 'p1', {
+        type: 'PICK_SANCTUARY',
+        sanctuaryId: p1View.players[0]!.sanctuaryChoices![0]!.id,
+      }).ok,
+    ).toBe(false);
+    state = farawayGame.applyAction(state, 'p1', { type: 'DRAFT_REGION', cardId: state.centerMarket[0]!.id }, rng).state;
+    expect(
+      farawayGame.validateAction(state, 'p1', {
+        type: 'PICK_SANCTUARY',
+        sanctuaryId: p1View.players[0]!.sanctuaryChoices![0]!.id,
+      }).ok,
+    ).toBe(true);
+
+    // Verify lowest-single-duration tiebreaker (D1 beats D5 even if total sum is higher)
+    const tiedState = {
+      ...state,
+      phase: 'GAME_OVER' as const,
+      players: [
+        {
+          ...state.players[0]!,
+          totalScore: 40,
+          sanctuaryPoints: 10,
+          tableau: [
+            REGION_CARDS.find((c) => c.duration === 1)!,
+            REGION_CARDS.find((c) => c.duration === 60)!,
+          ],
+        },
+        {
+          ...state.players[1]!,
+          totalScore: 40,
+          sanctuaryPoints: 10,
+          tableau: [
+            REGION_CARDS.find((c) => c.duration === 5)!,
+            REGION_CARDS.find((c) => c.duration === 10)!,
+          ],
+        },
+      ],
+    };
+    const tieScores = farawayGame.getScores(tiedState);
+    expect(tieScores[0]!.playerId).toBe('p1');
+    expect(tieScores[0]!.rank).toBe(1);
+    expect(tieScores[1]!.rank).toBe(2);
   });
 
   it('completes full 2p (6r), 4p (8r), and 6p (8r) games without exhausting Region deck', () => {

@@ -239,7 +239,7 @@ export const skullKingGame: GameDefinition<
       'Each round deals 1 card in Round 1 up to 10 in Round 10. Everyone simultaneously bids how many tricks they will win.',
       'Follow the led suit if able (Jolly Roger black is trump). Special cards (Escape, Pirate, Mermaid, Skull King, Tigress) can be played anytime.',
       'Hierarchy: Mermaid beats Skull King (+40), Skull King beats Pirates (+30 each), Pirate beats Mermaids (+20 each). Capturing 14s adds +10 (+20 for Black 14).',
-      'Hit your bid exact: 20 pts per trick + bonuses (or 10×round for a 0 bid). Miss your bid: -10 pts per trick off (or -10×round for failed 0 bid) and 0 bonus.',
+      'Hit your bid exact: 20 pts per trick + bonuses (or +10×cards dealt for a 0 bid). Miss your bid: -10 pts per trick off (or -10×cards dealt for failed 0 bid) and 0 bonus.',
     ],
   },
   defaultOptions: {
@@ -524,6 +524,7 @@ export const skullKingGame: GameDefinition<
       phase: state.phase,
       trick: state.trick,
       ledSuit: state.ledSuit,
+      suitLockedNone: state.suitLockedNone,
       lastTrickWinnerId: state.lastTrickWinnerId,
       lastTrickSummary: state.lastTrickSummary,
       lastTrick: state.lastTrick,

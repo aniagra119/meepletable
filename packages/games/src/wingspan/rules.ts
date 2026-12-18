@@ -213,10 +213,11 @@ function advanceTurnOrRound(state: WingspanState, rng: SeededRNG): WingspanState
     const nextRound = withGoal.roundNumber + 1;
     const cubes = CUBES_PER_ROUND[nextRound - 1] ?? 5;
     const nextFirst = nextIndex(withGoal.firstPlayerIndex, withGoal.players.length);
-    const players = withGoal.players.map((p) => ({
+    const players = withGoal.players.map((p, idx) => ({
       ...p,
       actionCubesRemaining: cubes,
-      pinkUsedThisCycle: {},
+      // Pink powers reset only when each player's own turn starts (not globally on round end)
+      pinkUsedThisCycle: idx === nextFirst ? {} : p.pinkUsedThisCycle,
     }));
     // Clear and refill bird tray at end of round
     const discardedTray = [...withGoal.birdDiscard, ...withGoal.birdTray];
@@ -373,7 +374,7 @@ function executePowerEffect(
       const hasMatch =
         !effect.allowed ||
         feeder.some((d) => effect.allowed!.some((f) => dieMatchesFood(d, f)));
-      if (!hasMatch) {
+      if (!hasMatch && !canRerollBirdfeeder(feeder)) {
         return {
           state: { ...state, birdfeeder: feeder },
           step: null,
@@ -410,20 +411,20 @@ function executePowerEffect(
       };
     }
     case 'draw_cards': {
-      let next = state;
-      const drawn: BirdCard[] = [];
-      for (let i = 0; i < effect.count; i++) {
-        const res = drawBirdFromDeck(next, rng);
-        next = res.state;
-        if (res.card) drawn.push(res.card);
+      const totalAvailable =
+        state.birdTray.length + state.birdDeck.length + state.birdDiscard.length;
+      if (totalAvailable === 0) {
+        return { state, step: null, note: `${birdName}: no cards available to draw` };
       }
-      const players = next.players.map((p, i) =>
-        i === pIdx ? { ...p, hand: [...p.hand, ...drawn] } : p,
-      );
       return {
-        state: { ...next, players },
-        step: null,
-        note: `${birdName}: drew ${drawn.length} card(s)`,
+        state,
+        step: {
+          kind: 'DRAW_CARDS',
+          playerId,
+          remaining: effect.count,
+          sourceLabel: birdName,
+        },
+        note: `${birdName}: draw ${effect.count} card(s) from Tray or Deck`,
       };
     }
     case 'draw_and_discard': {
@@ -524,7 +525,14 @@ function executePowerEffect(
       };
     }
     case 'predator_die': {
-      const outsideCount = Math.max(1, 5 - state.birdfeeder.length);
+      const outsideCount = 5 - state.birdfeeder.length;
+      if (outsideCount <= 0) {
+        return {
+          state,
+          step: null,
+          note: `${birdName}: no dice outside birdfeeder`,
+        };
+      }
       let hit = false;
       for (let i = 0; i < outsideCount; i++) {
         const face = rng.pick(DIE_FACES);
@@ -855,9 +863,9 @@ export const wingspanGame: GameDefinition<
 
     if (action.type === 'ACTIVATE_HABITAT') {
       const count = player.habitats[action.habitat].length;
-      const supportsTrade = count === 1 || count === 3;
+      const supportsTrade = count === 1 || count === 3 || count === 5;
       if (action.tradeBonus) {
-        if (!supportsTrade) return { ok: false, error: 'Trade bonus only available at 1 or 3 birds' };
+        if (!supportsTrade) return { ok: false, error: 'Trade bonus only available at 1, 3, or 5 birds' };
         if (action.habitat === 'forest') {
           if (!action.tradeCardId || !player.hand.some((c) => c.id === action.tradeCardId)) {
             return { ok: false, error: 'Select a card to discard for bonus die' };
@@ -940,6 +948,17 @@ export const wingspanGame: GameDefinition<
       if (step.kind === 'PICK_FEEDER_DICE') {
         if (action.type === 'REROLL_FEEDER') {
           const feeder = rollFeeder(rng);
+          const hasMatch =
+            !step.allowed ||
+            feeder.some((d) => step.allowed!.some((f) => dieMatchesFood(d, f)));
+          if (!hasMatch && !canRerollBirdfeeder(feeder)) {
+            const cleared = { ...state, birdfeeder: feeder, pendingStep: null };
+            return {
+              state: advanceBrownQueue(cleared, rng),
+              summary: `${player.name} rerolled the birdfeeder (no matching die)`,
+              revealedHiddenInfo: true,
+            };
+          }
           return {
             state: { ...state, birdfeeder: feeder },
             summary: `${player.name} rerolled the birdfeeder`,
@@ -961,7 +980,8 @@ export const wingspanGame: GameDefinition<
           const canContinue =
             rem > 0 &&
             (!step.allowed ||
-              nextFeeder.some((d) => step.allowed!.some((f) => dieMatchesFood(d, f))));
+              nextFeeder.some((d) => step.allowed!.some((f) => dieMatchesFood(d, f))) ||
+              canRerollBirdfeeder(nextFeeder));
 
           const updated: WingspanState = {
             ...state,
@@ -989,7 +1009,7 @@ export const wingspanGame: GameDefinition<
         const players = state.players.map((p, i) =>
           i === pIdx ? { ...p, habitats: nextHabitats } : p,
         );
-        const updated = triggerPinkPowers({ ...state, players, pendingStep: null }, playerId, 'lay_eggs');
+        const updated: WingspanState = { ...state, players, pendingStep: null };
         return {
           state: advanceBrownQueue(updated, rng),
           summary: `${player.name} laid ${action.targets.length} egg(s)`,
@@ -1238,19 +1258,20 @@ export const wingspanGame: GameDefinition<
     }
 
     if (hab === 'grassland') {
+      const afterPink = triggerPinkPowers(nextState, playerId, 'lay_eggs');
       const eggCount = Math.min(
         GRASSLAND_YIELD[birdCount]! + bonusAmount,
         remainingEggCapacity(curPlayer),
       );
       if (eggCount === 0) {
         return {
-          state: advanceBrownQueue(nextState, rng),
+          state: advanceBrownQueue(afterPink, rng),
           summary: `${player.name} activated Grassland (no egg space)`,
         };
       }
       return {
         state: {
-          ...nextState,
+          ...afterPink,
           phase: 'RESOLVING',
           pendingStep: {
             kind: 'LAY_EGGS',
@@ -1308,6 +1329,7 @@ export const wingspanGame: GameDefinition<
       activePlayerIds: activeIds,
       phase: state.phase,
       birdDeckCount: state.birdDeck.length,
+      birdDiscardCount: state.birdDiscard.length,
       birdTray: state.birdTray,
       birdfeeder: state.birdfeeder,
       canRerollFeeder: canRerollBirdfeeder(state.birdfeeder),
@@ -1385,7 +1407,9 @@ export const wingspanGame: GameDefinition<
             return { type: 'TAKE_FEEDER_DIE', dieIndex: i };
           }
         }
-        return { type: 'SKIP_STEP' };
+        return canRerollBirdfeeder(state.birdfeeder)
+          ? { type: 'REROLL_FEEDER' }
+          : { type: 'SKIP_STEP' };
       }
 
       if (step.kind === 'LAY_EGGS') {

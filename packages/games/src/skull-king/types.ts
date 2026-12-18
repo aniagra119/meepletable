@@ -94,6 +94,7 @@ export interface SkullKingView {
   phase: SkullPhase;
   trick: PlayedTrickCard[];
   ledSuit: SkullSuit | null;
+  suitLockedNone: boolean;
   lastTrickWinnerId: string | null;
   lastTrickSummary: string | null;
   lastTrick: PlayedTrickCard[] | null;

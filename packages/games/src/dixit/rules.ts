@@ -67,10 +67,13 @@ function resolveVotes(state: DixitState): DixitState {
     }
   }
 
-  // +1 bonus per vote received on decoy cards
+  // +1 bonus per vote received on decoy cards (capped at +3 per player per official rules)
   for (const entry of state.pool) {
     if (entry.ownerId !== st.id) {
-      decoyBonuses.set(entry.ownerId, (decoyBonuses.get(entry.ownerId) ?? 0) + entry.voterIds.length);
+      decoyBonuses.set(
+        entry.ownerId,
+        Math.min(3, (decoyBonuses.get(entry.ownerId) ?? 0) + entry.voterIds.length),
+      );
     }
   }
 
@@ -94,7 +97,7 @@ function resolveVotes(state: DixitState): DixitState {
 
   const maxScore = Math.max(...players.map((p) => p.score));
   const cardsNeeded = 1 + nonStorytellers.length * decoysForCount(players.length);
-  const deckEmpty = state.deck.length < cardsNeeded;
+  const deckEmpty = state.deck.length <= cardsNeeded;
   const isOver = maxScore >= state.targetScore || deckEmpty;
 
   const summary = allOrNone
@@ -128,7 +131,7 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
       'The Storyteller secretly picks 1 card from their hand and gives a clue (word, phrase, lyric, or mood).',
       'Other players secretly submit 1 matching decoy card (2 decoys each in a 3-player game). All cards are shuffled face-up.',
       'Everyone except the Storyteller secretly votes for which card belongs to the Storyteller (you cannot vote for your own).',
-      'If SOME players guess right: Storyteller +3 and correct guessers +3. If ALL or NONE guess right: Storyteller 0 and others +2. Plus +1 per vote your decoy receives!',
+      'If SOME players guess right: Storyteller +3 and correct guessers +3. If ALL or NONE guess right: Storyteller 0 and others +2. Plus +1 per vote your decoy receives (max +3)!',
     ],
   },
   defaultOptions: {

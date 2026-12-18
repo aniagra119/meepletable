@@ -156,4 +156,24 @@ describe('Decrypto rules, masking & team rotation', () => {
       expect(scores[0]!.rank).toBe(1);
     }
   });
+
+  it('gives each team an independent 24-card code deck and blocks reusing clues across rounds', () => {
+    const rng = new SeededRNG(512);
+    let state = decryptoGame.setup(makeSeats(4), { maxRounds: 8 }, rng);
+    expect(state.teams.white.codeDeck).toHaveLength(23);
+    expect(state.teams.black.codeDeck).toHaveLength(23);
+
+    state = decryptoGame.applyAction(state, 'p1', { type: 'SUBMIT_CLUES', clues: ['Alpha', 'Bravo', 'Charlie'] }, rng).state;
+    state = decryptoGame.applyAction(state, 'p2', { type: 'SUBMIT_CLUES', clues: ['Delta', 'Echo', 'Foxtrot'] }, rng).state;
+    state = decryptoGame.applyAction(state, 'p3', { type: 'SUBMIT_DECRYPT', guess: state.teams.white.currentCode! }, rng).state;
+    state = decryptoGame.applyAction(state, 'p4', { type: 'SUBMIT_DECRYPT', guess: state.teams.black.currentCode! }, rng).state;
+    state = decryptoGame.applyAction(state, 'p1', { type: 'NEXT_ROUND' }, rng).state;
+
+    // Reusing 'alpha' (case-insensitive) from Round 1 MUST be rejected in Round 2
+    const reused = decryptoGame.validateAction(state, 'p3', {
+      type: 'SUBMIT_CLUES',
+      clues: ['alpha', 'Hotel', 'India'],
+    });
+    expect(reused.ok).toBe(false);
+  });
 });

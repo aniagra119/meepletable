@@ -39,16 +39,13 @@ function currentEncryptor(team: DecryptoTeamState): string {
   return team.playerIds[team.encryptorCursor % team.playerIds.length]!;
 }
 
-function drawCodesForRound(
-  deck: CodeTriple[],
+function drawCodeForTeam(
+  deck: CodeTriple[] | undefined,
   rng: SeededRNG,
-): { whiteCode: CodeTriple; blackCode: CodeTriple; rest: CodeTriple[] } {
-  let pool = deck;
-  if (pool.length < 2) {
-    pool = rng.shuffle(generateAll24Codes());
-  }
-  const { drawn, rest } = drawFromDeck(pool, 2);
-  return { whiteCode: drawn[0]!, blackCode: drawn[1]!, rest };
+): { code: CodeTriple; rest: CodeTriple[] } {
+  let pool = deck && deck.length > 0 ? deck : rng.shuffle(generateAll24Codes());
+  const { drawn, rest } = drawFromDeck(pool, 1);
+  return { code: drawn[0]!, rest };
 }
 
 function evaluateRound(state: DecryptoState): DecryptoState {
@@ -201,8 +198,8 @@ export const decryptoGame: GameDefinition<
       words[7]!,
     ];
 
-    const shuffledCodes = rng.shuffle(generateAll24Codes());
-    const { whiteCode, blackCode, rest } = drawCodesForRound(shuffledCodes, rng);
+    const whiteDeckInit = drawCodeForTeam(rng.shuffle(generateAll24Codes()), rng);
+    const blackDeckInit = drawCodeForTeam(rng.shuffle(generateAll24Codes()), rng);
 
     const whiteIds = assigned.filter((p) => p.team === 'white').map((p) => p.id);
     const blackIds = assigned.filter((p) => p.team === 'black').map((p) => p.id);
@@ -218,7 +215,8 @@ export const decryptoGame: GameDefinition<
           playerIds: whiteIds,
           interceptions: 0,
           miscommunications: 0,
-          currentCode: whiteCode,
+          codeDeck: whiteDeckInit.rest,
+          currentCode: whiteDeckInit.code,
           pendingClues: null,
           pendingDecrypt: null,
           pendingIntercept: null,
@@ -232,14 +230,14 @@ export const decryptoGame: GameDefinition<
           playerIds: blackIds,
           interceptions: 0,
           miscommunications: 0,
-          currentCode: blackCode,
+          codeDeck: blackDeckInit.rest,
+          currentCode: blackDeckInit.code,
           pendingClues: null,
           pendingDecrypt: null,
           pendingIntercept: null,
           history: [],
         },
       },
-      codeDeck: rest,
       roundNumber: 1,
       maxRounds: options.maxRounds || 8,
       phase: 'ENCRYPT',
@@ -317,6 +315,12 @@ export const decryptoGame: GameDefinition<
       if (normClues.some((c) => kwSet.has(c))) {
         return { ok: false, error: 'Clues cannot match one of your team\'s secret keywords' };
       }
+      const priorClues = new Set(
+        team.history.flatMap((rec) => rec.clues.map((c) => c.trim().toUpperCase())),
+      );
+      if (normClues.some((c) => priorClues.has(c))) {
+        return { ok: false, error: 'Clues cannot be reused from previous rounds' };
+      }
       return { ok: true };
     }
 
@@ -342,11 +346,11 @@ export const decryptoGame: GameDefinition<
 
   applyAction(state: DecryptoState, playerId: string, action: DecryptoAction, rng: SeededRNG) {
     if (action.type === 'NEXT_ROUND') {
-      const { whiteCode, blackCode, rest } = drawCodesForRound(state.codeDeck, rng);
+      const nextWhite = drawCodeForTeam(state.teams.white.codeDeck, rng);
+      const nextBlack = drawCodeForTeam(state.teams.black.codeDeck, rng);
       return {
         state: {
           ...state,
-          codeDeck: rest,
           roundNumber: state.roundNumber + 1,
           phase: 'ENCRYPT',
           roundSummaryText: null,
@@ -354,7 +358,8 @@ export const decryptoGame: GameDefinition<
             white: {
               ...state.teams.white,
               encryptorCursor: state.teams.white.encryptorCursor + 1,
-              currentCode: whiteCode,
+              codeDeck: nextWhite.rest,
+              currentCode: nextWhite.code,
               pendingClues: null,
               pendingDecrypt: null,
               pendingIntercept: null,
@@ -362,7 +367,8 @@ export const decryptoGame: GameDefinition<
             black: {
               ...state.teams.black,
               encryptorCursor: state.teams.black.encryptorCursor + 1,
-              currentCode: blackCode,
+              codeDeck: nextBlack.rest,
+              currentCode: nextBlack.code,
               pendingClues: null,
               pendingDecrypt: null,
               pendingIntercept: null,

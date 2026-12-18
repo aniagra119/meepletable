@@ -354,4 +354,15 @@ describe('Century: Spice Road', () => {
       }
     }
   });
+
+  it('uses official 43-card market deck with no duplicates (8 produce, 1 Upgrade 3, 34 trades)', () => {
+    expect(MERCHANT_DECK_DATA).toHaveLength(43);
+    expect(MERCHANT_DECK_DATA.filter((c) => c.kind === 'produce')).toHaveLength(8);
+    expect(MERCHANT_DECK_DATA.filter((c) => c.kind === 'upgrade')).toHaveLength(1);
+    expect(MERCHANT_DECK_DATA.filter((c) => c.kind === 'trade')).toHaveLength(34);
+    const sigs = MERCHANT_DECK_DATA.map((c) =>
+      JSON.stringify([c.kind, c.upgradeSteps ?? 0, c.produce ?? null, c.give ?? null, c.receive ?? null]),
+    );
+    expect(new Set(sigs).size).toBe(43);
+  });
 });

@@ -20,6 +20,7 @@ export interface DecryptoTeamState {
   playerIds: string[];
   interceptions: number;
   miscommunications: number;
+  codeDeck?: CodeTriple[];
   currentCode: CodeTriple | null;
   pendingClues: [string, string, string] | null;
   pendingDecrypt: CodeTriple | null;
@@ -44,7 +45,7 @@ export type DecryptoPhase = 'ENCRYPT' | 'GUESS' | 'ROUND_RESULT' | 'GAME_OVER';
 export interface DecryptoState {
   players: DecryptoPlayerState[];
   teams: Record<TeamId, DecryptoTeamState>;
-  codeDeck: CodeTriple[];
+  codeDeck?: CodeTriple[];
   roundNumber: number;
   maxRounds: number;
   phase: DecryptoPhase;

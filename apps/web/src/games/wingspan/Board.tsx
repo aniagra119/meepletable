@@ -701,10 +701,10 @@ export function WingspanBoard({
             {/* Deck stack */}
             <button
               type="button"
-              disabled={!canActNow || !isDrawingCards || view.birdDeckCount === 0}
+              disabled={!canActNow || !isDrawingCards || view.birdDeckCount + (view.birdDiscardCount ?? 0) === 0}
               onClick={() => dispatch({ type: 'DRAW_BIRD_CARD', source: 'deck' }, 'draw')}
               className={`min-w-[106px] lg:min-w-0 lg:col-span-2 h-[164px] rounded-2xl overflow-hidden border-2 relative flex flex-col items-center justify-end p-2 shadow-md transition ${
-                isDrawingCards && canActNow && view.birdDeckCount > 0
+                isDrawingCards && canActNow && view.birdDeckCount + (view.birdDiscardCount ?? 0) > 0
                   ? 'border-sky-500 ring-3 ring-sky-400/45 hover:scale-[1.02] cursor-pointer'
                   : 'border-[#b9a581] opacity-90 cursor-default'
               }`}
@@ -806,7 +806,7 @@ export function WingspanBoard({
             const isHiddenMobile = activeHabTab !== hab.id;
             const canActivateRow =
               isViewingOwnMat && canActNow && view.phase === 'TURN' && !playingBird;
-            const supportsTrade = birds.length === 1 || birds.length === 3;
+            const supportsTrade = birds.length === 1 || birds.length === 3 || birds.length === 5;
             const hasTradeResource =
               hab.id === 'forest'
                 ? (me?.hand?.length ?? 0) > 0

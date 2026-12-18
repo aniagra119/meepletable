@@ -43,12 +43,12 @@ export const MERCHANT_DECK_DATA: readonly MerchantCard[] = [
   { id: 'm06', kind: 'produce', label: '1 Green', produce: { green: 1 } },
   { id: 'm07', kind: 'produce', label: '1 Green, 1 Yellow', produce: { green: 1, yellow: 1 } },
   { id: 'm08', kind: 'produce', label: '1 Brown', produce: { brown: 1 } },
-  { id: 'm09', kind: 'produce', label: '3 Yellow', produce: { yellow: 3 } },
-  { id: 'm10', kind: 'produce', label: '2 Red', produce: { red: 2 } },
-  // Upgrade cards
+  // Upgrade card (1× Upgrade 3 in official 43-card deck)
   { id: 'm11', kind: 'upgrade', label: 'Upgrade 3', upgradeSteps: 3 },
-  { id: 'm12', kind: 'upgrade', label: 'Upgrade 3', upgradeSteps: 3 },
-  // Trade cards
+  // Trade cards (34 unique trades)
+  { id: 'm09', kind: 'trade', label: '2R → 1B, 1Y', give: { red: 2 }, receive: { brown: 1, yellow: 1 } },
+  { id: 'm10', kind: 'trade', label: '1R, 1G → 1B, 2Y', give: { red: 1, green: 1 }, receive: { brown: 1, yellow: 2 } },
+  { id: 'm12', kind: 'trade', label: '1B → 2R, 2Y', give: { brown: 1 }, receive: { red: 2, yellow: 2 } },
   { id: 'm13', kind: 'trade', label: '2Y → 2R', give: { yellow: 2 }, receive: { red: 2 } },
   { id: 'm14', kind: 'trade', label: '2Y → 1G', give: { yellow: 2 }, receive: { green: 1 } },
   { id: 'm15', kind: 'trade', label: '3Y → 3R', give: { yellow: 3 }, receive: { red: 3 } },

@@ -69,11 +69,15 @@ export function FarawayBoard({
             ? 'lg:grid-cols-5'
             : 'lg:grid-cols-6';
 
-  const canPickSanctuary = Boolean(
-    isYourTurn && me?.needsSanctuaryPick && me.sanctuaryChoices && me.sanctuaryChoices.length > 0,
-  );
   const canDraft = Boolean(
-    isYourTurn && me?.needsDraftPick && !me.needsSanctuaryPick && view.phase === 'SANCTUARY_AND_DRAFT',
+    isYourTurn && me?.needsDraftPick && view.phase === 'SANCTUARY_AND_DRAFT',
+  );
+  const canPickSanctuary = Boolean(
+    isYourTurn &&
+      !me?.needsDraftPick &&
+      me?.needsSanctuaryPick &&
+      me.sanctuaryChoices &&
+      me.sanctuaryChoices.length > 0,
   );
 
   return (
@@ -96,10 +100,10 @@ export function FarawayBoard({
                     : 'Locked ✓'
                   : 'Choosing…'
                 : view.phase === 'SANCTUARY_AND_DRAFT'
-                  ? p.needsSanctuaryPick
-                    ? 'Picking Sanctuary…'
-                    : p.needsDraftPick
-                      ? 'Drafting Market…'
+                  ? p.needsDraftPick
+                    ? 'Drafting Market…'
+                    : p.needsSanctuaryPick
+                      ? 'Picking Sanctuary…'
                       : 'Done ✓'
                   : `${p.totalScore} Fame`;
 
@@ -345,7 +349,7 @@ export function FarawayBoard({
                 ? me.hasSelected
                   ? `Locked Region #${me.pendingPlayDuration ?? '?'} — awaiting remaining explorers`
                   : prevDuration !== null && view.roundNumber >= 2
-                    ? `Tap 1 Region to play · Above #${prevDuration} earns 1 Sanctuary (${1 + tallyAlulaCards(me.tableau, me.sanctuaries).clues} choices)`
+                    ? `Tap 1 Region to play · Above #${prevDuration} earns 1 Sanctuary (${1 + tallyAlulaCards(me.tableau, me.sanctuaries).clues} choices, +1 if card has 🧭)`
                     : 'Round 1: Tap 1 Region to begin your timeline (lowest Duration drafts 1st!)'
                 : 'Tap ↻ on any Region card for reverse-scoring notes'}
             </span>
@@ -395,8 +399,8 @@ export function FarawayBoard({
               {matOwner.name}’s Reverse Scoring Breakdown (Right → Left)
             </span>
             <span className="font-mono text-xs font-bold text-emerald-300">
-              Total: {matOwner.totalScore} Fame (Duration Sum:{' '}
-              {matOwner.tableau.reduce((acc, c) => acc + c.duration, 0)})
+              Total: {matOwner.totalScore} Fame (Lowest Duration:{' '}
+              {matOwner.tableau.length > 0 ? Math.min(...matOwner.tableau.map((c) => c.duration)) : '—'})
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-1.5 text-xs">
