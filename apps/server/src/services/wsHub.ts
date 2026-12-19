@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ChatMessage, ClientMessage, ServerMessage } from '@meepletable/engine';
+import { AppError } from '../errors.js';
 import type { IdentityService } from './identity.js';
 import type { RoomManager } from './roomManager.js';
 
@@ -89,6 +90,22 @@ export class WsHub {
 
   getTotalSockets(): number {
     return this.totalSockets;
+  }
+
+  getMetrics(): { activeRooms: number; totalSockets: number } {
+    return { activeRooms: this.rooms.size, totalSockets: this.totalSockets };
+  }
+
+  broadcastRestarting(): void {
+    const payload: ServerMessage = {
+      type: 'server_restarting',
+      message: 'Server updating — reconnecting automatically…',
+    };
+    for (const set of this.rooms.values()) {
+      for (const s of set) {
+        this.send(s.ws, payload);
+      }
+    }
   }
 
   attachManager(manager: RoomManager): void {
@@ -218,12 +235,36 @@ export class WsHub {
     }
 
     if (msg.type === 'ping') {
+      meta.isAlive = true;
       this.send(meta.ws, { type: 'pong', serverTime: Date.now() });
       return;
     }
 
+    if (msg.type === 'auth') {
+      const guest = this.identity.authenticateToken(
+        typeof msg.token === 'string' ? msg.token : null,
+      );
+      if (!guest) {
+        this.send(meta.ws, {
+          type: 'error',
+          message: 'Invalid guest session token',
+          code: 'UNAUTHORIZED',
+        });
+        return;
+      }
+      meta.playerId = guest.id;
+      meta.playerName = guest.name;
+      this.manager.ensureBotsScheduled(meta.roomCode);
+      this.broadcastRoom(meta.roomCode);
+      return;
+    }
+
     if (!meta.playerId) {
-      this.send(meta.ws, { type: 'error', message: 'Guest session token required to act' });
+      this.send(meta.ws, {
+        type: 'error',
+        message: 'Guest session token required to act',
+        code: 'UNAUTHORIZED',
+      });
       return;
     }
 
@@ -249,7 +290,8 @@ export class WsHub {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Action failed';
-      this.send(meta.ws, { type: 'error', message });
+      const code = err instanceof AppError ? err.code : undefined;
+      this.send(meta.ws, { type: 'error', message, code });
     }
   }
 

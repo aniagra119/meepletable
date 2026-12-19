@@ -879,4 +879,70 @@ describe('MeepleTable Server Integration', () => {
     expect(getLogSpy).toHaveBeenCalledTimes(0);
     expect(getChatSpy).toHaveBeenCalledTimes(0);
   });
+
+  it('supports first-frame WS auth, exposes /api/metrics & CSP, and notifies clients on graceful shutdown', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-hardening-'));
+    const dbPath = join(dir, 'hardening.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({
+      dbPath,
+      botDelayMs: 0,
+      publicBaseUrl: 'https://rollnight.duckdns.org',
+    });
+    let closed = false;
+    cleanups.push(async () => {
+      if (!closed) await ctx.close();
+    });
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}`;
+
+    // 1. /api/metrics + CSP header
+    const healthRes = await fetch(`${base}/api/health`);
+    expect(healthRes.headers.get('content-security-policy')).toContain("default-src 'self'");
+    const metricsRes = await fetch(`${base}/api/metrics`);
+    expect(metricsRes.status).toBe(200);
+    const metrics = (await metricsRes.json()) as { ok: boolean; gamesCount: number; activeRooms: number };
+    expect(metrics.ok).toBe(true);
+    expect(metrics.gamesCount).toBe(8);
+
+    // 2. Create guest & room
+    const g1 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'AuthFirst' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+    const { room } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'jungo' }),
+      })
+    ).json()) as { room: { code: string } };
+
+    // 3. Connect WS with NO token in query string, then send first-frame auth
+    const ws = new WebSocket(`${wsBase}/ws?room=${room.code}`);
+    cleanups.push(() => ws.terminate());
+    await nextWsMessage(ws, (m) => m.type === 'room_state');
+
+    const authedState = nextWsMessage(
+      ws,
+      (m) =>
+        m.type === 'room_state' &&
+        m.room.players.some((p) => p.id === g1.profile.id && p.connected),
+    );
+    ws.send(JSON.stringify({ type: 'auth', token: g1.token }));
+    await authedState;
+
+    // 4. Graceful shutdown broadcasts server_restarting before closing sockets
+    const restartNotice = nextWsMessage(ws, (m) => m.type === 'server_restarting');
+    await ctx.close();
+    closed = true;
+    await restartNotice;
+  });
 });

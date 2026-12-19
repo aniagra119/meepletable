@@ -1,7 +1,32 @@
-import type { ActionLogEntry, GameMeta, GameOptionField, GameScore, PlayerSeat } from './types.js';
+import type {
+  ActionLogEntry,
+  BotDifficulty,
+  GameMeta,
+  GameOptionField,
+  GameScore,
+  PlayerSeat,
+} from './types.js';
 
 export type RoomMode = 'live' | 'async';
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
+
+export interface KickVoteState {
+  targetPlayerId: string;
+  initiatedBy: string;
+  voterIds: string[];
+  requiredVotes: number;
+  createdAt: number;
+}
+
+export interface SessionStanding {
+  playerId: string;
+  name: string;
+  avatar: string;
+  color: string;
+  wins: number;
+  gamesPlayed: number;
+  totalScore: number;
+}
 
 export interface GuestProfile {
   id: string;
@@ -50,6 +75,7 @@ export interface RoomDetail<TView = unknown> {
   status: RoomStatus;
   options: Record<string, unknown>;
   allowUndo: boolean;
+  botDifficulty?: BotDifficulty;
   turnTimeoutHours: number | null;
   turnDeadlineAt: number | null;
   hasWebhook: boolean;
@@ -57,6 +83,8 @@ export interface RoomDetail<TView = unknown> {
   version: number;
   activePlayerIds: string[];
   canUndo: boolean;
+  kickVote?: KickVoteState | null;
+  sessionStandings?: SessionStanding[];
   view: TView | null;
   scores: GameScore[] | null;
   log: ActionLogEntry[];
@@ -65,13 +93,25 @@ export interface RoomDetail<TView = unknown> {
 }
 
 export type ClientMessage =
+  | { type: 'auth'; token: string }
   | { type: 'action'; action: unknown; expectedVersion?: number }
   | { type: 'undo' }
   | { type: 'chat'; text: string; channel?: string }
+  | { type: 'reaction'; emoji: string }
+  | { type: 'nudge'; targetPlayerId: string }
   | { type: 'ping' };
 
 export type ServerMessage =
   | { type: 'room_state'; room: RoomDetail }
   | { type: 'chat_message'; message: ChatMessage }
-  | { type: 'error'; message: string }
+  | { type: 'reaction'; playerId: string; playerName: string; emoji: string; timestamp: number }
+  | {
+      type: 'nudge';
+      fromPlayerId: string;
+      fromPlayerName: string;
+      targetPlayerId: string;
+      timestamp: number;
+    }
+  | { type: 'server_restarting'; message: string }
+  | { type: 'error'; message: string; code?: string }
   | { type: 'pong'; serverTime: number };

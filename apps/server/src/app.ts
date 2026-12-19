@@ -57,12 +57,34 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   });
   wsHub.attachManager(rooms);
 
+  const publicBaseUrl = config.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '';
+  let allowedOrigin: string | null = null;
+  if (publicBaseUrl) {
+    try {
+      allowedOrigin = new URL(publicBaseUrl).origin;
+    } catch {
+      allowedOrigin = null;
+    }
+  }
+
   const app = Fastify({
     logger: config.logger ?? false,
     trustProxy: (address, hop) => hop === 0 && isTrustedProxyAddress(address),
     bodyLimit: 64 * 1024,
   });
-  await app.register(cors, { origin: true });
+  await app.register(cors, {
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true);
+      if (allowedOrigin && origin === allowedOrigin) return cb(null, true);
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+        return cb(null, true);
+      }
+      if (!allowedOrigin && process.env.NODE_ENV !== 'production') {
+        return cb(null, true);
+      }
+      return cb(new Error('Origin not allowed'), false);
+    },
+  });
 
   const rateLimiter = new IpRateLimiter();
 
@@ -119,6 +141,10 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     reply.header('X-Frame-Options', 'SAMEORIGIN');
+    reply.header(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'self'",
+    );
     return payload;
   });
 
@@ -131,7 +157,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     return reply.code(status).send({ error: message });
   });
 
-  registerApiRoutes(app, { registry, identity, rooms });
+  registerApiRoutes(app, { registry, identity, rooms, wsHub });
 
   // Serve compiled web PWA if present
   const here = dirname(fileURLToPath(import.meta.url));
@@ -179,8 +205,14 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
       clearInterval(cleanupTimer);
       rooms.dispose();
       rateLimiter.close();
+      wsHub.broadcastRestarting();
       wsHub.closeAll();
       await app.close();
+      try {
+        db.exec('PRAGMA wal_checkpoint(PASSIVE);');
+      } catch {
+        // Ignore on :memory: databases
+      }
       db.close();
     },
   };

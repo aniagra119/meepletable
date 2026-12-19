@@ -3,6 +3,7 @@ import type { GameRegistry, GuestProfile, RoomMode } from '@meepletable/engine';
 import { AppError, UnauthorizedError } from '../errors.js';
 import type { IdentityService } from '../services/identity.js';
 import type { RoomManager } from '../services/roomManager.js';
+import type { WsHub } from '../services/wsHub.js';
 
 function extractBearer(req: FastifyRequest): string | null {
   const auth = req.headers.authorization;
@@ -32,8 +33,10 @@ export function registerApiRoutes(
     registry: GameRegistry;
     identity: IdentityService;
     rooms: RoomManager;
+    wsHub: WsHub;
   },
 ): void {
+  const startedAt = Date.now();
   const requireGuest = (req: FastifyRequest): GuestProfile => {
     const guest = deps.identity.authenticateToken(extractBearer(req));
     if (!guest) {
@@ -47,6 +50,18 @@ export function registerApiRoutes(
     gamesCount: deps.registry.list().length,
     serverTime: Date.now(),
   }));
+
+  app.get('/api/metrics', async () => {
+    const ws = deps.wsHub.getMetrics();
+    return {
+      ok: true,
+      uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+      activeRooms: ws.activeRooms,
+      connectedSockets: ws.totalSockets,
+      activeLocks: deps.rooms.getActiveLockCount(),
+      gamesCount: deps.registry.list().length,
+    };
+  });
 
   app.get('/api/games', async () => ({
     games: deps.registry.listMeta(),

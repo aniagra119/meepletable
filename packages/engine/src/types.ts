@@ -38,7 +38,12 @@ export interface PlayerSeat {
   isBot: boolean;
   connected: boolean;
   team?: 'white' | 'black';
+  botTakeover?: boolean;
+  kicked?: boolean;
+  originalName?: string;
 }
+
+export type BotDifficulty = 'chill' | 'tactical';
 
 export interface GameOptionField {
   key: string;
