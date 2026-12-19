@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { RotateCw } from 'lucide-react';
 import {
   FARAWAY_BIOME_META,
   FarawayBiomeIcon,
@@ -368,7 +369,7 @@ export function FarawayRegionCard({
             type="button"
             disabled={!onClick || disabled}
             onClick={onClick}
-            className="w-full h-full text-left flex flex-col justify-between overflow-hidden disabled:opacity-80 cursor-pointer disabled:cursor-default focus:outline-none"
+            className="flex-1 min-h-0 w-full text-left flex flex-col overflow-hidden disabled:opacity-80 cursor-pointer disabled:cursor-default focus:outline-none"
           >
             {/* Scenic Biome Art Window */}
             <div className={`relative ${compact ? 'h-[78px]' : 'h-[90px]'} w-full overflow-hidden shrink-0`}>
@@ -409,84 +410,89 @@ export function FarawayRegionCard({
               </div>
             </div>
 
-            {/* Parchment Quest Footer */}
-            <div className="flex-1 px-2 py-1.5 bg-[#f5f1e8] flex flex-col justify-between min-h-0 pr-6">
-              <div className="space-y-1 min-w-0">
-                {hasPrereq ? (
-                  <div className="text-[9px] text-stone-700 font-semibold flex items-center gap-1 flex-wrap leading-tight">
-                    <span>Needs:</span>
-                    <WondersBadge w={card.prerequisites} compact />
-                    {statusStep && (
-                      <span
-                        title={
-                          statusStep.metPrerequisites
-                            ? 'Prerequisites met by cards to the right + Sanctuaries'
-                            : 'Missing Wonders to the right + Sanctuaries'
-                        }
-                        className={`font-black text-[10px] leading-none ${
-                          statusStep.metPrerequisites ? 'text-emerald-700' : 'text-rose-700'
-                        }`}
-                      >
-                        {statusStep.metPrerequisites ? '✓' : '✗'}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-[9px] text-emerald-800 font-semibold leading-none">No req</div>
-                )}
-                <div className="min-w-0">
-                  <FarawayQuestBadge quest={card.quest} compact={compact} />
+            {/* Parchment Quest Body (full width, clear of footer flip button) */}
+            <div className="flex-1 px-2 pt-1.5 pb-1 bg-[#f5f1e8] flex flex-col gap-1 min-h-0 overflow-hidden">
+              {hasPrereq ? (
+                <div className="text-[9px] text-stone-700 font-semibold flex items-center gap-1 flex-wrap leading-tight">
+                  <span>Needs:</span>
+                  <WondersBadge w={card.prerequisites} compact />
+                  {statusStep && (
+                    <span
+                      title={
+                        statusStep.metPrerequisites
+                          ? 'Prerequisites met by cards to the right + Sanctuaries'
+                          : 'Missing Wonders to the right + Sanctuaries'
+                      }
+                      className={`font-black text-[10px] leading-none ${
+                        statusStep.metPrerequisites ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {statusStep.metPrerequisites ? '✓' : '✗'}
+                    </span>
+                  )}
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-1 pt-0.5">
-                {reverseStep ? (
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${
-                      reverseStep.metPrerequisites
-                        ? 'bg-[#2a5440] text-[#f5f1e8]'
-                        : 'bg-rose-100 text-rose-900 border border-rose-300'
-                    }`}
-                  >
-                    {reverseStep.metPrerequisites ? `+${reverseStep.points} Fame` : '0 · Needs ✗'}
-                  </span>
-                ) : livePreviewStep ? (
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
-                      livePreviewStep.metPrerequisites
-                        ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                        : 'bg-amber-100 text-amber-900 border border-amber-300'
-                    }`}
-                  >
-                    {livePreviewStep.metPrerequisites ? `Now: +${livePreviewStep.points}` : 'Needs ✗'}
-                  </span>
-                ) : actionLabel ? (
-                  <span className="text-[9.5px] font-bold uppercase tracking-wide text-stone-800">
-                    {actionLabel}
-                  </span>
-                ) : (
-                  <FarawayBiomeIcon biome={card.biome} showLabel compact />
-                )}
+              ) : (
+                <div className="text-[9px] text-emerald-800 font-semibold leading-none">No req</div>
+              )}
+              <div className="min-w-0">
+                <FarawayQuestBadge quest={card.quest} compact={compact} />
               </div>
             </div>
           </button>
 
-          {/* Sibling 3D Flip Trigger */}
-          <button
-            type="button"
-            onClick={handleFlip}
-            title="Flip card for full symbol breakdown & reverse-scoring hint"
-            aria-label={`Flip Region #${card.duration}`}
-            className="absolute bottom-1 right-1 z-10 w-5 h-5 rounded-full bg-stone-900/10 hover:bg-stone-900/25 text-stone-700 flex items-center justify-center text-[10px] font-bold transition cursor-pointer"
-          >
-            ↻
-          </button>
+          {/* Non-overlapping Footer Row: Action/Status + Flip Trigger */}
+          <div className="px-2 pb-1.5 pt-0.5 bg-[#f5f1e8] flex items-center justify-between gap-1 shrink-0">
+            <button
+              type="button"
+              disabled={!onClick || disabled}
+              onClick={onClick}
+              className="min-w-0 text-left flex items-center disabled:opacity-80 cursor-pointer disabled:cursor-default focus:outline-none"
+            >
+              {reverseStep ? (
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${
+                    reverseStep.metPrerequisites
+                      ? 'bg-[#2a5440] text-[#f5f1e8]'
+                      : 'bg-rose-100 text-rose-900 border border-rose-300'
+                  }`}
+                >
+                  {reverseStep.metPrerequisites ? `+${reverseStep.points} Fame` : '0 · Needs ✗'}
+                </span>
+              ) : livePreviewStep ? (
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
+                    livePreviewStep.metPrerequisites
+                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                      : 'bg-amber-100 text-amber-900 border border-amber-300'
+                  }`}
+                >
+                  {livePreviewStep.metPrerequisites ? `Now: +${livePreviewStep.points}` : 'Needs ✗'}
+                </span>
+              ) : actionLabel ? (
+                <span className="text-[9.5px] font-bold uppercase tracking-wide text-stone-800">
+                  {actionLabel}
+                </span>
+              ) : (
+                <FarawayBiomeIcon biome={card.biome} showLabel compact />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleFlip}
+              title="Flip card for full symbol breakdown & reverse-scoring hint"
+              aria-label={`Flip Region #${card.duration}`}
+              className="w-5 h-5 rounded-full bg-stone-200 hover:bg-stone-300 border border-stone-400/50 text-stone-700 flex items-center justify-center shrink-0 transition cursor-pointer"
+            >
+              <RotateCw className="w-2.5 h-2.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* BACK: Reverse-Scoring Field-Guide Analysis */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-2xl bg-[#16181d] text-zinc-200 border border-white/[0.16] p-2.5 flex flex-col shadow-xl cursor-pointer overflow-hidden"
+          className="card-3d-face card-3d-back rounded-2xl bg-[#16181d] text-zinc-200 border border-white/[0.16] p-2 flex flex-col shadow-xl cursor-pointer overflow-hidden"
         >
           <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1 shrink-0">
             <span className="font-mono font-bold text-xs text-[#d4b982]">
@@ -495,46 +501,46 @@ export function FarawayRegionCard({
             <FarawayBiomeIcon biome={card.biome} showLabel compact />
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll space-y-1.5 py-1.5 pr-0.5">
+          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll space-y-1 py-1">
             {(hasAnyWonder || card.night || card.clue) && (
-              <div className="space-y-0.5">
-                <div className="text-[8.5px] uppercase tracking-wider text-zinc-400 font-semibold">
-                  Provides
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  <WondersBadge w={card.wonders} showLabel compact />
-                  {card.night && <FarawaySpecialIcon kind="night" showLabel compact />}
-                  {card.clue && <FarawaySpecialIcon kind="clue" showLabel compact />}
-                </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-[8.5px] uppercase tracking-wide text-zinc-400 font-semibold">
+                  Gives:
+                </span>
+                <WondersBadge w={card.wonders} showLabel compact />
+                {card.night && <FarawaySpecialIcon kind="night" showLabel compact />}
+                {card.clue && <FarawaySpecialIcon kind="clue" showLabel compact />}
               </div>
             )}
 
-            <div className="space-y-0.5">
-              <div className="text-[8.5px] uppercase tracking-wider text-zinc-400 font-semibold">
-                Quest
-              </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[8.5px] uppercase tracking-wide text-zinc-400 font-semibold">
+                Score:
+              </span>
               <FarawayQuestBadge quest={card.quest} compact inverse />
             </div>
 
             {hasPrereq && (
-              <div className="space-y-0.5">
-                <div className="text-[8.5px] uppercase tracking-wider text-zinc-400 font-semibold">
-                  Needs (right + Sanc.)
-                </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-[8.5px] uppercase tracking-wide text-zinc-400 font-semibold">
+                  Needs:
+                </span>
                 <WondersBadge w={card.prerequisites} showLabel compact />
               </div>
             )}
 
             {reverseHintNote && (
-              <div className="rounded-lg bg-black/35 border border-white/[0.08] px-2 py-1 text-[9px] text-zinc-300 leading-snug">
+              <div className="rounded-md bg-black/35 border border-white/[0.08] px-1.5 py-1 text-[8.5px] text-zinc-300 leading-tight">
                 {reverseHintNote}
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between text-[9px] text-zinc-500 pt-1 border-t border-white/[0.08] shrink-0">
+          <div className="flex items-center justify-between text-[8.5px] text-zinc-400 pt-1 border-t border-white/[0.08] shrink-0">
             <span>{card.night ? 'Night' : 'Day'}{card.clue ? ' · +1 Clue' : ''}</span>
-            <span className="font-semibold text-[#d4b982]">Front ↻</span>
+            <span className="font-semibold text-[#d4b982] inline-flex items-center gap-0.5">
+              Front <RotateCw className="w-2.5 h-2.5" aria-hidden="true" />
+            </span>
           </div>
         </div>
       </div>

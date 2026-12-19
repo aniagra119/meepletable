@@ -415,7 +415,10 @@ export function FarawayBoard({
                 ? me.hasSelected
                   ? `Locked Region #${me.pendingPlayDuration ?? '?'} — awaiting remaining explorers`
                   : prevDuration !== null && view.roundNumber >= 2
-                    ? `Tap 1 Region to play · Higher than #${prevDuration} earns 1 Sanctuary (choose from ${1 + tallyAlulaCards(me.tableau, me.sanctuaries).clues} cards, +1 if card has Clue)`
+                    ? (() => {
+                        const choices = 1 + tallyAlulaCards(me.tableau, me.sanctuaries).clues;
+                        return `Tap 1 Region to play · Higher than #${prevDuration} earns 1 Sanctuary (choose from ${choices} ${choices === 1 ? 'card' : 'cards'}, +1 if card has Clue)`;
+                      })()
                     : 'Round 1: Pick 1 Region to start your row — no Sanctuary on Round 1 (Sanctuaries start Round 2 when Duration rises). Lowest # drafts 1st!'
                 : 'Tap ↻ on any Region card for reverse-scoring notes'}
             </span>
