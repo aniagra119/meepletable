@@ -96,7 +96,15 @@ test.describe('Mobile 375x812 smoke & 3D card containment', () => {
       ).toBeLessThanOrEqual(376);
     }
 
-    // Verify manual Close Table flow from Lobby at 375px
+    // Verify manual Close Table flow from Lobby at 375px with zero spurious 404s
+    const roomNotFoundResponses: string[] = [];
+    const onResponse = (res: import('@playwright/test').Response) => {
+      if (res.status() === 404 && res.url().includes('/api/rooms/')) {
+        roomNotFoundResponses.push(`${res.request().method()} ${res.url()}`);
+      }
+    };
+    page.on('response', onResponse);
+
     await page.goto('/');
     const skCard = page
       .locator('div.rounded-2xl')
@@ -109,6 +117,12 @@ test.describe('Mobile 375x812 smoke & 3D card containment', () => {
     await closeBtn.click();
     await page.getByRole('button', { name: 'Confirm Close Table?' }).click();
     await expect(page.getByText('Table closed.')).toBeVisible();
+    await page.waitForTimeout(400);
+    page.off('response', onResponse);
+    expect(
+      roomNotFoundResponses,
+      `Spurious 404s after Lobby close: ${roomNotFoundResponses.join(' | ')}`,
+    ).toEqual([]);
 
     expect(pageErrors, `Uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
   });

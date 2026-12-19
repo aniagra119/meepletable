@@ -103,7 +103,7 @@ export function App() {
 
   // Auto-join lobby if user opens an invite URL /room/CODE
   useEffect(() => {
-    if (!session || !activeCode || room) return;
+    if (!session || !activeCode || room || closedMessage) return;
     let cancelled = false;
     setRoomLoadError(null);
     void api
@@ -124,7 +124,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [session, activeCode, room, setRoom]);
+  }, [session, activeCode, room, closedMessage, setRoom]);
 
   if (!session) {
     return (
