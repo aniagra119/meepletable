@@ -211,4 +211,82 @@ describe('Faraway rules, masking & reverse scoring', () => {
       }
     }
   });
+
+  it('has a balanced, non-aliased 68-Region and 45-Sanctuary deck distribution', () => {
+    const biomes = ['red', 'green', 'blue', 'yellow'] as const;
+    const wonders = ['stone', 'chimera', 'thistle'] as const;
+
+    // 68 unique durations 1..68
+    expect(REGION_CARDS).toHaveLength(68);
+    expect(new Set(REGION_CARDS.map((c) => c.duration)).size).toBe(68);
+    expect(REGION_CARDS.find((c) => c.duration === 55)?.clue).toBe(true);
+
+    // Exact 17 per biome, with Day, Night, and Clue represented in every biome
+    for (const biome of biomes) {
+      const inBiome = REGION_CARDS.filter((c) => c.biome === biome);
+      expect(inBiome).toHaveLength(17);
+      expect(inBiome.filter((c) => c.night).length).toBeGreaterThanOrEqual(4);
+      expect(inBiome.filter((c) => !c.night).length).toBeGreaterThanOrEqual(4);
+      expect(inBiome.filter((c) => c.clue).length).toBeGreaterThanOrEqual(4);
+    }
+
+    // Region quest diversity (zero modular aliasing!)
+    const regionSingleBiomes = new Set(
+      REGION_CARDS.filter((c) => c.quest.type === 'per_biome').map((c) =>
+        c.quest.type === 'per_biome' ? c.quest.biome : '',
+      ),
+    );
+    expect(regionSingleBiomes).toEqual(new Set(biomes));
+
+    const regionPairs = new Set(
+      REGION_CARDS.filter((c) => c.quest.type === 'per_biomes_any').map((c) =>
+        c.quest.type === 'per_biomes_any' ? [...c.quest.biomes].sort().join('/') : '',
+      ),
+    );
+    expect(regionPairs).toEqual(
+      new Set([
+        'blue/green',
+        'blue/red',
+        'blue/yellow',
+        'green/red',
+        'green/yellow',
+        'red/yellow',
+      ]),
+    );
+
+    const regionWonders = new Set(
+      REGION_CARDS.filter((c) => c.quest.type === 'per_wonder').map((c) =>
+        c.quest.type === 'per_wonder' ? c.quest.wonder : '',
+      ),
+    );
+    expect(regionWonders).toEqual(new Set(wonders));
+
+    // 45 Sanctuaries: exact 9 per biome + 9 neutral (null)
+    expect(SANCTUARY_CARDS).toHaveLength(45);
+    for (const biome of [...biomes, null]) {
+      expect(SANCTUARY_CARDS.filter((s) => s.biome === biome)).toHaveLength(9);
+    }
+    expect(SANCTUARY_CARDS.filter((s) => s.night).length).toBeGreaterThanOrEqual(10);
+    expect(SANCTUARY_CARDS.filter((s) => s.clue).length).toBeGreaterThanOrEqual(10);
+    for (const wType of wonders) {
+      expect(SANCTUARY_CARDS.filter((s) => s.wonders[wType] > 0).length).toBeGreaterThanOrEqual(8);
+    }
+
+    const sancQuestTypes = new Set(SANCTUARY_CARDS.map((s) => s.quest.type));
+    expect(sancQuestTypes.size).toBeGreaterThanOrEqual(6);
+    expect(
+      new Set(
+        SANCTUARY_CARDS.filter((s) => s.quest.type === 'per_biome').map((s) =>
+          s.quest.type === 'per_biome' ? s.quest.biome : '',
+        ),
+      ),
+    ).toEqual(new Set(biomes));
+    expect(
+      new Set(
+        SANCTUARY_CARDS.filter((s) => s.quest.type === 'per_wonder').map((s) =>
+          s.quest.type === 'per_wonder' ? s.quest.wonder : '',
+        ),
+      ),
+    ).toEqual(new Set(wonders));
+  });
 });

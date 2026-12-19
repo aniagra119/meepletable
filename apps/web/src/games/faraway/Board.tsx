@@ -178,7 +178,7 @@ export function FarawayBoard({
           </button>
           {!showLegend && (
             <span className="text-[10px] text-zinc-400 truncate">
-              3 Wonders · 4 Biomes · Night · Clue (+1 Sanctuary pick)
+              3 Wonders · 4 Biomes · Day (Sun) / Night (Moon) · Clue (+1 Sanctuary pick)
             </span>
           )}
         </div>
@@ -199,7 +199,11 @@ export function FarawayBoard({
             </div>
             <div className="inline-flex flex-wrap items-center gap-1.5">
               <span className="text-zinc-400 font-semibold">Special:</span>
-              <FarawaySpecialIcon kind="night" showLabel compact />
+              <FarawaySpecialIcon kind="day" showLabel compact />
+              <span className="inline-flex items-center gap-1">
+                <FarawaySpecialIcon kind="night" showLabel compact />
+                <span className="text-zinc-400">(scores Night quests)</span>
+              </span>
               <span className="inline-flex items-center gap-1">
                 <FarawaySpecialIcon kind="clue" showLabel compact />
                 <span className="text-zinc-400">(+1 Sanc. draw)</span>

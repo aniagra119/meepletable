@@ -224,10 +224,12 @@ export function FarawayQuestBadge({
   quest,
   compact = false,
   inverse = false,
+  isSanctuary = false,
 }: {
   quest: QuestRule;
   compact?: boolean;
   inverse?: boolean;
+  isSanctuary?: boolean;
 }) {
   const baseText = inverse ? 'text-zinc-100' : 'text-[#1c1a17]';
   const mutedText = inverse ? 'text-zinc-400' : 'text-stone-500';
@@ -237,7 +239,7 @@ export function FarawayQuestBadge({
     case 'none':
       return (
         <span className={`inline-flex items-center ${fontSize} font-medium italic ${mutedText}`}>
-          No quest · fast travel
+          {isSanctuary ? 'Permanent icons only' : 'No quest · fast travel'}
         </span>
       );
     case 'flat':
@@ -382,16 +384,22 @@ export function FarawayRegionCard({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/30" />
 
-              {/* Top row: Duration seal + biome/night/clue */}
-              <div className="absolute top-1.5 left-1.5 right-1.5 flex items-start justify-between gap-1">
-                <span
-                  title={`Duration #${card.duration} (lower drafts first; higher than previous earns a Sanctuary on Rd 2–8)`}
-                  className="w-7 h-7 rounded-full bg-[#f5f1e8] text-[#1c1a17] border border-black/15 font-mono font-bold text-xs flex items-center justify-center shadow-md shrink-0"
-                >
-                  {card.duration}
-                </span>
+              {/* Top row: Duration seal + Day(Sun)/Night(Moon) + clue/biome */}
+              <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1 shrink-0">
+                  <span
+                    title={`Duration #${card.duration} · ${card.night ? 'Night (Moon)' : 'Day (Sun)'} — lower drafts first; higher than previous earns a Sanctuary on Rd 2–8`}
+                    className={`w-7 h-7 rounded-full border-2 font-mono font-bold text-xs flex items-center justify-center shadow-md shrink-0 ${
+                      card.night
+                        ? 'bg-[#192045] text-indigo-100 border-indigo-300/75'
+                        : 'bg-[#f5f1e8] text-[#1c1a17] border-amber-500/70'
+                    }`}
+                  >
+                    {card.duration}
+                  </span>
+                  <FarawaySpecialIcon kind={card.night ? 'night' : 'day'} compact />
+                </div>
                 <div className="flex items-center gap-0.5">
-                  {card.night && <FarawaySpecialIcon kind="night" compact />}
                   {card.clue && <FarawaySpecialIcon kind="clue" compact />}
                   <FarawayBiomeIcon biome={card.biome} compact />
                 </div>
@@ -502,16 +510,14 @@ export function FarawayRegionCard({
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll space-y-1 py-1">
-            {(hasAnyWonder || card.night || card.clue) && (
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-[8.5px] uppercase tracking-wide text-zinc-400 font-semibold">
-                  Gives:
-                </span>
-                <WondersBadge w={card.wonders} showLabel compact />
-                {card.night && <FarawaySpecialIcon kind="night" showLabel compact />}
-                {card.clue && <FarawaySpecialIcon kind="clue" showLabel compact />}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[8.5px] uppercase tracking-wide text-zinc-400 font-semibold">
+                Gives:
+              </span>
+              <FarawaySpecialIcon kind={card.night ? 'night' : 'day'} showLabel compact />
+              {hasAnyWonder && <WondersBadge w={card.wonders} showLabel compact />}
+              {card.clue && <FarawaySpecialIcon kind="clue" showLabel compact />}
+            </div>
 
             <div className="flex flex-wrap items-center gap-1">
               <span className="text-[8.5px] uppercase tracking-wide text-zinc-400 font-semibold">
@@ -596,7 +602,7 @@ export function FarawaySanctuaryCard({
       </div>
 
       <div className="px-2 py-1.5 bg-[#f5f1e8] space-y-0.5">
-        <FarawayQuestBadge quest={sanctuary.quest} compact />
+        <FarawayQuestBadge quest={sanctuary.quest} compact isSanctuary />
         {selectable && (
           <div className="text-[9.5px] font-bold text-stone-700 uppercase">
             Claim Sanctuary

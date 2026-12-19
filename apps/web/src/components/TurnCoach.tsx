@@ -145,8 +145,8 @@ export const RICH_GAME_GUIDES: Record<string, RichGuide> = {
     iconsAndScoring: [
       { badge: 'Reverse Scoring (8 → 1)', text: 'At game end, flip all Regions face-down and score RIGHT TO LEFT. Each card only sees itself, cards to its right, and ALL your Sanctuaries!' },
       { badge: '3 Wonders: Stone, Chimera, Thistle', text: 'Used to satisfy "Needs:" prerequisites on Region cards and to score Wonder quests. Match the icons in the Symbol Key.' },
-      { badge: '4 Biomes: Red, Green, Blue, Yellow', text: 'Each Region (and most Sanctuaries) belongs to Red (Volcanic), Green (Forest), Blue (River), or Yellow (Plains).' },
-      { badge: 'Night & Clue Icons', text: 'Night icons score on Night quests. Each Clue icon lets you draw +1 extra Sanctuary card to choose from whenever a Sanctuary triggers (Rd 2–8).' },
+      { badge: '4 Biomes: Red, Green, Blue, Yellow', text: 'Each Region (and most Sanctuaries) belongs to Red (Volcanic), Green (Forest), Blue (River), or Yellow (Dunes).' },
+      { badge: 'Day (Sun), Night (Moon) & Clue Icons', text: 'Every Region is either Day (Sun, warm seal) or Night (Moon, midnight seal). Night icons score on Night quests; each Clue lets you draw +1 extra Sanctuary choice whenever a Sanctuary triggers (Rd 2–8).' },
     ],
     tips: [
       'Play high-scoring quests with steep prerequisites EARLY (left side) so cards played later (right side) fulfill them!',

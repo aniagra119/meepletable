@@ -484,7 +484,7 @@ export const FARAWAY_BIOME_META: Record<
   },
   yellow: {
     short: 'Yellow',
-    full: 'Yellow (Plains)',
+    full: 'Yellow (Dunes)',
     bg: '#92400e',
     pillBg: 'rgba(146,64,14,0.16)',
     border: '#fbbf24',
@@ -546,17 +546,10 @@ function BiomeGlyph({ biome, size = 12 }: { biome: FarawayBiome; size?: number }
       )}
       {biome === 'yellow' && (
         <g>
-          <circle cx="8" cy="8" r="3.4" fill="#fef08a" stroke="#fde047" strokeWidth="0.8" />
-          <g stroke="#fde047" strokeWidth="1.4" strokeLinecap="round">
-            <line x1="8" y1="1.6" x2="8" y2="3.1" />
-            <line x1="8" y1="12.9" x2="8" y2="14.4" />
-            <line x1="1.6" y1="8" x2="3.1" y2="8" />
-            <line x1="12.9" y1="8" x2="14.4" y2="8" />
-            <line x1="3.4" y1="3.4" x2="4.5" y2="4.5" />
-            <line x1="11.5" y1="11.5" x2="12.6" y2="12.6" />
-            <line x1="12.6" y1="3.4" x2="11.5" y2="4.5" />
-            <line x1="4.5" y1="11.5" x2="3.4" y2="12.6" />
-          </g>
+          <path d="M1.5 13 Q5.2 6.8 9.2 10.2 Q12 12 14.5 9.6 L14.5 13.5 L1.5 13.5 Z" fill="#fde047" stroke="#fef08a" strokeWidth="0.6" />
+          <path d="M1.5 13.5 Q4.5 10 8.5 11.8 Q12 13 14.5 11.2 L14.5 14 L1.5 14 Z" fill="#f59e0b" />
+          <path d="M8.8 9.6 L8.8 5.2 L12.8 5.2 L12.8 10.4" fill="#fef08a" stroke="#b45309" strokeWidth="0.6" strokeLinejoin="round" />
+          <path d="M10.1 9.8 L10.1 7.6 Q10.8 6.8 11.5 7.6 L11.5 10" fill="#78350f" />
         </g>
       )}
     </svg>
@@ -693,79 +686,97 @@ export function FarawayWonderIcon({
   );
 }
 
+function SpecialGlyph({ kind, size = 12 }: { kind: 'day' | 'night' | 'clue'; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      {kind === 'day' && (
+        <g>
+          <circle cx="8" cy="8" r="3.3" fill="#fde047" stroke="#fef08a" strokeWidth="0.7" />
+          <g stroke="#fde047" strokeWidth="1.35" strokeLinecap="round">
+            <line x1="8" y1="1.5" x2="8" y2="3.1" />
+            <line x1="8" y1="12.9" x2="8" y2="14.5" />
+            <line x1="1.5" y1="8" x2="3.1" y2="8" />
+            <line x1="12.9" y1="8" x2="14.5" y2="8" />
+            <line x1="3.4" y1="3.4" x2="4.5" y2="4.5" />
+            <line x1="11.5" y1="11.5" x2="12.6" y2="12.6" />
+            <line x1="12.6" y1="3.4" x2="11.5" y2="4.5" />
+            <line x1="4.5" y1="11.5" x2="3.4" y2="12.6" />
+          </g>
+        </g>
+      )}
+      {kind === 'night' && (
+        <path
+          d="M11.6 10.7 A5 5 0 1 1 6.7 2.2 A4 4 0 0 0 11.6 10.7 Z"
+          fill="#e0e7ff"
+          stroke="#a5b4fc"
+          strokeWidth="0.7"
+        />
+      )}
+      {kind === 'clue' && (
+        <g>
+          <circle cx="8" cy="8" r="6" fill="none" stroke="#67e8f9" strokeWidth="1.3" />
+          <polygon points="8,3.2 9.6,8 8,12.8 6.4,8" fill="#fde047" />
+          <polygon points="8,3.2 9.6,8 6.4,8" fill="#fb7185" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 export function FarawaySpecialIcon({
   kind,
   count,
   showLabel = false,
   compact = false,
 }: {
-  kind: 'night' | 'clue';
+  kind: 'day' | 'night' | 'clue';
   count?: number;
   showLabel?: boolean;
   compact?: boolean;
 }) {
-  const isNight = kind === 'night';
-  const label = isNight ? 'Night' : 'Clue';
-  const full = isNight ? 'Night icon (scores on Night quests)' : 'Clue icon (+1 Sanctuary card drawn when Sanctuary triggers)';
+  const meta = {
+    day: {
+      label: 'Day',
+      full: 'Daytime card (Sun)',
+      classes: 'bg-amber-950/90 text-amber-100 border-amber-400/70',
+    },
+    night: {
+      label: 'Night',
+      full: 'Nighttime card (Moon — scores on Night quests)',
+      classes: 'bg-indigo-950/95 text-indigo-100 border-indigo-400/60',
+    },
+    clue: {
+      label: 'Clue',
+      full: 'Clue icon (+1 Sanctuary card drawn when Sanctuary triggers)',
+      classes: 'bg-cyan-950/95 text-cyan-100 border-cyan-400/60',
+    },
+  }[kind];
   const glyphSize = compact ? 11 : 12;
-  const classes = isNight
-    ? 'bg-indigo-950/95 text-indigo-100 border-indigo-400/60'
-    : 'bg-cyan-950/95 text-cyan-100 border-cyan-400/60';
 
   if (!showLabel && count === undefined) {
     return (
       <span
         role="img"
-        title={full}
-        aria-label={full}
-        className={`inline-flex items-center justify-center rounded-md border shadow-sm shrink-0 ${classes} ${
+        title={meta.full}
+        aria-label={meta.full}
+        className={`inline-flex items-center justify-center rounded-md border shadow-sm shrink-0 ${meta.classes} ${
           compact ? 'w-[18px] h-[18px]' : 'w-5 h-5'
         }`}
       >
-        <svg width={glyphSize} height={glyphSize} viewBox="0 0 16 16" aria-hidden="true">
-          {isNight ? (
-            <path
-              d="M11.6 10.7 A5 5 0 1 1 6.7 2.2 A4 4 0 0 0 11.6 10.7 Z"
-              fill="#e0e7ff"
-              stroke="#a5b4fc"
-              strokeWidth="0.7"
-            />
-          ) : (
-            <g>
-              <circle cx="8" cy="8" r="6" fill="none" stroke="#67e8f9" strokeWidth="1.3" />
-              <polygon points="8,3.2 9.6,8 8,12.8 6.4,8" fill="#fde047" />
-              <polygon points="8,3.2 9.6,8 6.4,8" fill="#fb7185" />
-            </g>
-          )}
-        </svg>
+        <SpecialGlyph kind={kind} size={glyphSize} />
       </span>
     );
   }
 
   return (
     <span
-      title={count !== undefined ? `${count} ${full}` : full}
-      className={`inline-flex items-center gap-1 rounded-md border font-bold shadow-sm shrink-0 leading-none ${classes} ${
+      title={count !== undefined ? `${count} ${meta.full}` : meta.full}
+      className={`inline-flex items-center gap-1 rounded-md border font-bold shadow-sm shrink-0 leading-none ${meta.classes} ${
         compact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]'
       }`}
     >
-      <svg width={glyphSize} height={glyphSize} viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
-        {isNight ? (
-          <path
-            d="M11.6 10.7 A5 5 0 1 1 6.7 2.2 A4 4 0 0 0 11.6 10.7 Z"
-            fill="#e0e7ff"
-            stroke="#a5b4fc"
-            strokeWidth="0.7"
-          />
-        ) : (
-          <g>
-            <circle cx="8" cy="8" r="6" fill="none" stroke="#67e8f9" strokeWidth="1.3" />
-            <polygon points="8,3.2 9.6,8 8,12.8 6.4,8" fill="#fde047" />
-            <polygon points="8,3.2 9.6,8 6.4,8" fill="#fb7185" />
-          </g>
-        )}
-      </svg>
-      {showLabel && <span>{label}</span>}
+      <SpecialGlyph kind={kind} size={glyphSize} />
+      {showLabel && <span>{meta.label}</span>}
       {count !== undefined && <span className="font-mono">{count}</span>}
     </span>
   );
