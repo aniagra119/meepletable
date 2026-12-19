@@ -28,6 +28,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
+      - run: pnpm lint
       - run: pnpm test
 
   deploy:
@@ -39,7 +40,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://rollnight.duckdns.org
+      url: ${{ vars.DEPLOY_URL }}
     steps:
       - uses: actions/checkout@v4
 

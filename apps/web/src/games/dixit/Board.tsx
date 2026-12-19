@@ -7,8 +7,8 @@ import {
   Lock,
   Sparkles,
   Vote,
-  X,
 } from 'lucide-react';
+import { CardLightbox } from '../../components/ui/Modal';
 import type { GameBoardProps } from '../types';
 import {
   playCardSnap,
@@ -548,31 +548,24 @@ export function DixitBoard({
       )}
 
       {/* 4. Full-Screen Artwork Lightbox (with quick Vote action when applicable) */}
-      {zoomEntry && (
-        <div
-          onClick={() => setZoomEntry(null)}
-          className="fixed inset-0 z-50 bg-black/88 backdrop-blur-sm flex flex-col items-center justify-center p-4 sm:p-6 gap-3"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[300px] sm:max-w-[340px] space-y-3"
-          >
-            <div className="flex items-center justify-between text-xs text-zinc-200 font-semibold">
-              {'slotIndex' in zoomEntry ? (
-                <span>Gallery Card #{zoomEntry.slotIndex + 1}</span>
-              ) : (
-                <span>Dreamscape Inspection</span>
-              )}
-              <button
-                type="button"
-                onClick={() => setZoomEntry(null)}
-                aria-label="Close inspection"
-                className="p-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-zinc-200 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <CardLightbox
+        open={Boolean(zoomEntry)}
+        onClose={() => setZoomEntry(null)}
+        ariaLabel={
+          zoomEntry && 'slotIndex' in zoomEntry
+            ? `Gallery Card #${zoomEntry.slotIndex + 1}`
+            : 'Dreamscape Inspection'
+        }
+        maxWidthClass="max-w-[300px] sm:max-w-[340px]"
+        title={
+          zoomEntry && 'slotIndex' in zoomEntry
+            ? `Gallery Card #${zoomEntry.slotIndex + 1}`
+            : 'Dreamscape Inspection'
+        }
+        footerHint="Tap backdrop or press Esc to close"
+      >
+        {zoomEntry && (
+          <>
             <DixitCardArt
               card={zoomEntry.card}
               flippable={false}
@@ -592,16 +585,15 @@ export function DixitBoard({
                     onAction({ type: 'SUBMIT_VOTE', slotIndex: zoomEntry.slotIndex });
                     setZoomEntry(null);
                   }}
-                  className="w-full h-11 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-sm shadow-xl flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-11 rounded-xl bg-ink hover:bg-white text-obsidian font-semibold text-sm shadow-xl flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Vote className="w-4 h-4" />
                   Vote for Card #{zoomEntry.slotIndex + 1}
                 </button>
               )}
-          </div>
-          <span className="text-xs text-zinc-500">Tap backdrop to close</span>
-        </div>
-      )}
+          </>
+        )}
+      </CardLightbox>
     </div>
   );
 }

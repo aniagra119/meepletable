@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { GameRegistry, GameRunner, SeededRNG, type GameDefinition, type PlayerSeat } from './index.js';
+import {
+  drawWithReshuffle,
+  findPlayer,
+  GameRegistry,
+  GameRunner,
+  pendingPlayers,
+  SeededRNG,
+  type GameDefinition,
+  type PlayerSeat,
+} from './index.js';
 
 interface CounterState {
   players: PlayerSeat[];
@@ -126,5 +135,31 @@ describe('GameRunner & GameRegistry', () => {
     expect(m2.snapshot.undoStack).toHaveLength(0);
     const cannotUndo = runner.undo(m2.snapshot, 'p2', true);
     expect(cannotUndo.ok).toBe(false);
+  });
+});
+
+describe('Engine primitives', () => {
+  it('draws with deterministic discard reshuffle', () => {
+    const rngA = new SeededRNG(99);
+    const rngB = new SeededRNG(99);
+    const rA = drawWithReshuffle([1], [2, 3, 4], 3, rngA);
+    const rB = drawWithReshuffle([1], [2, 3, 4], 3, rngB);
+    expect(rA).toEqual(rB);
+    expect(rA.reshuffled).toBe(true);
+    expect(rA.drawn[0]).toBe(1);
+    expect(rA.drawn).toHaveLength(3);
+    expect(rA.deck).toHaveLength(1);
+    expect(rA.discard).toHaveLength(0);
+
+    const exhausted = drawWithReshuffle([10], [], 3, rngA);
+    expect(exhausted.drawn).toEqual([10]);
+    expect(exhausted.reshuffled).toBe(false);
+  });
+
+  it('finds players and computes pending simultaneous submissions', () => {
+    expect(findPlayer(seats, 'p2')?.name).toBe('Bob');
+    expect(findPlayer(seats, 'missing')).toBeUndefined();
+    expect(pendingPlayers(seats, ['p1'])).toEqual(['p2']);
+    expect(pendingPlayers(seats, new Set(['p1', 'p2']))).toEqual([]);
   });
 });

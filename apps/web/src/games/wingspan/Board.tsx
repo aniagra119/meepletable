@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { GameBoardProps } from '../types';
+import { Modal } from '../../components/ui/Modal';
 import {
   canPayBirdFood,
   EGG_COST_BY_COL,
@@ -1395,9 +1396,15 @@ export function WingspanBoard({
       )}
 
       {/* KEEP DRAWN CARDS MODAL */}
-      {isKeepModal && step.kind === 'KEEP_DRAWN_CARDS' && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-3xl bg-[#fbf8f1] text-[#26211b] border border-[#d5cab6] p-4 sm:p-5 space-y-3 shadow-2xl">
+      {isKeepModal && step?.kind === 'KEEP_DRAWN_CARDS' && (
+        <Modal
+          open
+          tone="linen"
+          maxWidthClass="max-w-2xl"
+          backdropClassName="bg-black/75 backdrop-blur-sm"
+          ariaLabel={step.sourceLabel}
+        >
+          <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <div className="font-display font-bold text-lg">{step.sourceLabel}</div>
@@ -1440,7 +1447,7 @@ export function WingspanBoard({
               ))}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

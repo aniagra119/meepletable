@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@theme {
+  --color-obsidian: #0b0c0f;
+  --color-surface: #12141a;
+  --color-surface-elevated: #1a1d24;
+  --color-ink: #f2ede2;
+  --color-champagne: #d4b982;
+  --color-linen: #fbf8f1;
+  --color-hairline: rgba(255, 255, 255, 0.08);
+}
+
 @layer base {
   html,
   body {

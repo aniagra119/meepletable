@@ -11,6 +11,7 @@ import { IdentityService } from './services/identity.js';
 import { RoomManager } from './services/roomManager.js';
 import { WsHub } from './services/wsHub.js';
 import { IpRateLimiter } from './services/rateLimit.js';
+import { AppError } from './errors.js';
 import { registerApiRoutes } from './routes/api.js';
 
 export interface ServerConfig {
@@ -114,9 +115,12 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   });
 
   app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof AppError) {
+      return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+    }
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     const message = err instanceof Error ? err.message : 'Internal server error';
-    reply.code(status).send({ error: message });
+    return reply.code(status).send({ error: message });
   });
 
   registerApiRoutes(app, { registry, identity, rooms });
@@ -165,6 +169,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     runCleanup,
     close: async () => {
       clearInterval(cleanupTimer);
+      rooms.dispose();
       rateLimiter.close();
       wsHub.closeAll();
       await app.close();

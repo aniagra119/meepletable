@@ -465,9 +465,7 @@ export function MerchantCardTile({
   const hasResting = restingList.length > 0 || (previewTaxSpices && previewTaxSpices.length > 0);
   const hoverLabel =
     mode === 'market'
-      ? marketCostIndex === 0
-        ? 'Take Free'
-        : `Pay ${marketCostIndex}`
+      ? 'Take'
       : card.kind === 'upgrade'
         ? 'Upgrade'
         : card.kind === 'trade'
@@ -652,7 +650,7 @@ export function MerchantCardTile({
               )}
 
               {enabled && !hasResting && (
-                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] text-[9px] font-bold uppercase tracking-wider shadow">
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] text-[9px] font-bold uppercase tracking-wider shadow">
                   {hoverLabel}
                 </span>
               )}

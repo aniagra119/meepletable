@@ -356,8 +356,9 @@ describe('MeepleTable Server Integration', () => {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
       body: JSON.stringify({ avatar: '🦊' }),
     });
-    expect(conflictAvatarRes.status).toBe(400);
-    const conflictAvatarBody = (await conflictAvatarRes.json()) as { error: string };
+    expect(conflictAvatarRes.status).toBe(409);
+    const conflictAvatarBody = (await conflictAvatarRes.json()) as { error: string; code?: string };
+    expect(conflictAvatarBody.code).toBe('CONFLICT');
     expect(conflictAvatarBody.error).toContain('Alice');
 
     const conflictColorRes = await fetch(`${base}/api/rooms/${code}/seat`, {
@@ -365,8 +366,9 @@ describe('MeepleTable Server Integration', () => {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
       body: JSON.stringify({ color: '#f59e0b' }),
     });
-    expect(conflictColorRes.status).toBe(400);
-    const conflictColorBody = (await conflictColorRes.json()) as { error: string };
+    expect(conflictColorRes.status).toBe(409);
+    const conflictColorBody = (await conflictColorRes.json()) as { error: string; code?: string };
+    expect(conflictColorBody.code).toBe('CONFLICT');
     expect(conflictColorBody.error).toContain('Alice');
 
     // 3. Bob switches to a free symbol & color and Alice receives WS broadcast
@@ -456,8 +458,9 @@ describe('MeepleTable Server Integration', () => {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
       body: JSON.stringify({}),
     });
-    expect(startLegacy.status).toBe(400);
-    const startLegacyBody = (await startLegacy.json()) as { error: string };
+    expect(startLegacy.status).toBe(409);
+    const startLegacyBody = (await startLegacy.json()) as { error: string; code?: string };
+    expect(startLegacyBody.code).toBe('CONFLICT');
     expect(startLegacyBody.error).toContain('unique symbol');
 
     legacyRepo.saveRoom({
@@ -494,5 +497,87 @@ describe('MeepleTable Server Integration', () => {
     };
     expect(new Set(rematchBody.room.players.map((p) => p.avatar)).size).toBe(2);
     expect(new Set(rematchBody.room.players.map((p) => p.color.toLowerCase())).size).toBe(2);
+  });
+
+  it('maps typed domain errors to accurate HTTP status codes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-errors-'));
+    const dbPath = join(dir, 'errors.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0 });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    // 401 when missing guest token
+    const unauth = await fetch(`${base}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gameId: 'jungo' }),
+    });
+    expect(unauth.status).toBe(401);
+    expect(((await unauth.json()) as { code?: string }).code).toBe('UNAUTHORIZED');
+
+    const host = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Host' }),
+      })
+    ).json()) as { token: string };
+    const guest = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Guest' }),
+      })
+    ).json()) as { token: string };
+
+    // 400 on invalid gameId
+    const badGame = await fetch(`${base}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${host.token}` },
+      body: JSON.stringify({ gameId: 'nonexistent-game' }),
+    });
+    expect(badGame.status).toBe(400);
+    expect(((await badGame.json()) as { code?: string }).code).toBe('VALIDATION_ERROR');
+
+    // 404 on joining a missing room
+    const missingRoom = await fetch(`${base}/api/rooms/ZZZZZZ/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${guest.token}` },
+    });
+    expect(missingRoom.status).toBe(404);
+    expect(((await missingRoom.json()) as { code?: string }).code).toBe('NOT_FOUND');
+
+    // 403 when non-host attempts host-only actions
+    const { room } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${host.token}` },
+        body: JSON.stringify({ gameId: 'jungo' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${guest.token}` },
+    });
+
+    const addBotForbidden = await fetch(`${base}/api/rooms/${room.code}/bot`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${guest.token}` },
+    });
+    expect(addBotForbidden.status).toBe(403);
+    expect(((await addBotForbidden.json()) as { code?: string }).code).toBe('FORBIDDEN');
+
+    const startForbidden = await fetch(`${base}/api/rooms/${room.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${guest.token}` },
+      body: JSON.stringify({}),
+    });
+    expect(startForbidden.status).toBe(403);
+    expect(((await startForbidden.json()) as { code?: string }).code).toBe('FORBIDDEN');
   });
 });

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Maximize2, RotateCw, X } from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
 import { playChipPlace } from '../../lib/sound';
 
 export type ExhibitionId = 'portraits' | 'landscapes' | 'still_life' | 'sculptures' | 'mythology';
@@ -621,77 +622,64 @@ export function MuseumArtworkLightbox({
   card: ArtCard | null;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!card) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [card, onClose]);
-
   if (!card) return null;
   const meta = EX_META.find((e) => e.id === card.exhibition)!;
   const isCritique = card.value < 0;
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={card.title}
+    <Modal
+      open
+      onClose={onClose}
+      ariaLabel={card.title}
+      maxWidthClass="max-w-lg"
+      backdropClassName="bg-black/85 backdrop-blur-sm"
+      panelClassName="rounded-2xl bg-surface border border-white/[0.12] shadow-2xl overflow-hidden text-zinc-100"
     >
-      <div
-        className="w-full max-w-lg rounded-2xl bg-[#121316] border border-white/[0.12] shadow-2xl overflow-hidden text-zinc-100"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="relative bg-[#0a0b0d] p-4 flex items-center justify-center max-h-[65vh]">
-          <img
-            src={getCardArtUrl(card, meta)}
-            alt={card.title}
-            decoding="async"
-            className={`max-h-[58vh] w-auto max-w-full rounded-md border ${
-              isCritique ? 'border-rose-400/40 sepia-[0.4]' : 'border-white/[0.12]'
-            } object-contain shadow-2xl`}
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close artwork viewer"
-            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/65 hover:bg-white/15 text-zinc-200 border border-white/[0.15] flex items-center justify-center transition cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="px-5 py-4 bg-[#16171b] border-t border-white/[0.08] space-y-1.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-white/[0.06] border border-white/[0.10] text-zinc-200">
-              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: meta.hex }} />
-              {meta.name}
-            </span>
-            <span
-              className={`px-2 py-0.5 rounded-full font-mono font-semibold text-[10px] border ${
-                isCritique
-                  ? 'bg-rose-500/15 border-rose-400/35 text-rose-200'
-                  : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
-              }`}
-            >
-              {isCritique ? '−1 Critique' : '+1 Masterpiece'}
-            </span>
-          </div>
-          <h3 className="font-display font-bold text-lg text-zinc-50 leading-snug">
-            {card.title}
-          </h3>
-          {(card.artist || card.year) && (
-            <p className="text-sm text-zinc-400">
-              {card.artist ?? 'Unknown Artist'}
-              {card.year ? ` · ${card.year}` : ''}
-            </p>
-          )}
-        </div>
+      <div className="relative bg-obsidian p-4 flex items-center justify-center max-h-[65vh]">
+        <img
+          src={getCardArtUrl(card, meta)}
+          alt={card.title}
+          decoding="async"
+          className={`max-h-[58vh] w-auto max-w-full rounded-md border ${
+            isCritique ? 'border-rose-400/40 sepia-[0.4]' : 'border-white/[0.12]'
+          } object-contain shadow-2xl`}
+        />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close artwork viewer"
+          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/65 hover:bg-white/15 text-zinc-200 border border-white/[0.15] flex items-center justify-center transition cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
-    </div>
+
+      <div className="px-5 py-4 bg-surface-elevated border-t border-white/[0.08] space-y-1.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-white/[0.06] border border-white/[0.10] text-zinc-200">
+            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: meta.hex }} />
+            {meta.name}
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded-full font-mono font-semibold text-[10px] border ${
+              isCritique
+                ? 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+            }`}
+          >
+            {isCritique ? '−1 Critique' : '+1 Masterpiece'}
+          </span>
+        </div>
+        <h3 className="font-display font-bold text-lg text-zinc-50 leading-snug">
+          {card.title}
+        </h3>
+        {(card.artist || card.year) && (
+          <p className="text-sm text-zinc-400">
+            {card.artist ?? 'Unknown Artist'}
+            {card.year ? ` · ${card.year}` : ''}
+          </p>
+        )}
+      </div>
+    </Modal>
   );
 }

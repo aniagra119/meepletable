@@ -1,0 +1,53 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+	"files": {
+		"includes": [
+			"packages/*/src/**/*.ts",
+			"apps/*/src/**/*.ts",
+			"apps/*/src/**/*.tsx",
+			"!**/dist/**",
+			"!**/node_modules/**"
+		]
+	},
+	"formatter": {
+		"enabled": false
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"style": {
+				"noNonNullAssertion": "off",
+				"noParameterAssign": "off",
+				"useNodejsImportProtocol": "off",
+				"useTemplate": "off"
+			},
+			"suspicious": {
+				"noArrayIndexKey": "off",
+				"noExplicitAny": "off",
+				"noAssignInExpressions": "off",
+				"noConfusingVoidType": "off",
+				"noControlCharactersInRegex": "off"
+			},
+			"a11y": {
+				"useKeyWithClickEvents": "off",
+				"noStaticElementInteractions": "off",
+				"noSvgWithoutTitle": "off",
+				"useSemanticElements": "off",
+				"noLabelWithoutControl": "off",
+				"useButtonType": "off",
+				"useAltText": "off",
+				"noAutofocus": "off",
+				"useAriaPropsForRole": "off",
+				"noNoninteractiveElementInteractions": "off"
+			},
+			"correctness": {
+				"useExhaustiveDependencies": "warn"
+			},
+			"complexity": {
+				"noForEach": "off",
+				"noUselessTernary": "off"
+			}
+		}
+	}
+}

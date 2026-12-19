@@ -29,21 +29,24 @@ const FOOD_COLOR: Record<FoodType, string> = {
   rodent: 'bg-stone-200 text-stone-800 border-stone-400/60',
 };
 
-const POWER_STYLES: Record<PowerColor, { bar: string; label: string; border: string }> = {
+const POWER_STYLES: Record<PowerColor, { bar: string; label: string; border: string; darkBar: boolean }> = {
   brown: {
-    bar: 'bg-[#5c432d] text-[#f5f1e8] border-t border-[#473322]',
+    bar: 'bg-[#5c432d] text-[#fbf8f1] border-t border-[#473322]',
     label: 'When Activated',
     border: 'border-[#b9a58c]',
+    darkBar: true,
   },
   white: {
     bar: 'bg-[#e8e1d3] text-[#2c251d] border-t border-[#cfc4b0]',
     label: 'When Played',
     border: 'border-[#cfc4b0]',
+    darkBar: false,
   },
   pink: {
-    bar: 'bg-[#7d495b] text-[#f5eef1] border-t border-[#613847]',
+    bar: 'bg-[#7d495b] text-[#fbf8f1] border-t border-[#613847]',
     label: 'Once Between Turns',
     border: 'border-[#b68f9c]',
+    darkBar: true,
   },
 };
 
@@ -471,7 +474,11 @@ export function WingspanBirdCard({
             onClick={handleFlip}
             title="Flip card to inspect cost & eligibility"
             aria-label={`Flip ${card.name}`}
-            className="absolute bottom-1 right-1 z-10 w-5 h-5 rounded-full bg-black/20 hover:bg-black/35 text-current flex items-center justify-center text-[11px] font-bold transition"
+            className={`absolute bottom-1 right-1 z-10 w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold transition cursor-pointer ${
+              pStyle?.darkBar
+                ? 'bg-white/20 hover:bg-white/35 text-[#fbf8f1]'
+                : 'bg-black/15 hover:bg-black/28 text-[#26211b]'
+            }`}
           >
             ↻
           </button>
@@ -655,7 +662,11 @@ export function PlacedBirdSlot({
             onClick={handleFlip}
             title="Flip bird for full power & stats"
             aria-label={`Inspect ${placed.card.name}`}
-            className="absolute bottom-0.5 right-0.5 z-10 w-4 h-4 rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center text-[9px] font-bold"
+            className={`absolute bottom-0.5 right-0.5 z-10 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold transition cursor-pointer ${
+              pStyle?.darkBar
+                ? 'bg-white/20 hover:bg-white/35 text-[#fbf8f1]'
+                : 'bg-black/15 hover:bg-black/28 text-[#26211b]'
+            }`}
           >
             ↻
           </button>

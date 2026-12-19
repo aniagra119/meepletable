@@ -1,5 +1,6 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GameRegistry, GuestProfile, RoomMode } from '@meepletable/engine';
+import { AppError, UnauthorizedError } from '../errors.js';
 import type { IdentityService } from '../services/identity.js';
 import type { RoomManager } from '../services/roomManager.js';
 
@@ -15,6 +16,16 @@ function extractBearer(req: FastifyRequest): string | null {
   return null;
 }
 
+function handleRouteError(reply: FastifyReply, err: unknown, fallbackMessage: string) {
+  if (err instanceof AppError) {
+    return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+  }
+  return reply.code(400).send({
+    error: err instanceof Error ? err.message : fallbackMessage,
+    code: 'BAD_REQUEST',
+  });
+}
+
 export function registerApiRoutes(
   app: FastifyInstance,
   deps: {
@@ -26,11 +37,7 @@ export function registerApiRoutes(
   const requireGuest = (req: FastifyRequest): GuestProfile => {
     const guest = deps.identity.authenticateToken(extractBearer(req));
     if (!guest) {
-      const err = new Error('Missing or invalid guest session token') as Error & {
-        statusCode?: number;
-      };
-      err.statusCode = 401;
-      throw err;
+      throw new UnauthorizedError();
     }
     return guest;
   };
@@ -50,7 +57,7 @@ export function registerApiRoutes(
     async (req, reply) => {
       const { name, avatar, color } = req.body ?? {};
       if (!name || typeof name !== 'string' || name.trim().length === 0) {
-        return reply.code(400).send({ error: 'Display name is required' });
+        return reply.code(400).send({ error: 'Display name is required', code: 'VALIDATION_ERROR' });
       }
       const created = deps.identity.createGuest({ name, avatar, color });
       return reply.code(201).send(created);
@@ -75,11 +82,11 @@ export function registerApiRoutes(
   app.post<{ Body: { recoveryCode: string } }>('/api/guest/recover', async (req, reply) => {
     const code = req.body?.recoveryCode;
     if (!code || typeof code !== 'string') {
-      return reply.code(400).send({ error: 'Recovery PIN is required' });
+      return reply.code(400).send({ error: 'Recovery PIN is required', code: 'VALIDATION_ERROR' });
     }
     const recovered = deps.identity.recoverByCode(code);
     if (!recovered) {
-      return reply.code(404).send({ error: 'No session matches that recovery PIN' });
+      return reply.code(404).send({ error: 'No session matches that recovery PIN', code: 'NOT_FOUND' });
     }
     return recovered;
   });
@@ -111,21 +118,21 @@ export function registerApiRoutes(
             ? req.body.passcode.trim()
             : '';
       if (provided !== requiredPasscode) {
-        return reply.code(403).send({ error: 'Valid room creation passcode required' });
+        return reply.code(403).send({ error: 'Valid room creation passcode required', code: 'FORBIDDEN' });
       }
     }
     try {
       const room = deps.rooms.createRoom(guest, req.body);
       return reply.code(201).send({ room });
     } catch (err) {
-      return reply.code(400).send({ error: err instanceof Error ? err.message : 'Failed to create room' });
+      return handleRouteError(reply, err, 'Failed to create room');
     }
   });
 
   app.get<{ Params: { code: string } }>('/api/rooms/:code', async (req, reply) => {
     const viewer = deps.identity.authenticateToken(extractBearer(req));
     const room = deps.rooms.getRoomDetail(req.params.code, viewer?.id ?? null);
-    if (!room) return reply.code(404).send({ error: 'Room not found' });
+    if (!room) return reply.code(404).send({ error: 'Room not found', code: 'NOT_FOUND' });
     return { room };
   });
 
@@ -135,7 +142,7 @@ export function registerApiRoutes(
       const room = await deps.rooms.joinRoom(req.params.code, guest);
       return { room };
     } catch (err) {
-      return reply.code(400).send({ error: err instanceof Error ? err.message : 'Join failed' });
+      return handleRouteError(reply, err, 'Join failed');
     }
   });
 
@@ -147,7 +154,7 @@ export function registerApiRoutes(
         const room = await deps.rooms.switchTeam(req.params.code, guest.id, req.body.team);
         return { room };
       } catch (err) {
-        return reply.code(400).send({ error: err instanceof Error ? err.message : 'Team switch failed' });
+        return handleRouteError(reply, err, 'Team switch failed');
       }
     },
   );
@@ -160,7 +167,7 @@ export function registerApiRoutes(
         const room = await deps.rooms.updateSeat(req.params.code, guest.id, req.body ?? {});
         return { room };
       } catch (err) {
-        return reply.code(400).send({ error: err instanceof Error ? err.message : 'Seat update failed' });
+        return handleRouteError(reply, err, 'Seat update failed');
       }
     },
   );
@@ -173,7 +180,7 @@ export function registerApiRoutes(
         const room = await deps.rooms.addBot(req.params.code, guest.id, req.body?.team);
         return { room };
       } catch (err) {
-        return reply.code(400).send({ error: err instanceof Error ? err.message : 'Add bot failed' });
+        return handleRouteError(reply, err, 'Add bot failed');
       }
     },
   );
@@ -186,7 +193,7 @@ export function registerApiRoutes(
         const room = await deps.rooms.removePlayer(req.params.code, guest.id, req.params.playerId);
         return { room };
       } catch (err) {
-        return reply.code(400).send({ error: err instanceof Error ? err.message : 'Remove failed' });
+        return handleRouteError(reply, err, 'Remove failed');
       }
     },
   );
@@ -206,7 +213,7 @@ export function registerApiRoutes(
       const room = await deps.rooms.updateSettings(req.params.code, guest.id, req.body ?? {});
       return { room };
     } catch (err) {
-      return reply.code(400).send({ error: err instanceof Error ? err.message : 'Update failed' });
+      return handleRouteError(reply, err, 'Update failed');
     }
   });
 
@@ -218,7 +225,7 @@ export function registerApiRoutes(
         const room = await deps.rooms.startGame(req.params.code, guest.id, req.body?.seed);
         return { room };
       } catch (err) {
-        return reply.code(400).send({ error: err instanceof Error ? err.message : 'Start failed' });
+        return handleRouteError(reply, err, 'Start failed');
       }
     },
   );
@@ -236,7 +243,7 @@ export function registerApiRoutes(
         );
         return { room };
       } catch (err) {
-        return reply.code(400).send({ error: err instanceof Error ? err.message : 'Action rejected' });
+        return handleRouteError(reply, err, 'Action rejected');
       }
     },
   );
@@ -247,7 +254,7 @@ export function registerApiRoutes(
       const room = await deps.rooms.undoAction(req.params.code, guest.id);
       return { room };
     } catch (err) {
-      return reply.code(400).send({ error: err instanceof Error ? err.message : 'Undo failed' });
+      return handleRouteError(reply, err, 'Undo failed');
     }
   });
 
@@ -257,7 +264,7 @@ export function registerApiRoutes(
       const room = await deps.rooms.rematch(req.params.code, guest.id);
       return { room };
     } catch (err) {
-      return reply.code(400).send({ error: err instanceof Error ? err.message : 'Rematch failed' });
+      return handleRouteError(reply, err, 'Rematch failed');
     }
   });
 }

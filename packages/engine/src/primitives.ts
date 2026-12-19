@@ -1,3 +1,5 @@
+import type { SeededRNG } from './rng.js';
+
 export function nextIndex(current: number, length: number, step = 1): number {
   if (length <= 0) return 0;
   return (((current + step) % length) + length) % length;
@@ -22,6 +24,45 @@ export function drawFromDeck<T>(
     drawn: deck.slice(0, actual),
     rest: deck.slice(actual),
   };
+}
+
+export function drawWithReshuffle<T>(
+  deck: readonly T[],
+  discard: readonly T[],
+  count: number,
+  rng: SeededRNG,
+): { drawn: T[]; deck: T[]; discard: T[]; reshuffled: boolean } {
+  let curDeck = deck.slice();
+  let curDiscard = discard.slice();
+  let reshuffled = false;
+  const drawn: T[] = [];
+
+  for (let i = 0; i < count; i++) {
+    if (curDeck.length === 0) {
+      if (curDiscard.length === 0) break;
+      curDeck = rng.shuffle(curDiscard);
+      curDiscard = [];
+      reshuffled = true;
+    }
+    drawn.push(curDeck.shift()!);
+  }
+
+  return { drawn, deck: curDeck, discard: curDiscard, reshuffled };
+}
+
+export function findPlayer<T extends { id: string }>(
+  players: readonly T[],
+  playerId: string,
+): T | undefined {
+  return players.find((p) => p.id === playerId);
+}
+
+export function pendingPlayers<T extends { id: string }>(
+  players: readonly T[],
+  submittedIds: ReadonlySet<string> | readonly string[],
+): string[] {
+  const done = submittedIds instanceof Set ? submittedIds : new Set(submittedIds);
+  return players.filter((p) => !done.has(p.id)).map((p) => p.id);
 }
 
 export function rankScores(

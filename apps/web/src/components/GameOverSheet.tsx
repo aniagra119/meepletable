@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award, Crown, Medal, RotateCcw, Trophy } from 'lucide-react';
 import type { GameScore, PlayerSeat } from '@meepletable/engine';
+import { PlayerBadge } from './ui/PlayerBadge';
 
 interface GameOverSheetProps {
   scores: GameScore[];
@@ -67,14 +68,17 @@ export function GameOverSheet({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span className="w-6 flex items-center justify-center shrink-0">{rankIcon}</span>
-                  <span className="text-lg shrink-0">{seat?.avatar ?? '🎲'}</span>
-                  <span className="font-semibold text-sm text-zinc-100 truncate">
-                    {seat?.name ?? s.playerId}
-                  </span>
+                  <PlayerBadge
+                    name={seat?.name ?? s.playerId}
+                    avatar={seat?.avatar ?? '🎲'}
+                    color={seat?.color}
+                    isActive={isFirst}
+                    size="sm"
+                  />
                 </div>
-                <span className="font-mono font-bold text-base text-[#f2ede2] tabular-nums shrink-0">
+                <span className="font-mono font-bold text-base text-ink tabular-nums shrink-0">
                   {s.score} pts
                 </span>
               </div>
