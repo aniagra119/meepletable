@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { ClientMessage, ServerMessage } from '@meepletable/engine';
+import type { ChatMessage, ClientMessage, ServerMessage } from '@meepletable/engine';
 import type { IdentityService } from './identity.js';
 import type { RoomManager } from './roomManager.js';
 
@@ -11,6 +11,7 @@ interface SocketMeta {
   playerId: string | null;
   playerName: string;
   ip: string;
+  isAlive: boolean;
   msgCount: number;
   msgResetAt: number;
 }
@@ -21,12 +22,36 @@ const MAX_TOTAL_SOCKETS = 120;
 const WS_MSG_LIMIT = 40;
 const WS_MSG_WINDOW_MS = 10_000;
 
-function extractClientIp(req: IncomingMessage): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0]!.trim();
+export function isTrustedProxyAddress(rawAddr: string | undefined): boolean {
+  if (!rawAddr) return false;
+  const addr = rawAddr.toLowerCase();
+  if (addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1') {
+    return true;
   }
-  return req.socket.remoteAddress ?? 'unknown';
+  const ipv4 = addr.startsWith('::ffff:') ? addr.slice(7) : addr;
+  const parts = ipv4.split('.');
+  if (parts.length !== 4) return false;
+  const octets = parts.map((p) => Number.parseInt(p, 10));
+  if (octets.some((o) => Number.isNaN(o) || o < 0 || o > 255)) return false;
+  const [a, b] = octets;
+  return a === 10 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168);
+}
+
+export function extractClientIp(req: IncomingMessage): string {
+  const remoteAddr = req.socket.remoteAddress;
+  if (isTrustedProxyAddress(remoteAddr)) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.trim()) {
+      const parts = fwd
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (parts.length > 0) {
+        return parts[parts.length - 1]!;
+      }
+    }
+  }
+  return remoteAddr ?? 'unknown';
 }
 
 export class WsHub {
@@ -40,7 +65,7 @@ export class WsHub {
 
   constructor(
     private readonly identity: IdentityService,
-    opts: { enforceMsgRateLimit?: boolean } = {},
+    opts: { enforceMsgRateLimit?: boolean; heartbeatIntervalMs?: number } = {},
   ) {
     this.enforceMsgRateLimit = opts.enforceMsgRateLimit ?? true;
     this.wss.on('connection', (ws: WebSocket, _req: IncomingMessage, meta: SocketMeta) => {
@@ -49,13 +74,21 @@ export class WsHub {
     this.heartbeatTimer = setInterval(() => {
       for (const set of this.rooms.values()) {
         for (const sock of set) {
-          if (sock.ws.readyState === WebSocket.OPEN) {
-            sock.ws.ping();
+          if (sock.ws.readyState !== WebSocket.OPEN) continue;
+          if (!sock.isAlive) {
+            sock.ws.terminate();
+            continue;
           }
+          sock.isAlive = false;
+          sock.ws.ping();
         }
       }
-    }, 25_000);
+    }, opts.heartbeatIntervalMs ?? 25_000);
     this.heartbeatTimer.unref();
+  }
+
+  getTotalSockets(): number {
+    return this.totalSockets;
   }
 
   attachManager(manager: RoomManager): void {
@@ -117,6 +150,7 @@ export class WsHub {
         playerId: guest?.id ?? null,
         playerName: guest?.name ?? 'Spectator',
         ip,
+        isAlive: true,
         msgCount: 0,
         msgResetAt: Date.now() + WS_MSG_WINDOW_MS,
       };
@@ -137,6 +171,10 @@ export class WsHub {
     // Send initial masked room state & ensure any pending bot turn resumes after restart
     this.manager.ensureBotsScheduled(meta.roomCode);
     this.broadcastRoom(meta.roomCode);
+
+    ws.on('pong', () => {
+      meta.isAlive = true;
+    });
 
     ws.on('message', (raw) => {
       void this.onMessage(meta, raw.toString());
@@ -220,24 +258,26 @@ export class WsHub {
     const set = this.rooms.get(code);
     if (!set || set.size === 0) return;
 
+    const project = this.manager.createBroadcastProjector(code);
+    if (!project) return;
+
     for (const sock of set) {
       if (sock.ws.readyState !== WebSocket.OPEN) continue;
-      const detail = this.manager.getRoomDetail(code, sock.playerId);
-      if (detail) {
-        this.send(sock.ws, { type: 'room_state', room: detail });
-      }
+      this.send(sock.ws, { type: 'room_state', room: project(sock.playerId) });
     }
   }
 
-  private broadcastChat(roomCode: string, message: ServerMessage & { type: 'chat_message' } extends never ? never : import('@meepletable/engine').ChatMessage): void {
+  private broadcastChat(roomCode: string, message: ChatMessage): void {
     const code = roomCode.toUpperCase();
     const set = this.rooms.get(code);
-    if (!set) return;
+    if (!set || set.size === 0) return;
+
+    const players = this.manager.getRoomPlayers(code);
+    if (!players) return;
+
     for (const sock of set) {
       if (sock.ws.readyState !== WebSocket.OPEN) continue;
-      const detail = this.manager.getRoomDetail(code, sock.playerId);
-      if (!detail) continue;
-      const seat = detail.players.find((p) => p.id === sock.playerId);
+      const seat = players.find((p) => p.id === sock.playerId);
       const allowed =
         message.channel === 'public' ||
         (seat?.team && message.channel === `team:${seat.team}`);

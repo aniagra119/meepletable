@@ -83,9 +83,10 @@ All hidden state (opponent hands, draw decks, Decrypto team keywords & 3-digit c
 **Invariant:** Neither REST endpoints nor `WsHub` ever transmit raw `TState`.
 When broadcasting a room update in `WsHub.broadcastRoom(roomCode)`:
 ```ts
+const project = this.manager.createBroadcastProjector(code); // 1 SQLite read per room
+if (!project) return;
 for (const sock of set) {
-  const detail = this.manager.getRoomDetail(code, sock.playerId); // calls game.maskState(state, sock.playerId)
-  this.send(sock.ws, { type: 'room_state', room: detail });
+  this.send(sock.ws, { type: 'room_state', room: project(sock.playerId) }); // calls maskState
 }
 ```
 - Spectators (`viewerId === null`) receive a fully sanitized public view.
@@ -106,6 +107,7 @@ Randomness flows strictly through `SeededRNG` (Mulberry32). `GameRunner` snapsho
 - **SQLite (`node:sqlite`, `WAL` mode, `busy_timeout = 5000`):** Tables for `guests` (SHA-256 token hash + 6-char recovery PIN), `rooms`, `room_players`, `action_log`, and `chat_messages`. Every room mutation and its corresponding `action_log` append/replace commit atomically inside a single `BEGIN IMMEDIATE` transaction guarded by a DB-level optimistic `version` compare-and-swap (`WHERE code = ? AND version = ?`).
 - **Room Lock Hygiene & Profile Sync:** `RoomManager.withLock()` serializes per-room mutations and automatically evicts idle room keys when the tail promise settles. Global profile edits (`PATCH /api/guest/me`) update `guests` first and propagate into active lobbies via `syncGuestProfile()` under the room lock without creating duplicate seat avatars or colors.
 - **TTL & FIFO Janitor (`Repository.pruneData`):** Runs on boot and every 6 hours while protecting rooms with active WebSocket connections. Removes expired lobbies/finished/inactive rooms, enforces a FIFO room cap, and prunes orphaned guests.
+- **WebSocket Liveness & Proxy IP Hygiene:** `WsHub` tracks `isAlive` per socket across 25s `ping`/`pong` heartbeats and terminates unresponsive half-open connections so `MAX_TOTAL_SOCKETS` cannot leak. `extractClientIp` and Fastify's `trustProxy` predicate (`hop === 0 && isTrustedProxyAddress(address)`) trust only a single loopback/RFC1918 proxy hop (rightmost `X-Forwarded-For`), preventing spoofed leftmost headers from bypassing rate limits.
 - **Usage & Cost Guards:** Per-IP sliding-window HTTP rate limits (`guest`, `rooms`, `api`, `media`), optional `ROOM_CREATE_PASSCODE`, 64 KB REST body limit, WebSocket payload cap (`16 KB`), per-IP/total socket caps, and per-socket message throttling.
 - **Static Headers & Client Caching:** `fastify-static` sets `immutable` 1-year caching for hashed `/assets/*`, 30-day `stale-while-revalidate` for `/art/*` & `/sfx/*`, and `no-cache` for `index.html` & `sw.js`, backed by lazy-loaded game bundles and image `loading="lazy" decoding="async"`.
 - **Async Hook:** Live-only mode is presented in the UI to keep game nights focused; backend `mode: 'async'`, `turn_timeout_hours`, and `webhook_url` remain available behind `ALLOW_WEBHOOKS=1` for future Discord/Slack reminders.

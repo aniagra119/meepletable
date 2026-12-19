@@ -170,50 +170,62 @@ export class RoomManager {
     return channels;
   }
 
-  getRoomDetail(code: string, viewerId: string | null): RoomDetail | null {
+  createBroadcastProjector(code: string): ((viewerId: string | null) => RoomDetail) | null {
     const room = this.repo.getRoom(code);
     if (!room) return null;
     const game = this.registry.get(room.gameId);
     const runner = new GameRunner(game);
     const seats = this.decoratePresence(room);
 
-    let view: unknown = null;
-    let scores = null;
-    let canUndo = false;
-    let log: import('@meepletable/engine').ActionLogEntry[] = [];
+    const snap = room.state !== null ? this.buildSnapshot(room) : null;
+    const scores = snap && runner.isGameOver(snap) ? runner.getScores(snap) : null;
+    const log = snap ? snap.log.slice(-60) : [];
+    const chatCache = new Map<string, ChatMessage[]>();
 
-    if (room.state !== null) {
-      const snap = this.buildSnapshot(room);
-      view = runner.maskForViewer(snap, viewerId);
-      scores = runner.isGameOver(snap) ? runner.getScores(snap) : null;
-      canUndo = viewerId ? runner.canUndo(snap, viewerId, room.allowUndo) : false;
-      log = snap.log.slice(-60);
-    }
+    return (viewerId: string | null): RoomDetail => {
+      const channels = this.getAllowedChatChannels(room, viewerId);
+      const cacheKey = channels.join(',');
+      let chat = chatCache.get(cacheKey);
+      if (!chat) {
+        chat = this.repo.getChat(room.code, channels, 100);
+        chatCache.set(cacheKey, chat);
+      }
 
-    const chat = this.repo.getChat(room.code, this.getAllowedChatChannels(room, viewerId), 100);
+      const view = snap ? runner.maskForViewer(snap, viewerId) : null;
+      const canUndo =
+        snap && viewerId ? runner.canUndo(snap, viewerId, room.allowUndo) : false;
 
-    return {
-      code: room.code,
-      game: game.meta,
-      optionFields: game.optionFields,
-      hostId: room.hostId,
-      mode: room.mode,
-      status: room.status,
-      options: room.options,
-      allowUndo: room.allowUndo,
-      turnTimeoutHours: room.turnTimeoutHours,
-      turnDeadlineAt: room.turnDeadlineAt,
-      hasWebhook: Boolean(room.webhookUrl),
-      players: seats,
-      version: room.version,
-      activePlayerIds: room.activePlayerIds,
-      canUndo,
-      view,
-      scores,
-      log,
-      chat,
-      updatedAt: room.updatedAt,
+      return {
+        code: room.code,
+        game: game.meta,
+        optionFields: game.optionFields,
+        hostId: room.hostId,
+        mode: room.mode,
+        status: room.status,
+        options: room.options,
+        allowUndo: room.allowUndo,
+        turnTimeoutHours: room.turnTimeoutHours,
+        turnDeadlineAt: room.turnDeadlineAt,
+        hasWebhook: Boolean(room.webhookUrl),
+        players: seats,
+        version: room.version,
+        activePlayerIds: room.activePlayerIds,
+        canUndo,
+        view,
+        scores,
+        log,
+        chat,
+        updatedAt: room.updatedAt,
+      };
     };
+  }
+
+  getRoomDetail(code: string, viewerId: string | null): RoomDetail | null {
+    return this.createBroadcastProjector(code)?.(viewerId) ?? null;
+  }
+
+  getRoomPlayers(code: string): PlayerSeat[] | null {
+    return this.repo.getRoom(code)?.players ?? null;
   }
 
   listPlayerTables(playerId: string): ActiveTableItem[] {

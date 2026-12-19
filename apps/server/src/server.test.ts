@@ -1,13 +1,15 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import type { IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { ServerMessage } from '@meepletable/engine';
 import { createServer, type ServerContext } from './app.js';
 import { openDatabase } from './db/schema.js';
 import { Repository } from './db/repository.js';
 import { ConflictError } from './errors.js';
+import { extractClientIp } from './services/wsHub.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -711,5 +713,170 @@ describe('MeepleTable Server Integration', () => {
     expect(((await staleRes.json()) as { code?: string }).code).toBe('CONFLICT');
     await new Promise((r) => setImmediate(r));
     expect(ctx.rooms.getActiveLockCount()).toBe(0);
+  });
+
+  it('reaps unresponsive WebSocket connections via ping/pong heartbeat', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-hb-'));
+    const dbPath = join(dir, 'hb.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0, wsHeartbeatMs: 60 });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}`;
+
+    const g1 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Alive' }),
+      })
+    ).json()) as { token: string };
+    const { room } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'jungo' }),
+      })
+    ).json()) as { room: { code: string } };
+
+    const aliveWs = new WebSocket(`${wsBase}/ws?room=${room.code}&token=${g1.token}`);
+    const deadWs = new WebSocket(`${wsBase}/ws?room=${room.code}`, { autoPong: false });
+    cleanups.push(() => {
+      aliveWs.terminate();
+      deadWs.terminate();
+    });
+
+    const deadClosed = new Promise<void>((resolve) => {
+      deadWs.once('close', () => resolve());
+    });
+
+    await Promise.all([
+      nextWsMessage(aliveWs, (m) => m.type === 'room_state'),
+      nextWsMessage(deadWs, (m) => m.type === 'room_state'),
+    ]);
+    expect(ctx.wsHub.getTotalSockets()).toBe(2);
+
+    await Promise.race([
+      deadClosed,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Dead WS was not reaped')), 1500)),
+    ]);
+
+    await new Promise((r) => setTimeout(r, 40));
+    expect(aliveWs.readyState).toBe(WebSocket.OPEN);
+    expect(ctx.wsHub.getTotalSockets()).toBe(1);
+  });
+
+  it('extracts client IP safely from a single trusted proxy hop only', () => {
+    const makeReq = (remoteAddress: string | undefined, xff?: string): IncomingMessage =>
+      ({
+        socket: { remoteAddress },
+        headers: xff ? { 'x-forwarded-for': xff } : {},
+      }) as unknown as IncomingMessage;
+
+    expect(extractClientIp(makeReq('198.51.100.42', '203.0.113.1, 203.0.113.9'))).toBe('198.51.100.42');
+    expect(extractClientIp(makeReq('127.0.0.1', '198.51.100.1, 203.0.113.9'))).toBe('203.0.113.9');
+    expect(extractClientIp(makeReq('::ffff:172.18.0.2', '198.51.100.1, 203.0.113.9'))).toBe('203.0.113.9');
+    expect(extractClientIp(makeReq('10.0.0.5', ' 203.0.113.7 , '))).toBe('203.0.113.7');
+    expect(extractClientIp(makeReq('192.168.1.10'))).toBe('192.168.1.10');
+    expect(extractClientIp(makeReq(undefined, '203.0.113.9'))).toBe('unknown');
+  });
+
+  it('deduplicates SQLite reads across multi-socket room and chat broadcasts', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-bcast-'));
+    const dbPath = join(dir, 'bcast.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0 });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}`;
+
+    const g1 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Alice' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+    const g2 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Bob' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+
+    const { room } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+
+    const ws1 = new WebSocket(`${wsBase}/ws?room=${room.code}&token=${g1.token}`);
+    const ws2 = new WebSocket(`${wsBase}/ws?room=${room.code}&token=${g2.token}`);
+    const ws3 = new WebSocket(`${wsBase}/ws?room=${room.code}`); // spectator
+    cleanups.push(() => {
+      ws1.close();
+      ws2.close();
+      ws3.close();
+    });
+
+    await Promise.all([
+      nextWsMessage(ws1, (m) => m.type === 'room_state'),
+      nextWsMessage(ws2, (m) => m.type === 'room_state'),
+      nextWsMessage(ws3, (m) => m.type === 'room_state'),
+    ]);
+
+    const getRoomSpy = vi.spyOn(Repository.prototype, 'getRoom');
+    const getLogSpy = vi.spyOn(Repository.prototype, 'getLog');
+    const getChatSpy = vi.spyOn(Repository.prototype, 'getChat');
+    cleanups.push(() => {
+      getRoomSpy.mockRestore();
+      getLogSpy.mockRestore();
+      getChatSpy.mockRestore();
+    });
+
+    // Room broadcast across 3 sockets reads room/chat once each
+    getRoomSpy.mockClear();
+    getLogSpy.mockClear();
+    getChatSpy.mockClear();
+
+    const p1 = nextWsMessage(ws1, (m) => m.type === 'room_state');
+    const p2 = nextWsMessage(ws2, (m) => m.type === 'room_state');
+    const p3 = nextWsMessage(ws3, (m) => m.type === 'room_state');
+    ctx.wsHub.broadcastRoom(room.code);
+    await Promise.all([p1, p2, p3]);
+
+    expect(getRoomSpy).toHaveBeenCalledTimes(1);
+    expect(getChatSpy).toHaveBeenCalledTimes(1);
+
+    // Chat broadcast across 3 sockets reads room once and skips getLog/getChat entirely
+    getRoomSpy.mockClear();
+    getLogSpy.mockClear();
+    getChatSpy.mockClear();
+
+    const c1 = nextWsMessage(ws1, (m) => m.type === 'chat_message');
+    const c2 = nextWsMessage(ws2, (m) => m.type === 'chat_message');
+    const c3 = nextWsMessage(ws3, (m) => m.type === 'chat_message');
+    ws1.send(JSON.stringify({ type: 'chat', text: 'hello table', channel: 'public' }));
+    await Promise.all([c1, c2, c3]);
+
+    // addChat calls getRoom once + broadcastChat calls getRoom once = 2 total (never 1 per socket)
+    expect(getRoomSpy).toHaveBeenCalledTimes(2);
+    expect(getLogSpy).toHaveBeenCalledTimes(0);
+    expect(getChatSpy).toHaveBeenCalledTimes(0);
   });
 });

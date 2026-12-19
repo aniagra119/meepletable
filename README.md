@@ -35,7 +35,7 @@ No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table li
   - **Live WebSocket Sync:** 25s client/server keepalive heartbeats, live presence indicators, table & private-team chat, reversible **Undo** (automatically locked once hidden information is revealed), and instant **Rematch**.
   - **1-Click Solo Bots:** Jump into any of the 8 games immediately with automated bot seats (`BotScheduler`), configurable table options, and SQLite state persistence.
 - **Mobile-First PWA:** Designed from 375px phone screens up (`viewport-fit=cover`, thumb-zone controls, swipeable rows, tabbed Wingspan mats, installable via `manifest.json`) with a unified **Gallery Slate & Warm Linen** design system using Tailwind v4 `@theme` tokens and shared `Modal`/`CardLightbox`/`PlayerBadge` primitives.
-- **8 Complete Playable Games:** Server-enforced rules validation, strict per-player hidden-information masking, bots for solo play or filling seats, curated `.webp` card/board assets, `.mp3` foley audio cues, and **89** automated tests (`4` engine + `70` game rules/contracts + `15` server/WebSocket E2E).
+- **8 Complete Playable Games:** Server-enforced rules validation, strict per-player hidden-information masking, bots for solo play or filling seats, curated `.webp` card/board assets, `.mp3` foley audio cues, and **93** automated tests (`4` engine + `70` game rules/contracts + `19` server/WebSocket E2E).
 - **Production Hardening & Performance:** Typed `AppError` hierarchy (`400`/`401`/`403`/`404`/`409`), modular `BotScheduler` and opt-in `WebhookNotifier` (with SSRF guard), SQLite TTL/FIFO janitor protecting active WebSocket rooms, per-IP HTTP & WS rate limiting, route-level lazy-loaded board chunks, `loading="lazy"` images, Service Worker asset caching, and Biome linting in CI.
 
 ---
@@ -123,7 +123,7 @@ See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** for the full production runbook
 
 ```mermaid
 flowchart LR
-    PUSH["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 89 tests)"]
+    PUSH["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 93 tests)"]
     VERIFY -->|"main / workflow_dispatch"| BACKUP["SSH + Hot SQLite .backup<br/>& Tag :previous Image"]
     BACKUP --> DEPLOY["AWS EC2 Docker Compose<br/>(Fastify 5 + WS + EBS SQLite)"]
     DEPLOY --> CADDY["Caddy 2 Auto-TLS + DuckDNS<br/>(rollnight.duckdns.org)"]
@@ -172,7 +172,7 @@ Uses [deploy/docker-compose.aws.yml](deploy/docker-compose.aws.yml) + Caddy (`de
 
 ### 6. CI/CD & Auto-Deploy (GitHub Actions)
 
-- **Pull Requests & Pushes to `main`:** `.github/workflows/ci.yml` runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, and all **89** workspace tests (`verify` job).
+- **Pull Requests & Pushes to `main`:** `.github/workflows/ci.yml` runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, and all **93** workspace tests (`verify` job).
 - **Auto-Deploy (`main` + manual `workflow_dispatch`):** After `verify` passes, the `deploy` job automatically snapshots a hot SQLite backup (`pre-deploy-<sha>.sqlite` in `/opt/meepletable/backups`), tags the previous Docker image for rollback, streams `HEAD` over SSH into `/opt/meepletable/app`, rebuilds the stack, verifies `GET /api/health` (`"ok":true` & `"gamesCount":8`), and automatically rolls back if health checks fail. Deployment URL is configured via the repository variable `DEPLOY_URL`.
 - **Automated Maintenance:** `.github/dependabot.yml` checks `npm` and `github-actions` updates weekly, while `/etc/cron.d/meepletable-backup` (daily) and `/etc/cron.d/meepletable-docker-prune` (weekly) back up SQLite and prune stale Docker images on EC2.
 

@@ -9,7 +9,7 @@ import { openDatabase } from './db/schema.js';
 import { Repository, type PruneOptions, type PruneResult } from './db/repository.js';
 import { IdentityService } from './services/identity.js';
 import { RoomManager } from './services/roomManager.js';
-import { WsHub } from './services/wsHub.js';
+import { WsHub, isTrustedProxyAddress } from './services/wsHub.js';
 import { IpRateLimiter } from './services/rateLimit.js';
 import { AppError } from './errors.js';
 import { registerApiRoutes } from './routes/api.js';
@@ -22,6 +22,7 @@ export interface ServerConfig {
   logger?: boolean;
   rateLimit?: boolean;
   cleanupIntervalMs?: number;
+  wsHeartbeatMs?: number;
   pruneOptions?: PruneOptions;
 }
 
@@ -43,7 +44,10 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     config.rateLimit ??
     (process.env.NODE_ENV === 'production' || process.env.ENABLE_RATE_LIMIT === '1');
   const identity = new IdentityService(repo);
-  const wsHub = new WsHub(identity, { enforceMsgRateLimit: enableRateLimit });
+  const wsHub = new WsHub(identity, {
+    enforceMsgRateLimit: enableRateLimit,
+    heartbeatIntervalMs: config.wsHeartbeatMs,
+  });
 
   const rooms = new RoomManager(repo, registry, {
     botDelayMs: config.botDelayMs ?? 900,
@@ -53,7 +57,11 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   });
   wsHub.attachManager(rooms);
 
-  const app = Fastify({ logger: config.logger ?? false, trustProxy: true, bodyLimit: 64 * 1024 });
+  const app = Fastify({
+    logger: config.logger ?? false,
+    trustProxy: (address, hop) => hop === 0 && isTrustedProxyAddress(address),
+    bodyLimit: 64 * 1024,
+  });
   await app.register(cors, { origin: true });
 
   const rateLimiter = new IpRateLimiter();
