@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: meepletable
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3001"
+      - key: DB_PATH
+        value: /app/data/meepletable.sqlite
+    # Optional persistent SQLite disk (available on Starter+ plans):
+    # disk:
+    #   name: meepletable-data
+    #   mountPath: /app/data
+    #   sizeGB: 1
