@@ -144,8 +144,15 @@ jobs:
               '__AWS_REGION__': os.environ['AWS_REGION'],
           }.items():
               script = script.replace(k, v)
+          # AWS-RunShellScript executes via /bin/sh (dash on Ubuntu), so run explicitly with bash
+          wrapped = [
+              "cat <<'MEEPLE_EOF' > /tmp/meepletable-deploy.sh",
+              script,
+              "MEEPLE_EOF",
+              "bash /tmp/meepletable-deploy.sh && rm -f /tmp/meepletable-deploy.sh",
+          ]
           with open('/tmp/ssm-commands.json', 'w', encoding='utf-8') as f:
-              json.dump({'commands': [script]}, f)
+              json.dump({'commands': ["\n".join(wrapped)]}, f)
           PY
           CMD_ID="$(aws ssm send-command \
             --instance-ids "${EC2_INSTANCE_ID}" \

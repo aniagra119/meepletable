@@ -34,6 +34,12 @@ variable "github_repo" {
   default     = "aniagra119/meepletable"
 }
 
+variable "github_oidc_sub_prefix" {
+  description = "Immutable GitHub OIDC subject prefix (owner@id/repo@id)"
+  type        = string
+  default     = "repo:aniagra119@101798655/meepletable@1502245068"
+}
+
 variable "alert_email" {
   description = "Email endpoint subscribed to the SNS alerts topic (set via tfvars; never commit personal addresses)"
   type        = string
