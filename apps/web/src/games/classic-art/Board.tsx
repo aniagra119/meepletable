@@ -5,8 +5,12 @@ import {
   EX_META,
   MiniGalleryWall,
   MuseumArtworkCard,
+  MuseumArtworkLightbox,
   PredictionChip,
   buildSeatColorMap,
+  getCardArtUrl,
+  getCardFocalClass,
+  type ArtCard,
   type BetSlotId,
   type ClassicArtAction,
   type ClassicArtMoveRecord,
@@ -64,6 +68,7 @@ export function ClassicArtBoard({
   const [showMoveTrail, setShowMoveTrail] = useState(false);
   const [highRiskUseDouble, setHighRiskUseDouble] = useState(false);
   const [betUseDouble, setBetUseDouble] = useState(false);
+  const [inspectedCard, setInspectedCard] = useState<ArtCard | null>(null);
 
   const me = (viewerId ? view.players.find((p) => p.id === viewerId) : null) ?? view.players[0]!;
   const hand = me.hand ?? [];
@@ -627,24 +632,41 @@ export function ClassicArtBoard({
                     </div>
 
                     {/* Miniature Hung Artworks Wall */}
-                    <MiniGalleryWall cards={g.cards} newCardIds={newCardIds} exhibition={ex} />
+                    <MiniGalleryWall
+                      cards={g.cards}
+                      newCardIds={newCardIds}
+                      exhibition={ex}
+                      onInspect={setInspectedCard}
+                    />
 
                     {isExpanded && (
-                      <div className="pt-1 border-t border-white/10 flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                      <div className="pt-1 border-t border-white/10 flex flex-col gap-1 max-h-36 overflow-y-auto">
                         {g.cards.length === 0 ? (
                           <span className="text-[10px] text-amber-100/60 italic">Empty gallery.</span>
                         ) : (
                           g.cards.map((c) => (
-                            <span
+                            <button
                               key={c.id}
-                              className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono border ${
+                              type="button"
+                              onClick={() => setInspectedCard(c)}
+                              className={`w-full text-left flex items-center gap-1.5 px-1.5 py-1 rounded text-[9.5px] font-mono border cursor-pointer hover:brightness-110 transition ${
                                 c.value > 0
-                                  ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-200'
-                                  : 'bg-rose-950/80 border-rose-400/50 text-rose-200'
+                                  ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-100'
+                                  : 'bg-rose-950/80 border-rose-400/50 text-rose-100'
                               }`}
                             >
-                              {c.value > 0 ? '+1' : '−1'} {c.title}
-                            </span>
+                              <img
+                                src={getCardArtUrl(c, ex)}
+                                alt={c.title}
+                                className={`w-5 h-6 rounded-sm object-cover shrink-0 ${getCardFocalClass(c)} ${
+                                  c.value < 0 ? 'sepia-[0.5]' : ''
+                                }`}
+                              />
+                              <span className="truncate">
+                                {c.value > 0 ? '+1' : '−1'} {c.title}
+                                {c.artist ? ` · ${c.artist}` : ''}
+                              </span>
+                            </button>
                           ))
                         )}
                       </div>
@@ -868,6 +890,7 @@ export function ClassicArtBoard({
                 hiddenCount={view.hiddenRemovedCount}
                 onClick={() => toggleCard(card.id)}
                 onHover={setHoveredEx}
+                onInspect={setInspectedCard}
               />
             ))}
           </div>
@@ -976,6 +999,8 @@ export function ClassicArtBoard({
           </button>
         </div>
       )}
+
+      <MuseumArtworkLightbox card={inspectedCard} onClose={() => setInspectedCard(null)} />
     </div>
   );
 }

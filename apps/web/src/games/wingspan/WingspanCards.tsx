@@ -48,6 +48,9 @@ const POWER_STYLES: Record<PowerColor, { bar: string; label: string; border: str
 };
 
 export function getBirdArtUrl(card: BirdCard): string {
+  if (/^ws-bird-\d+$/.test(card.id)) {
+    return `/art/wingspan/birds/${card.id}.webp`;
+  }
   const n = card.name.toLowerCase();
   if (
     n.includes('woodpecker') ||

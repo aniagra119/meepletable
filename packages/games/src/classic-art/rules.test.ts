@@ -207,4 +207,20 @@ describe('Classic Art rules, masking & scoring', () => {
       expect(done.seasonNumber).toBe(seasons);
     }
   });
+
+  it('gives all 65 cards unique titles, artist/year metadata, and 55 distinct artwork paths', () => {
+    const deck = buildClassicArtDeck();
+    expect(deck).toHaveLength(65);
+    const ids = new Set(deck.map((c) => c.id));
+    const titles = new Set(deck.map((c) => c.title));
+    expect(ids.size).toBe(65);
+    expect(titles.size).toBe(65);
+    for (const card of deck) {
+      expect(card.artist?.trim().length).toBeGreaterThan(0);
+      expect(card.year?.trim().length).toBeGreaterThan(0);
+      expect(card.artUrl?.startsWith('/art/classic-art/works/')).toBe(true);
+    }
+    const posUrls = new Set(deck.filter((c) => c.value > 0).map((c) => c.artUrl));
+    expect(posUrls.size).toBe(55);
+  });
 });

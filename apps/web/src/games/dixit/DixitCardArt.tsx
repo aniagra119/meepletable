@@ -13,12 +13,12 @@ export interface DixitCardData {
 }
 
 const SKY_WASH: Record<string, string> = {
-  twilight: 'from-indigo-950/35 via-transparent to-purple-950/45',
-  aurora: 'from-teal-950/30 via-emerald-900/10 to-indigo-950/40',
-  solar: 'from-amber-900/25 via-transparent to-orange-950/40',
-  storm: 'from-slate-900/40 via-transparent to-rose-950/40',
-  starfield: 'from-blue-950/35 via-transparent to-violet-950/45',
-  dawn: 'from-rose-900/25 via-transparent to-amber-950/40',
+  twilight: 'from-black/15 via-transparent to-black/25',
+  aurora: 'from-teal-950/15 via-transparent to-black/25',
+  solar: 'from-amber-950/15 via-transparent to-black/25',
+  storm: 'from-slate-950/20 via-transparent to-black/25',
+  starfield: 'from-indigo-950/15 via-transparent to-black/25',
+  dawn: 'from-rose-950/15 via-transparent to-black/25',
 };
 
 export function DixitCardArt({
@@ -49,8 +49,9 @@ export function DixitCardArt({
   const [flipped, setFlipped] = useState(false);
 
   const skyOverlay = SKY_WASH[card.sky] ?? SKY_WASH.twilight;
-  const mirrored = card.seed % 2 === 1;
-  const artSrc = `/art/dixit/motif-${card.motif}.webp`;
+  const artSrc = /^dix-\d+$/.test(card.id)
+    ? `/art/dixit/cards/${card.id}.webp`
+    : `/art/dixit/motif-${card.motif}.webp`;
 
   const ringClass = storytellerHalo
     ? 'border-amber-300 ring-2 ring-amber-300/85 shadow-[0_0_24px_rgba(251,191,36,0.5)]'
@@ -73,9 +74,7 @@ export function DixitCardArt({
         <img
           src={artSrc}
           alt={`Dreamscape card ${card.num}`}
-          className={`w-full h-full object-cover object-center pointer-events-none ${
-            mirrored ? '-scale-x-100' : ''
-          }`}
+          className="w-full h-full object-cover object-center pointer-events-none"
         />
         <div className={`absolute inset-0 bg-gradient-to-b ${skyOverlay} pointer-events-none`} />
         {/* Delicate Art Nouveau inner gold border */}

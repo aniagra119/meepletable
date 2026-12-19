@@ -141,14 +141,25 @@ export function SkullSuitPill({ suit, compact = false }: { suit: SkullSuit; comp
 
 function getSpecialArtPath(card: SkullCard, tigressAs?: 'pirate' | 'escape'): string | null {
   if (card.kind === 'skull_king') return '/art/skull-king/card-skull-king.webp';
-  if (card.kind === 'pirate') return '/art/skull-king/card-pirate.webp';
-  if (card.kind === 'mermaid') return '/art/skull-king/card-mermaid.webp';
+  if (card.kind === 'pirate') {
+    const m = /^sk-pirate-(\d+)$/.exec(card.id);
+    const idx = m ? ((Number(m[1]) - 1) % 5) + 1 : 1;
+    return `/art/skull-king/card-pirate-${idx}.webp`;
+  }
+  if (card.kind === 'mermaid') {
+    const m = /^sk-mermaid-(\d+)$/.exec(card.id);
+    const idx = m ? ((Number(m[1]) - 1) % 2) + 1 : 1;
+    return `/art/skull-king/card-mermaid-${idx}.webp`;
+  }
   if (card.kind === 'escape') return '/art/skull-king/card-escape.webp';
   if (card.kind === 'tigress') {
     if (tigressAs === 'escape') return '/art/skull-king/card-escape.webp';
     return '/art/skull-king/card-tigress.webp';
   }
-  if (card.kind === 'number' && card.suit === 'jolly_roger') {
+  if (card.kind === 'number') {
+    if (card.suit === 'parrot') return '/art/skull-king/suit-parrot.webp';
+    if (card.suit === 'chest') return '/art/skull-king/suit-chest.webp';
+    if (card.suit === 'map') return '/art/skull-king/suit-map.webp';
     return '/art/skull-king/card-jolly-roger.webp';
   }
   return null;
@@ -425,9 +436,19 @@ export function SkullCardTile({
                 <img
                   src={artPath}
                   alt={card.label}
-                  className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none opacity-85"
+                  className={`absolute inset-0 w-full h-full object-cover ${
+                    card.kind === 'number' && card.suit === 'parrot'
+                      ? 'object-center bg-[#f4ebd8]'
+                      : 'object-top'
+                  } pointer-events-none opacity-88`}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/75 pointer-events-none" />
+                <div
+                  className={`absolute inset-0 pointer-events-none ${
+                    card.kind === 'number'
+                      ? 'bg-gradient-to-t from-black/85 via-black/30 to-black/70'
+                      : 'bg-gradient-to-t from-black/90 via-black/25 to-black/70'
+                  }`}
+                />
               </>
             )}
 

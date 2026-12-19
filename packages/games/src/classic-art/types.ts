@@ -10,6 +10,10 @@ export interface ArtCard {
   exhibition: ExhibitionId;
   value: 1 | -1;
   title: string;
+  artist?: string;
+  year?: string;
+  artUrl?: string;
+  focal?: 'top' | 'center';
 }
 
 export type BetSlotId = 'le2' | 'eq3' | 'eq4' | 'eq5' | 'eq6' | 'eq7' | 'ge8';

@@ -123,7 +123,7 @@ const GAME_COVER_ART: Record<string, CoverArtMeta> = {
   },
   wingspan: {
     bg: '/art/wingspan/table-wingspan.webp',
-    cards: ['/art/wingspan/bird-owl.webp', '/art/wingspan/bird-heron.webp', '/art/wingspan/bird-hummingbird.webp'],
+    cards: ['/art/wingspan/birds/ws-bird-7.webp', '/art/wingspan/birds/ws-bird-61.webp', '/art/wingspan/birds/ws-bird-5.webp'],
     wash: 'from-sky-950/55 via-emerald-950/30 to-slate-950',
   },
   decrypto: {
@@ -148,12 +148,12 @@ const GAME_COVER_ART: Record<string, CoverArtMeta> = {
   },
   jungo: {
     bg: '/art/jungo/table-jungo.webp',
-    cards: ['/art/jungo/animal-low.webp', '/art/jungo/animal-high.webp', '/art/jungo/animal-apex.webp'],
+    cards: ['/art/jungo/animal-1.webp', '/art/jungo/animal-6.webp', '/art/jungo/animal-8.webp'],
     wash: 'from-emerald-950/60 via-teal-950/30 to-slate-950',
   },
   dixit: {
     bg: '/art/dixit/table-dixit.webp',
-    cards: ['/art/dixit/motif-floating_island.webp', '/art/dixit/motif-stairway_moon.webp', '/art/dixit/motif-balloon_crown.webp'],
+    cards: ['/art/dixit/cards/dix-2.webp', '/art/dixit/cards/dix-38.webp', '/art/dixit/cards/dix-46.webp'],
     wash: 'from-purple-950/65 via-indigo-950/35 to-slate-950',
   },
 };

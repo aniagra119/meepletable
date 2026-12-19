@@ -297,7 +297,7 @@ export function PointCardTile({
   onClaim: () => void;
 }) {
   const [flipped, setFlipped] = useState(false);
-  const artIdx = (hashId(card.id) % 6) + 1;
+  const artIdx = (hashId(card.id) % 12) + 1;
   const missing = getMissingBag(ownedCaravan, card.cost);
   const missingTotal = missing.yellow + missing.red + missing.green + missing.brown;
 
@@ -454,7 +454,7 @@ export function MerchantCardTile({
   onClick: () => void;
 }) {
   const [flipped, setFlipped] = useState(false);
-  const artIdx = (hashId(card.id) % 6) + 1;
+  const artIdx = (hashId(card.id) % 12) + 1;
 
   const restingList: SpiceType[] = [];
   if (restingSpices) {

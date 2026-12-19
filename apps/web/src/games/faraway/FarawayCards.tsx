@@ -185,6 +185,17 @@ const BIOME_ART: Record<Biome, string> = {
   yellow: '/art/faraway/biome-yellow.webp',
 };
 
+function getRegionArtUrl(card: RegionCard): string {
+  const idx = ((Math.max(1, card.duration) - 1) % 6) + 1;
+  return `/art/faraway/regions/${card.biome}-${idx}.webp`;
+}
+
+function getSanctuaryArtUrl(sanctuary: SanctuaryCard): string {
+  const m = /(\d+)$/.exec(sanctuary.id);
+  const idx = m ? ((Number(m[1]) - 1) % 4) + 1 : 1;
+  return `/art/faraway/regions/shrine-${idx}.webp`;
+}
+
 export function WondersBadge({ w }: { w: { stone?: number; chimera?: number; thistle?: number } }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
@@ -257,7 +268,7 @@ export function FarawayRegionCard({
             {/* Scenic Biome Art Window */}
             <div className={`relative ${compact ? 'h-[84px]' : 'h-[98px]'} w-full overflow-hidden shrink-0`}>
               <img
-                src={BIOME_ART[card.biome]}
+                src={getRegionArtUrl(card) || BIOME_ART[card.biome]}
                 alt={`${card.biome} region`}
                 loading="lazy"
                 className="w-full h-full object-cover object-center"
@@ -416,7 +427,7 @@ export function FarawaySanctuaryCard({
     >
       <div className="relative h-14 w-full overflow-hidden">
         <img
-          src="/art/faraway/sanctuary-shrine.webp"
+          src={getSanctuaryArtUrl(sanctuary)}
           alt="Alula Sanctuary"
           loading="lazy"
           className="w-full h-full object-cover object-center"

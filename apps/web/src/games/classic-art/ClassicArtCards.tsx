@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { playChipPlace } from '../../lib/sound';
 
 export type ExhibitionId = 'portraits' | 'landscapes' | 'still_life' | 'sculptures' | 'mythology';
@@ -9,6 +9,10 @@ export interface ArtCard {
   exhibition: ExhibitionId;
   value: 1 | -1;
   title: string;
+  artist?: string;
+  year?: string;
+  artUrl?: string;
+  focal?: 'top' | 'center';
 }
 
 export interface PlacedBet {
@@ -259,14 +263,26 @@ export function PredictionChip({
   );
 }
 
+export function getCardArtUrl(card: ArtCard, exhibition: (typeof EX_META)[number]): string {
+  return card.artUrl ?? (card.value < 0 ? '/art/classic-art/art-critique.webp' : exhibition.artUrl);
+}
+
+export function getCardFocalClass(card: ArtCard): string {
+  return card.focal === 'top' || card.exhibition === 'portraits' || card.exhibition === 'sculptures'
+    ? 'object-top'
+    : 'object-center';
+}
+
 export function MiniGalleryWall({
   cards,
   newCardIds,
   exhibition,
+  onInspect,
 }: {
   cards: ArtCard[];
   newCardIds: Set<string>;
   exhibition: (typeof EX_META)[number];
+  onInspect?: (card: ArtCard) => void;
 }) {
   const positives = cards.filter((c) => c.value > 0);
   const negatives = cards.filter((c) => c.value < 0);
@@ -274,40 +290,43 @@ export function MiniGalleryWall({
 
   if (cards.length === 0) {
     return (
-      <div className="min-h-[42px] rounded-xl border border-dashed border-white/15 bg-black/25 flex items-center justify-center px-2">
+      <div className="min-h-[48px] rounded-xl border border-dashed border-white/15 bg-black/25 flex items-center justify-center px-2">
         <span className="text-[10px] text-amber-100/45 italic">No art hung yet</span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[42px] rounded-xl bg-black/30 border border-white/10 p-1.5 space-y-1">
-      <div className="flex flex-wrap items-center gap-1">
+    <div className="min-h-[48px] rounded-xl bg-black/30 border border-white/10 p-1.5 space-y-1">
+      <div className="flex flex-wrap items-center gap-1.5">
         {positives.map((c, idx) => {
           const isCancelled = idx < cancelledPairs;
           const isNew = newCardIds.has(c.id);
+          const tooltip = `${c.title}${c.artist ? ` — ${c.artist}` : ''}${c.year ? ` (${c.year})` : ''} (+1)${
+            isCancelled ? ' — Cancelled by Critique' : ''
+          }${isNew ? ' — Newly hung!' : ''}`;
           return (
-            <div
+            <button
               key={c.id}
-              title={`${c.title} (+1)${isCancelled ? ' — Cancelled by Critique' : ''}${
-                isNew ? ' — Newly hung!' : ''
-              }`}
-              className={`relative w-6 h-8 rounded overflow-hidden border transition ${
+              type="button"
+              onClick={() => onInspect?.(c)}
+              title={tooltip}
+              className={`relative w-8 h-10 rounded overflow-hidden border transition cursor-pointer hover:scale-110 hover:z-20 ${
                 isNew
                   ? 'border-amber-300 ring-2 ring-amber-300/80 animate-move-highlight z-10'
                   : isCancelled
                     ? 'border-rose-400/50 opacity-50'
-                    : 'border-[#d3b37a]/85 shadow-sm'
+                    : 'border-[#d3b37a]/90 shadow-sm'
               }`}
             >
               <img
-                src={exhibition.artUrl}
+                src={getCardArtUrl(c, exhibition)}
                 alt={c.title}
                 loading="lazy"
-                className="w-full h-full object-cover"
+                className={`w-full h-full object-cover ${getCardFocalClass(c)}`}
               />
               {isCancelled && (
-                <div className="absolute inset-0 bg-rose-950/65 flex items-center justify-center text-[10px] font-black text-rose-200">
+                <div className="absolute inset-0 bg-rose-950/65 flex items-center justify-center text-[11px] font-black text-rose-200">
                   ✕
                 </div>
               )}
@@ -316,29 +335,33 @@ export function MiniGalleryWall({
                   NEW
                 </span>
               )}
-            </div>
+            </button>
           );
         })}
 
         {negatives.map((c) => {
           const isNew = newCardIds.has(c.id);
+          const tooltip = `${c.title}${c.artist ? ` — ${c.artist}` : ''}${c.year ? ` (${c.year})` : ''} (Critique −1)`;
           return (
-            <div
+            <button
               key={c.id}
-              title={`${c.title} (Critique −1)`}
-              className={`relative w-6 h-8 rounded overflow-hidden border flex items-center justify-center bg-[#2a0c14] ${
+              type="button"
+              onClick={() => onInspect?.(c)}
+              title={tooltip}
+              className={`relative w-8 h-10 rounded overflow-hidden border flex items-center justify-center bg-[#2a0c14] transition cursor-pointer hover:scale-110 hover:z-20 ${
                 isNew
                   ? 'border-amber-300 ring-2 ring-amber-300/80 animate-move-highlight z-10'
-                  : 'border-rose-400/80 shadow-sm'
+                  : 'border-rose-400/85 shadow-sm'
               }`}
             >
               <img
-                src="/art/classic-art/art-critique.webp"
+                src={getCardArtUrl(c, exhibition)}
                 alt={c.title}
                 loading="lazy"
-                className="w-full h-full object-cover opacity-80"
+                className={`w-full h-full object-cover ${getCardFocalClass(c)} sepia-[0.55] contrast-110 brightness-90`}
               />
-              <span className="absolute top-0.5 right-0.5 px-0.5 rounded bg-rose-600 text-white font-mono font-black text-[7.5px] leading-none">
+              <div className="absolute inset-0 bg-rose-950/35 pointer-events-none" />
+              <span className="absolute top-0.5 right-0.5 px-0.5 rounded bg-rose-600 text-white font-mono font-black text-[7.5px] leading-none shadow">
                 −1
               </span>
               {isNew && (
@@ -346,7 +369,7 @@ export function MiniGalleryWall({
                   NEW
                 </span>
               )}
-            </div>
+            </button>
           );
         })}
       </div>
@@ -364,6 +387,7 @@ export function MuseumArtworkCard({
   hiddenCount,
   onClick,
   onHover,
+  onInspect,
 }: {
   card: ArtCard;
   selected?: boolean;
@@ -374,6 +398,7 @@ export function MuseumArtworkCard({
   hiddenCount: number;
   onClick?: () => void;
   onHover?: (ex: ExhibitionId | null) => void;
+  onInspect?: (card: ArtCard) => void;
 }) {
   const [flipped, setFlipped] = useState(false);
   const meta = EX_META.find((e) => e.id === card.exhibition)!;
@@ -398,12 +423,12 @@ export function MuseumArtworkCard({
       onContextMenu={handleFlip}
       onMouseEnter={() => onHover?.(card.exhibition)}
       onMouseLeave={() => onHover?.(null)}
-      className={`card-3d-scene relative h-[168px] select-none ${
+      className={`card-3d-scene relative h-[224px] select-none ${
         !disabled ? 'hand-card-lift' : ''
       }`}
     >
       <div className={`card-3d-inner ${flipped ? 'is-flipped' : ''}`}>
-        {/* FRONT: Framed Classical Oil Painting */}
+        {/* FRONT: Framed Classical Masterpiece */}
         <div
           className={`card-3d-face rounded-2xl overflow-hidden border-2 flex flex-col shadow-lg ${
             selected
@@ -411,7 +436,7 @@ export function MuseumArtworkCard({
               : willBeDiscarded
                 ? 'bg-[#1c1018] border-rose-400/60 text-rose-100 opacity-70 grayscale-[30%]'
                 : isCritique
-                  ? 'bg-[#260e16] border-rose-400/75 text-rose-50'
+                  ? 'bg-[#260e16] border-rose-400/80 text-rose-50'
                   : 'bg-[#f6eedb] border-[#d3b37a] text-[#21170e]'
           }`}
         >
@@ -423,23 +448,35 @@ export function MuseumArtworkCard({
             onBlur={() => onHover?.(null)}
             className="w-full h-full text-left flex flex-col justify-between overflow-hidden disabled:opacity-75 cursor-pointer disabled:cursor-default focus:outline-none"
           >
-            {/* Oil Painting Window */}
-            <div className="relative h-[88px] w-full overflow-hidden shrink-0 border-b border-[#c29b59]/50">
+            {/* Gilded Painting Window */}
+            <div className="relative h-[136px] w-full overflow-hidden shrink-0 border-b border-[#c29b59]/60 bg-[#160c10]">
               <img
-                src={isCritique ? '/art/classic-art/art-critique.webp' : meta.artUrl}
+                src={getCardArtUrl(card, meta)}
                 alt={card.title}
                 loading="lazy"
-                className="w-full h-full object-cover object-center"
+                className={`w-full h-full object-cover ${getCardFocalClass(card)} ${
+                  isCritique ? 'sepia-[0.55] contrast-110 brightness-90' : ''
+                }`}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />
+              {/* Inset gilded gallery frame line */}
+              <div
+                className={`absolute inset-1 rounded-lg border pointer-events-none ${
+                  isCritique ? 'border-rose-400/45' : 'border-amber-200/45'
+                }`}
+              />
+              {isCritique && (
+                <div className="absolute inset-0 bg-gradient-to-b from-rose-950/35 via-rose-900/15 to-rose-950/55 pointer-events-none" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20 pointer-events-none" />
+
               <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1">
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border shadow ${meta.pillClass}`}
+                  className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold border shadow ${meta.pillClass}`}
                 >
                   {meta.name}
                 </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono font-black text-[11px] shadow ${
+                  className={`px-1.5 py-0.5 rounded-md font-mono font-black text-[10.5px] shadow ${
                     isCritique
                       ? 'bg-rose-600 text-white border border-rose-300'
                       : 'bg-emerald-700 text-white border border-emerald-300'
@@ -448,6 +485,12 @@ export function MuseumArtworkCard({
                   {isCritique ? '−1' : '+1'}
                 </span>
               </div>
+
+              {isCritique && !selected && !willBeDiscarded && (
+                <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-rose-900/95 border border-rose-300/70 text-[8.5px] font-mono font-black tracking-wider text-rose-100 shadow">
+                  CRITIQUE
+                </span>
+              )}
               {selected && (
                 <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-amber-300 text-[#221405] text-[9.5px] font-extrabold shadow">
                   Hang Card ✓
@@ -461,21 +504,25 @@ export function MuseumArtworkCard({
             </div>
 
             {/* Frame Brass Plaque Footer */}
-            <div className="flex-1 px-2.5 py-1.5 flex flex-col justify-between pr-7">
-              <div>
+            <div className="flex-1 px-2.5 py-1.5 flex flex-col justify-between pr-12 min-h-0">
+              <div className="min-w-0">
                 <div
-                  className={`font-display font-bold text-xs leading-tight truncate ${
+                  className={`font-display font-bold text-[11.5px] leading-snug line-clamp-2 ${
                     selected || isCritique ? 'text-amber-50' : 'text-[#21170e]'
                   }`}
                 >
                   {card.title}
                 </div>
                 <div
-                  className={`text-[10px] mt-0.5 ${
+                  className={`text-[9.5px] mt-0.5 truncate ${
                     selected || isCritique ? 'text-rose-200/85' : 'text-[#6c5840]'
                   }`}
                 >
-                  {isCritique ? 'Critique (−1 Net)' : 'Exhibition Work (+1 Net)'}
+                  {card.artist
+                    ? `${card.artist}${card.year ? ` · ${card.year}` : ''}`
+                    : isCritique
+                      ? 'Critique (−1 Net)'
+                      : 'Exhibition Work (+1 Net)'}
                 </div>
               </div>
               <div
@@ -488,15 +535,34 @@ export function MuseumArtworkCard({
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={handleFlip}
-            title="Flip card for deck composition intel"
-            aria-label={`Flip ${card.title}`}
-            className="absolute bottom-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center text-[10px] font-bold transition"
-          >
-            ↻
-          </button>
+          {/* Sibling card utility buttons (Inspect + Flip) */}
+          <div className="absolute bottom-1.5 right-1.5 z-10 flex items-center gap-1">
+            {onInspect && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  playChipPlace();
+                  onInspect(card);
+                }}
+                title="Inspect full masterpiece"
+                aria-label={`Inspect ${card.title}`}
+                className="w-5 h-5 rounded-full bg-black/35 hover:bg-black/60 text-white flex items-center justify-center text-[10px] transition cursor-pointer"
+              >
+                🔍
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleFlip}
+              title="Flip card for deck composition intel"
+              aria-label={`Flip ${card.title}`}
+              className="w-5 h-5 rounded-full bg-black/35 hover:bg-black/60 text-white flex items-center justify-center text-[10px] font-bold transition cursor-pointer"
+            >
+              ↻
+            </button>
+          </div>
         </div>
 
         {/* BACK: Curator Catalog Card Counting Intel */}
@@ -538,6 +604,86 @@ export function MuseumArtworkCard({
             <span>Net min is 0</span>
             <span className="font-bold text-amber-200">Front ↻</span>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MuseumArtworkLightbox({
+  card,
+  onClose,
+}: {
+  card: ArtCard | null;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!card) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [card, onClose]);
+
+  if (!card) return null;
+  const meta = EX_META.find((e) => e.id === card.exhibition)!;
+  const isCritique = card.value < 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={card.title}
+    >
+      <div
+        className="w-full max-w-lg rounded-3xl bg-[#160b12] border-2 border-[#d3b37a] shadow-2xl overflow-hidden text-amber-50"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="relative bg-[#0c0609] p-3 flex items-center justify-center max-h-[65vh]">
+          <img
+            src={getCardArtUrl(card, meta)}
+            alt={card.title}
+            className={`max-h-[58vh] w-auto max-w-full rounded-lg border-2 ${
+              isCritique ? 'border-rose-400/70 sepia-[0.4]' : 'border-[#d3b37a]/85'
+            } object-contain shadow-xl`}
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close artwork viewer"
+            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/70 hover:bg-amber-300 hover:text-[#221405] text-amber-100 border border-amber-200/40 font-bold text-sm flex items-center justify-center transition cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="px-5 py-4 bg-gradient-to-b from-[#23111c] to-[#160b12] border-t border-amber-300/25 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${meta.pillClass}`}>
+              {meta.name}
+            </span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full font-mono font-black text-[10.5px] border ${
+                isCritique
+                  ? 'bg-rose-700/90 border-rose-300/70 text-white'
+                  : 'bg-emerald-700/90 border-emerald-300/70 text-white'
+              }`}
+            >
+              {isCritique ? '−1 Critique' : '+1 Masterpiece'}
+            </span>
+          </div>
+          <h3 className="font-display font-bold text-lg text-amber-50 leading-snug">
+            {card.title}
+          </h3>
+          {(card.artist || card.year) && (
+            <p className="text-sm text-amber-200/85">
+              {card.artist ?? 'Unknown Artist'}
+              {card.year ? ` · ${card.year}` : ''}
+            </p>
+          )}
         </div>
       </div>
     </div>
