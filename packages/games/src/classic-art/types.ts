@@ -12,6 +12,8 @@ export interface ArtCard {
   title: string;
   artist?: string;
   year?: string;
+  artSlug?: string;
+  /** @deprecated Legacy field kept for backwards compatibility with serialized rooms. */
   artUrl?: string;
   focal?: 'top' | 'center';
 }

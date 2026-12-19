@@ -156,6 +156,10 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
       cdnOrigin = '';
     }
   }
+  const scriptSrcAllow = cdnOrigin ? `'self' ${cdnOrigin}` : "'self'";
+  const styleSrcAllow = cdnOrigin
+    ? `'self' ${cdnOrigin} 'unsafe-inline' https://fonts.googleapis.com`
+    : "'self' 'unsafe-inline' https://fonts.googleapis.com";
   const mediaSrcAllow = cdnOrigin ? `'self' ${cdnOrigin}` : "'self'";
   const imgSrcAllow = cdnOrigin ? `'self' ${cdnOrigin} data: blob:` : "'self' data: blob:";
   const connectSrcAllow = cdnOrigin ? `'self' ${cdnOrigin} ws: wss:` : "'self' ws: wss:";
@@ -166,7 +170,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     reply.header('X-Frame-Options', 'SAMEORIGIN');
     reply.header(
       'Content-Security-Policy',
-      `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src ${imgSrcAllow}; media-src ${mediaSrcAllow}; connect-src ${connectSrcAllow}; frame-ancestors 'self'`,
+      `default-src 'self'; script-src ${scriptSrcAllow}; style-src ${styleSrcAllow}; font-src 'self' https://fonts.gstatic.com data:; img-src ${imgSrcAllow}; media-src ${mediaSrcAllow}; connect-src ${connectSrcAllow}; frame-ancestors 'self'`,
     );
     return payload;
   });

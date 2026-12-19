@@ -13,6 +13,7 @@ export interface ArtCard {
   title: string;
   artist?: string;
   year?: string;
+  artSlug?: string;
   artUrl?: string;
   focal?: 'top' | 'center';
 }
@@ -260,7 +261,11 @@ export function PredictionChip({
 }
 
 export function getCardArtUrl(card: ArtCard, exhibition: (typeof EX_META)[number]): string {
-  return card.artUrl ?? (card.value < 0 ? '/art/classic-art/art-critique.webp' : exhibition.artUrl);
+  const slug =
+    card.artSlug ??
+    card.artUrl?.match(/^\/art\/classic-art\/works\/([^/]+)\.webp$/)?.[1];
+  if (slug) return `/art/classic-art/works/${slug}.webp`;
+  return card.value < 0 ? '/art/classic-art/art-critique.webp' : exhibition.artUrl;
 }
 
 export function getCardFocalClass(card: ArtCard): string {

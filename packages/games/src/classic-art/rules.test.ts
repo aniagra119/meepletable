@@ -208,7 +208,7 @@ describe('Classic Art rules, masking & scoring', () => {
     }
   });
 
-  it('gives all 65 cards unique titles, artist/year metadata, and 55 distinct artwork paths', () => {
+  it('gives all 65 cards unique titles, artist/year metadata, and 55 distinct artwork slugs', () => {
     const deck = buildClassicArtDeck();
     expect(deck).toHaveLength(65);
     const ids = new Set(deck.map((c) => c.id));
@@ -218,9 +218,10 @@ describe('Classic Art rules, masking & scoring', () => {
     for (const card of deck) {
       expect(card.artist?.trim().length).toBeGreaterThan(0);
       expect(card.year?.trim().length).toBeGreaterThan(0);
-      expect(card.artUrl?.startsWith('/art/classic-art/works/')).toBe(true);
+      expect(card.artSlug?.trim().length).toBeGreaterThan(0);
+      expect(card.artUrl).toBeUndefined();
     }
-    const posUrls = new Set(deck.filter((c) => c.value > 0).map((c) => c.artUrl));
-    expect(posUrls.size).toBe(55);
+    const posSlugs = new Set(deck.filter((c) => c.value > 0).map((c) => c.artSlug));
+    expect(posSlugs.size).toBe(55);
   });
 });

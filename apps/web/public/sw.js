@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meepletable-static-v1';
+const CACHE_NAME = 'meepletable-static-v2';
 const MAX_ENTRIES = 420;
 
 self.addEventListener('install', (event) => {

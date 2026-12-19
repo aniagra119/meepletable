@@ -194,7 +194,7 @@ export function buildClassicArtDeck(): ArtCard[] {
         title: work.title,
         artist: work.artist,
         year: work.year,
-        artUrl: `/art/classic-art/works/${work.slug}.webp`,
+        artSlug: work.slug,
         focal: work.focal ?? 'center',
       });
     });
@@ -208,7 +208,7 @@ export function buildClassicArtDeck(): ArtCard[] {
         title: work.title,
         artist: work.artist,
         year: work.year,
-        artUrl: `/art/classic-art/works/${work.slug}.webp`,
+        artSlug: work.slug,
         focal: work.focal ?? 'center',
       });
     });
