@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import {
   DynamoDBClient,
   GetItemCommand,
@@ -5,6 +6,61 @@ import {
   QueryCommand,
 } from '@aws-sdk/client-dynamodb';
 import type { ArchivedMatch } from '@meepletable/engine';
+
+export interface AwsTempCredentials {
+  accessKeyId: string;
+  secretAccessKey: string;
+  sessionToken?: string;
+  expiration: Date;
+}
+
+/**
+ * Parses an AWS shared credentials INI file on every refresh cycle and returns
+ * a short expiration TTL so AWS SDK v3 re-reads SSM Hybrid rotated STS tokens
+ * from disk instead of caching the first token until process restart.
+ */
+export function createRefreshingIniCredentialsProvider(
+  filePath: string,
+  profile = 'default',
+  ttlMs = 10 * 60_000,
+): () => Promise<AwsTempCredentials> {
+  return async () => {
+    const raw = await readFile(filePath, 'utf8');
+    let inSection = false;
+    const values: Record<string, string> = {};
+
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith(';')) continue;
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        const name = trimmed.slice(1, -1).trim();
+        inSection = name === profile;
+        continue;
+      }
+      if (!inSection) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq === -1) continue;
+      const key = trimmed.slice(0, eq).trim();
+      const value = trimmed.slice(eq + 1).trim();
+      values[key] = value;
+    }
+
+    const accessKeyId = values.aws_access_key_id;
+    const secretAccessKey = values.aws_secret_access_key;
+    const sessionToken = values.aws_session_token;
+
+    if (!accessKeyId || !secretAccessKey) {
+      throw new Error(`Missing AWS credentials for profile [${profile}] in ${filePath}`);
+    }
+
+    return {
+      accessKeyId,
+      secretAccessKey,
+      ...(sessionToken ? { sessionToken } : {}),
+      expiration: new Date(Date.now() + ttlMs),
+    };
+  };
+}
 
 export interface MatchArchiveOptions {
   tableName?: string;
@@ -25,9 +81,19 @@ export class MatchArchiveService {
   constructor(opts: MatchArchiveOptions = {}) {
     this.tableName = opts.tableName?.trim() || null;
     this.logger = opts.logger;
+    const credsFile = process.env.AWS_SHARED_CREDENTIALS_FILE?.trim();
+    const useRefreshingIni = Boolean(credsFile && credsFile !== '/dev/null');
     this.client = this.tableName
       ? new DynamoDBClient({
           region: opts.region || process.env.AWS_REGION || 'ap-south-1',
+          ...(useRefreshingIni
+            ? {
+                credentials: createRefreshingIniCredentialsProvider(
+                  credsFile!,
+                  process.env.AWS_PROFILE?.trim() || 'default',
+                ),
+              }
+            : {}),
         })
       : null;
   }
