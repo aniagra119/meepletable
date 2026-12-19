@@ -1,6 +1,8 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 ENV NODE_OPTIONS="--max-old-space-size=1536"
+ARG VITE_CDN_URL=""
+ENV VITE_CDN_URL=$VITE_CDN_URL
 
 RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
 

@@ -12,3 +12,7 @@ coverage
 test-results/
 playwright-report/
 blob-report/
+deploy/infra/.terraform/
+deploy/infra/.build/
+deploy/infra/*.tfstate*
+deploy/infra/terraform.tfvars

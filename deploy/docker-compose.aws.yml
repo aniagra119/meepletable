@@ -3,16 +3,28 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        VITE_CDN_URL: ${CDN_ORIGIN:-}
     restart: unless-stopped
     environment:
       - NODE_ENV=production
       - PORT=3001
       - DB_PATH=/app/data/meepletable.sqlite
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL}
+      - CDN_ORIGIN=${CDN_ORIGIN:-}
+      - MATCH_ARCHIVE_TABLE=${MATCH_ARCHIVE_TABLE:-}
+      - AWS_REGION=${AWS_REGION:-ap-south-1}
     volumes:
       - /opt/meepletable/data:/app/data
     expose:
       - "3001"
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ap-south-1
+        awslogs-group: /meepletable/app
+        mode: non-blocking
+        max-buffer-size: 4m
 
   caddy:
     image: caddy:2-alpine
@@ -29,6 +41,13 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ap-south-1
+        awslogs-group: /meepletable/caddy
+        mode: non-blocking
+        max-buffer-size: 4m
 
 volumes:
   caddy_data:
