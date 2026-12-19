@@ -169,26 +169,26 @@ export function HomeView({
     <div className="min-h-screen table-club-lounge text-zinc-100 pb-safe">
       {/* Top Bar */}
       <header className="sticky top-0 z-20 backdrop-blur-xl bg-[#0f1013]/88 border-b border-white/[0.08]">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-[#d4b982]">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-[#d4b982]">
               <Dices className="w-4 h-4" />
             </div>
-            <div>
-              <div className="font-display font-bold text-lg leading-tight tracking-tight text-zinc-100">
+            <div className="min-w-0">
+              <div className="font-display font-bold text-base sm:text-lg leading-tight tracking-tight text-zinc-100 truncate">
                 MeepleTable
               </div>
-              <div className="text-[11px] text-zinc-400">Private Friend Arena</div>
+              <div className="text-[10px] sm:text-[11px] text-zinc-400 truncate">Private Friend Arena</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleSound}
               title={soundOn ? 'Sound On' : 'Muted'}
               aria-label="Toggle sound"
-              className="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-zinc-300 hover:text-zinc-100 flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-zinc-300 hover:text-zinc-100 flex items-center justify-center transition cursor-pointer"
             >
               {soundOn ? <Volume2 className="w-4 h-4 text-zinc-200" /> : <VolumeX className="w-4 h-4 text-zinc-500" />}
             </button>
@@ -197,10 +197,10 @@ export function HomeView({
               type="button"
               onClick={() => setShowPin((s) => !s)}
               title="View recovery PIN"
-              className="flex items-center gap-2 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] px-3 py-1.5 text-sm transition cursor-pointer"
+              className="flex items-center gap-1.5 sm:gap-2 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm transition cursor-pointer"
             >
               <span>{profile.avatar}</span>
-              <span className="font-medium text-zinc-100 max-w-[92px] sm:max-w-[140px] truncate">
+              <span className="font-medium text-zinc-100 max-w-[68px] sm:max-w-[140px] truncate">
                 {profile.name}
               </span>
             </button>
@@ -210,7 +210,7 @@ export function HomeView({
               onClick={onSignOut}
               title="Switch player"
               aria-label="Switch player"
-              className="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>

@@ -16,6 +16,16 @@ test.describe('Mobile 375x812 smoke & 3D card containment', () => {
     await page.getByRole('button', { name: 'Enter Table' }).click();
     await expect(page.getByText('Ready for game night, MobileQA?')).toBeVisible();
 
+    const homeScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(homeScrollWidth, 'Home horizontal overflow at 375px').toBeLessThanOrEqual(376);
+
+    const switchPlayerBox = await page.locator('button[aria-label="Switch player"]').boundingBox();
+    expect(switchPlayerBox, 'Switch player button missing bounding box').not.toBeNull();
+    expect(
+      switchPlayerBox!.x + switchPlayerBox!.width,
+      'Home header Switch player button clipped on right edge at 375px',
+    ).toBeLessThanOrEqual(375);
+
     for (const gameName of TARGET_GAMES) {
       await page.goto('/');
       const card = page
