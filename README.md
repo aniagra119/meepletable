@@ -8,7 +8,7 @@
 
 **A zero-friction, mobile-first online board game arena for friend groups — live at [rollnight.duckdns.org](https://rollnight.duckdns.org).**
 
-> **Try it live:** **[https://rollnight.duckdns.org](https://rollnight.duckdns.org)** — deployed on an Always Free AWS architecture (**CloudFront + S3 OAC**, **EC2 + Caddy 2 auto-TLS**, **DynamoDB Provisioned**, **EventBridge/Lambda canary & S3 backup verifier**, **CloudWatch/SNS**) via **Zero-SSH GitHub Actions OIDC + SSM** CI/CD. Launch a 1-click Solo Bots match or share a 6-character table link.
+> **Try it live:** **[https://rollnight.duckdns.org](https://rollnight.duckdns.org)** — deployed on an Always-Free multi-cloud architecture (**GCP `e2-micro` + Caddy 2 auto-TLS** compute wired via **AWS SSM Hybrid**, **AWS CloudFront + S3 OAC**, **DynamoDB Provisioned**, **EventBridge/Lambda canary & S3 backup verifier**, **CloudWatch/SNS**) via **Zero-SSH immutable GitHub Actions OIDC**. Launch a 1-click Solo Bots match or share a 6-character table link.
 
 No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table link with your friends, pick a nickname, and play **live multiplayer** on voice chat or launch a **1-click Solo Bots** match—with all 8 games built on an extensible plugin engine with curated `.webp` artwork, tabletop foley audio (`.mp3`), and strict server-enforced rules.
 

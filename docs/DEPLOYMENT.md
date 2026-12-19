@@ -1,6 +1,6 @@
-# MeepleTable — Production Deployment, AWS Architecture & CI/CD Guide
+# MeepleTable — Production Deployment, Multi-Cloud Architecture & CI/CD Guide
 
-This guide documents the live **\$0/month AWS Free-Tier platform architecture** powering MeepleTable at **[rollnight.duckdns.org](https://rollnight.duckdns.org)** (`ap-south-1`): **CloudFront + S3 (OAC)** static asset CDN, **EC2 + DuckDNS + Caddy 2 (Auto-TLS)** compute/edge, **SQLite WAL (hot) + DynamoDB Provisioned (cold)** dual-tier storage, **S3 + event-driven Lambda SQLite integrity verification**, **CloudWatch Logs / Alarms / EventBridge synthetic canary / SNS**, and **Zero-SSH GitHub Actions OIDC + SSM** delivery — all codified in Terraform under [`deploy/infra/`](../deploy/infra/).
+This guide documents the live **~₹1/mo (`~\$0.01/mo`) Always-Free Multi-Cloud architecture** powering MeepleTable at **[rollnight.duckdns.org](https://rollnight.duckdns.org)**: **GCP Always Free `e2-micro` (`us-west1-b`)** compute + **AWS Always Free** edge/data/observability (`ap-south-1`: **CloudFront + S3 OAC**, **DynamoDB Provisioned**, **S3 + Lambda SQLite integrity verifier**, **CloudWatch Logs / Alarms / EventBridge synthetic canary / SNS**, and **Zero-SSH GitHub Actions OIDC + AWS SSM Hybrid**) — moving compute off AWS EC2 saves **~₹1,360/mo** after the 12-month EC2 Free Tier expires while keeping AWS's 1 TB/mo Always-Free CDN.
 
 ---
 
@@ -56,9 +56,9 @@ On `SIGTERM`, the container broadcasts `server_restarting` over WebSockets and e
 
 | Service | Configuration | Free-Tier Allowance | Monthly Cost |
 | :--- | :--- | :--- | :---: |
-| **EC2 + EBS** | Single Ubuntu node + EBS gp3 SQLite volume | 12-mo free tier (or low baseline thereafter) | **\$0** (Free Tier) |
-| **CloudFront + S3 (OAC)** | Global CDN for `/art/*` & `/sfx/*`, SigV4 private origin | **Always Free:** 1 TB egress + 10M req/mo | **\$0** |
-| **S3 Backups & Releases** | Lifecycle: `backups/` 14d, `releases/` 3d | **Always Free** / negligible (<50 MB total) | **\$0** |
+| **Compute VM + Disk + IPv4** | GCP `e2-micro` (`us-west1-b`), 20 GB `pd-standard`, ephemeral IPv4 | **Always Free forever** (1 VM, 30 GB HDD, 1 GB egress/mo) | **\$0** |
+| **CloudFront + S3 (OAC)** | Global CDN for `/assets/*`, `/art/*`, `/sfx/*`, SigV4 private origin | **Always Free:** 1 TB egress + 10M req/mo | **\$0** |
+| **S3 Backups, Releases & Origin** | Lifecycle: `backups/` 14d, `releases/` 3d (~22 MB total) | Pay-as-you-go (<\$0.01/mo after 12m free tier) | **~\$0.01** |
 | **DynamoDB (`meepletable-matches`)** | **Provisioned Mode** (`5 RCU / 5 WCU` table + `5 RCU / 5 WCU` GSI `by-game`) | **Always Free:** 25 RCU / 25 WCU, 25 GB | **\$0** |
 | **Lambda × 2** | `canary` (Node 22, 128 MB, 5m) + `backup-verifier` (Py 3.12, 256 MB, S3 event) | **Always Free:** 1M req + 400k GB-sec/mo | **\$0** |
 | **EventBridge + CloudWatch Alarms** | 1 scheduled rule (`rate(5m)`) + 3 alarms | **Always Free:** 10 alarms, 5 GB logs/mo | **\$0** |

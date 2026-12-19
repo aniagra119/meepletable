@@ -13,8 +13,10 @@ services:
       - CDN_ORIGIN=${CDN_ORIGIN:-}
       - MATCH_ARCHIVE_TABLE=${MATCH_ARCHIVE_TABLE:-}
       - AWS_REGION=${AWS_REGION:-ap-south-1}
+      - AWS_SHARED_CREDENTIALS_FILE=/root/.aws/credentials
     volumes:
       - /opt/meepletable/data:/app/data
+      - /root/.aws:/root/.aws:ro
     expose:
       - "3001"
     logging:

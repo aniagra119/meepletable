@@ -6,7 +6,7 @@ resource "aws_iam_role" "ec2_role" {
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Service = "ec2.amazonaws.com" }
+      Principal = { Service = ["ec2.amazonaws.com", "ssm.amazonaws.com"] }
       Action    = "sts:AssumeRole"
     }]
   })
@@ -106,7 +106,7 @@ resource "aws_iam_role_policy" "github_deploy" {
         Effect = "Allow"
         Action = ["ssm:SendCommand"]
         Resource = [
-          "arn:aws:ec2:${var.aws_region}:${var.aws_account_id}:instance/${var.ec2_instance_id}",
+          "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:managed-instance/*",
           "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript",
         ]
       },

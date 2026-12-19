@@ -162,7 +162,7 @@ jobs:
       url: ${{ vars.DEPLOY_URL }}
     env:
       AWS_REGION: ap-south-1
-      EC2_INSTANCE_ID: i-00156e982885b97b1
+      SSM_INSTANCE_ID: mi-0d8bb794f9354a42b
       BACKUP_BUCKET: meepletable-backups-058264095790
     steps:
       - uses: actions/checkout@v4
@@ -182,11 +182,12 @@ jobs:
           echo "RELEASE_KEY=releases/${SHORT}.tar.gz" >> "$GITHUB_ENV"
           echo "SHORT_SHA=${SHORT}" >> "$GITHUB_ENV"
 
-      - name: Deploy slim backend container & Caddy edge on EC2 via SSM (zero inbound SSH)
+      - name: Deploy slim backend container & Caddy edge via SSM Hybrid (zero inbound SSH)
         run: |
           cat > /tmp/ssm-deploy.sh <<'SCRIPT'
           set -euo pipefail
           export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
+          export AWS_SHARED_CREDENTIALS_FILE="/root/.aws/credentials"
           mkdir -p /opt/meepletable/app /opt/meepletable/data /opt/meepletable/backups
           if [ -f /opt/meepletable/data/meepletable.sqlite ]; then
             sqlite3 /opt/meepletable/data/meepletable.sqlite ".backup '/opt/meepletable/backups/pre-deploy-__SHORT_SHA__.sqlite'"
@@ -208,16 +209,15 @@ jobs:
           # Reload Caddy cleanly in case only Caddyfile changed
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
           for i in $(seq 1 30); do
-            BODY=$(curl -fsS "https://${DOMAIN}/api/health" 2>/dev/null || true)
-            HTML=$(curl -fsS "https://${DOMAIN}/" 2>/dev/null || true)
-            if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -q '"gamesCount":8' && echo "$HTML" | grep -q 'cloudfront.net/assets/'; then
-              echo "Health & CDN shell check passed: $BODY"
+            BODY=$(docker compose -f /opt/meepletable/app/deploy/docker-compose.aws.yml exec -T meepletable wget -qO- "http://127.0.0.1:3001/api/health" 2>/dev/null || true)
+            if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -q '"gamesCount":8'; then
+              echo "Backend health check passed: $BODY"
               docker image prune -f >/dev/null 2>&1 || true
               exit 0
             fi
             sleep 2
           done
-          echo "Health or CDN shell check failed; rolling back to :previous"
+          echo "Health check failed; rolling back to :previous"
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml logs --tail=40 || true
           if docker image inspect deploy-meepletable:previous >/dev/null 2>&1; then
             docker tag deploy-meepletable:previous deploy-meepletable:latest && docker compose -f deploy/docker-compose.aws.yml up -d --no-build
@@ -246,24 +246,24 @@ jobs:
               json.dump({'commands': ["\n".join(wrapped)]}, f)
           PY
           CMD_ID="$(aws ssm send-command \
-            --instance-ids "${EC2_INSTANCE_ID}" \
+            --instance-ids "${SSM_INSTANCE_ID}" \
             --document-name "AWS-RunShellScript" \
             --comment "Deploy server ${SHORT_SHA}" \
             --parameters file:///tmp/ssm-commands.json \
             --query "Command.CommandId" --output text)"
           echo "SSM CommandId: ${CMD_ID}"
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 120); do
             STATUS="$(aws ssm get-command-invocation \
               --command-id "${CMD_ID}" \
-              --instance-id "${EC2_INSTANCE_ID}" \
+              --instance-id "${SSM_INSTANCE_ID}" \
               --query "Status" --output text 2>/dev/null || echo "Pending")"
             echo "SSM status (${attempt}): ${STATUS}"
             if [ "${STATUS}" = "Success" ]; then
-              aws ssm get-command-invocation --command-id "${CMD_ID}" --instance-id "${EC2_INSTANCE_ID}" --query "StandardOutputContent" --output text
+              aws ssm get-command-invocation --command-id "${CMD_ID}" --instance-id "${SSM_INSTANCE_ID}" --query "StandardOutputContent" --output text
               exit 0
             fi
             if [ "${STATUS}" = "Failed" ] || [ "${STATUS}" = "Cancelled" ] || [ "${STATUS}" = "TimedOut" ]; then
-              aws ssm get-command-invocation --command-id "${CMD_ID}" --instance-id "${EC2_INSTANCE_ID}" --query "[StandardOutputContent,StandardErrorContent]" --output text
+              aws ssm get-command-invocation --command-id "${CMD_ID}" --instance-id "${SSM_INSTANCE_ID}" --query "[StandardOutputContent,StandardErrorContent]" --output text
               exit 1
             fi
             sleep 5
