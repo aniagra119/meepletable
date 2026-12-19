@@ -54,75 +54,121 @@ jobs:
     needs: [verify, mobile-ui]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     environment:
       name: production
       url: ${{ vars.DEPLOY_URL }}
+    env:
+      AWS_REGION: ap-south-1
+      EC2_INSTANCE_ID: i-00156e982885b97b1
+      ASSETS_BUCKET: meepletable-assets-058264095790
+      BACKUP_BUCKET: meepletable-backups-058264095790
+      CLOUDFRONT_DIST_ID: EYKLZ0WB6I6XY
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure SSH
-        env:
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_HOST_KEY: ${{ secrets.EC2_HOST_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$EC2_HOST_KEY" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
+      - name: Configure AWS credentials via GitHub OIDC (no static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
+          aws-region: ap-south-1
 
-      - name: Pre-deploy SQLite backup & rollback tag
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          SHORT_SHA: ${{ github.sha }}
+      - name: Sync static media (/art, /sfx) to S3 for CloudFront OAC
         run: |
-          SHORT="${SHORT_SHA:0:7}"
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}" "set -euo pipefail
-            mkdir -p /opt/meepletable/app /opt/meepletable/data /opt/meepletable/backups
-            if [ -f /opt/meepletable/data/meepletable.sqlite ]; then
-              sqlite3 /opt/meepletable/data/meepletable.sqlite \".backup '/opt/meepletable/backups/pre-deploy-${SHORT}.sqlite'\"
-              ls -1t /opt/meepletable/backups/pre-deploy-*.sqlite 2>/dev/null | tail -n +11 | xargs -r rm -f
-            fi
-            if docker image inspect deploy-meepletable:latest >/dev/null 2>&1; then
-              docker tag deploy-meepletable:latest deploy-meepletable:previous
-            fi"
+          aws s3 sync apps/web/public/art "s3://${ASSETS_BUCKET}/art" \
+            --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          aws s3 sync apps/web/public/sfx "s3://${ASSETS_BUCKET}/sfx" \
+            --cache-control "public, max-age=31536000, immutable" --only-show-errors
 
-      - name: Stream source & rebuild on EC2
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          DEPLOY_DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+      - name: Upload release tarball to S3
         run: |
-          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}" \
-            "set -euo pipefail && tar -xzf - -C /opt/meepletable/app && printf 'DOMAIN=%s\nPUBLIC_BASE_URL=https://%s\n' '${DEPLOY_DOMAIN}' '${DEPLOY_DOMAIN}' > /opt/meepletable/app/deploy/.env && cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml up -d --build"
+          SHORT="${GITHUB_SHA:0:7}"
+          git archive --format=tar.gz HEAD -o "/tmp/meepletable-${SHORT}.tar.gz"
+          aws s3 cp "/tmp/meepletable-${SHORT}.tar.gz" \
+            "s3://${BACKUP_BUCKET}/releases/${SHORT}.tar.gz" --only-show-errors
+          echo "RELEASE_KEY=releases/${SHORT}.tar.gz" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${SHORT}" >> "$GITHUB_ENV"
 
-      - name: Verify health & auto-rollback on failure
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          DEPLOY_DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+      - name: Deploy & verify on EC2 via SSM (zero inbound SSH)
         run: |
+          cat > /tmp/ssm-deploy.sh <<'SCRIPT'
+          set -euo pipefail
+          export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
+          mkdir -p /opt/meepletable/app /opt/meepletable/data /opt/meepletable/backups
+          if [ -f /opt/meepletable/data/meepletable.sqlite ]; then
+            sqlite3 /opt/meepletable/data/meepletable.sqlite ".backup '/opt/meepletable/backups/pre-deploy-__SHORT_SHA__.sqlite'"
+            aws s3 cp "/opt/meepletable/backups/pre-deploy-__SHORT_SHA__.sqlite" "s3://__BACKUP_BUCKET__/backups/pre-deploy-__SHORT_SHA__.sqlite" --region __AWS_REGION__ --only-show-errors
+            ls -1t /opt/meepletable/backups/pre-deploy-*.sqlite 2>/dev/null | tail -n +11 | xargs -r rm -f
+          fi
+          if docker image inspect deploy-meepletable:latest >/dev/null 2>&1; then
+            docker tag deploy-meepletable:latest deploy-meepletable:previous
+          fi
+          aws s3 cp "s3://__BACKUP_BUCKET__/__RELEASE_KEY__" /tmp/release.tar.gz --region __AWS_REGION__ --only-show-errors
+          tar -xzf /tmp/release.tar.gz -C /opt/meepletable/app && rm -f /tmp/release.tar.gz
+          DOMAIN=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/domain --query Parameter.Value --output text)
+          PUBLIC_BASE_URL=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/public_base_url --query Parameter.Value --output text)
+          CDN_ORIGIN=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/cdn_url --query Parameter.Value --output text)
+          MATCH_ARCHIVE_TABLE=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/match_archive_table --query Parameter.Value --output text)
+          printf 'DOMAIN=%s\nPUBLIC_BASE_URL=%s\nCDN_ORIGIN=%s\nMATCH_ARCHIVE_TABLE=%s\nAWS_REGION=%s\n' \
+            "$DOMAIN" "$PUBLIC_BASE_URL" "$CDN_ORIGIN" "$MATCH_ARCHIVE_TABLE" "__AWS_REGION__" > /opt/meepletable/app/deploy/.env
+          cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml up -d --build
           for i in $(seq 1 30); do
-            BODY="$(curl -fsS "https://${DEPLOY_DOMAIN}/api/health" 2>/dev/null || true)"
+            BODY=$(curl -fsS "https://${DOMAIN}/api/health" 2>/dev/null || true)
             if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -q '"gamesCount":8'; then
               echo "Health check passed: $BODY"
-              ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}" "docker image prune -f >/dev/null 2>&1 || true"
+              docker image prune -f >/dev/null 2>&1 || true
               exit 0
             fi
             sleep 2
           done
-
-          echo "::error::Health check failed; rolling back to previous image"
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}" "set -euo pipefail
-            cd /opt/meepletable/app
-            docker compose -f deploy/docker-compose.aws.yml logs --tail=40 || true
-            if docker image inspect deploy-meepletable:previous >/dev/null 2>&1; then
-              docker tag deploy-meepletable:previous deploy-meepletable:latest
-              docker compose -f deploy/docker-compose.aws.yml up -d --no-build
-            fi"
+          echo "Health check failed; rolling back to :previous"
+          cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml logs --tail=40 || true
+          if docker image inspect deploy-meepletable:previous >/dev/null 2>&1; then
+            docker tag deploy-meepletable:previous deploy-meepletable:latest && docker compose -f deploy/docker-compose.aws.yml up -d --no-build
+          fi
+          exit 1
+          SCRIPT
+          python3 - <<'PY'
+          import json, os
+          with open('/tmp/ssm-deploy.sh', 'r', encoding='utf-8') as f:
+              script = f.read()
+          for k, v in {
+              '__SHORT_SHA__': os.environ['SHORT_SHA'],
+              '__BACKUP_BUCKET__': os.environ['BACKUP_BUCKET'],
+              '__RELEASE_KEY__': os.environ['RELEASE_KEY'],
+              '__AWS_REGION__': os.environ['AWS_REGION'],
+          }.items():
+              script = script.replace(k, v)
+          with open('/tmp/ssm-commands.json', 'w', encoding='utf-8') as f:
+              json.dump({'commands': [script]}, f)
+          PY
+          CMD_ID="$(aws ssm send-command \
+            --instance-ids "${EC2_INSTANCE_ID}" \
+            --document-name "AWS-RunShellScript" \
+            --comment "Deploy ${SHORT_SHA}" \
+            --parameters file:///tmp/ssm-commands.json \
+            --query "Command.CommandId" --output text)"
+          echo "SSM CommandId: ${CMD_ID}"
+          for attempt in $(seq 1 60); do
+            STATUS="$(aws ssm get-command-invocation \
+              --command-id "${CMD_ID}" \
+              --instance-id "${EC2_INSTANCE_ID}" \
+              --query "Status" --output text 2>/dev/null || echo "Pending")"
+            echo "SSM status (${attempt}): ${STATUS}"
+            if [ "${STATUS}" = "Success" ]; then
+              aws ssm get-command-invocation --command-id "${CMD_ID}" --instance-id "${EC2_INSTANCE_ID}" --query "StandardOutputContent" --output text
+              exit 0
+            fi
+            if [ "${STATUS}" = "Failed" ] || [ "${STATUS}" = "Cancelled" ] || [ "${STATUS}" = "TimedOut" ]; then
+              aws ssm get-command-invocation --command-id "${CMD_ID}" --instance-id "${EC2_INSTANCE_ID}" --query "[StandardOutputContent,StandardErrorContent]" --output text
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "::error::SSM deploy timed out"
           exit 1
