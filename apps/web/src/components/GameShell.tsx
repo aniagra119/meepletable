@@ -367,144 +367,122 @@ export function GameShell({
     <div className={`min-h-screen ${surfaceClass} text-slate-100 flex flex-col pb-safe`}>
       {/* Compact Sticky BGA Header */}
       {isImmersive ? (
-        <header className="sticky top-0 z-30 h-11 bg-[#160e09]/85 backdrop-blur-md border-b border-amber-200/10 px-3 flex items-center">
-          <div className="max-w-[1240px] w-full mx-auto flex items-center justify-between gap-2">
+        <header className="sticky top-0 z-30 h-12 bg-[#0f1013]/88 backdrop-blur-xl border-b border-white/[0.08] px-3 flex items-center">
+          <div className="max-w-[1260px] w-full mx-auto flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
               <button
                 type="button"
                 onClick={onBack}
-                className="p-1.5 -ml-1 rounded-lg text-amber-200/70 hover:text-white hover:bg-white/5 transition shrink-0"
+                className="p-1.5 -ml-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition shrink-0 cursor-pointer"
                 aria-label="Back to shelf"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
-              <GameEmblem gameId={room.game.id} className="w-6 h-6 shrink-0 shadow" />
-              <span className="hidden sm:inline font-display font-bold text-sm text-amber-50 truncate">
+              <GameEmblem gameId={room.game.id} className="w-6 h-6 shrink-0" />
+              <span className="hidden sm:inline font-display font-semibold text-sm text-zinc-100 truncate">
                 {room.game.name}
               </span>
               <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  connected ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]' : 'bg-amber-400'
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  connected ? 'bg-emerald-400' : 'bg-amber-400'
                 }`}
                 title={connected ? 'Connected' : 'Reconnecting'}
               />
             </div>
 
             <div className="flex items-center justify-center gap-2 min-w-0 flex-1">
-              {room.status === 'finished' ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
-                  Game Complete
-                </span>
-              ) : isYourTurn && isDiscardPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-extrabold tracking-tight shadow-sm animate-pulse shrink-0">
-                  ● Discard Excess Spices
-                </span>
-              ) : isYourTurn && isDraftPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-[#0c2116] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Opening Draft
-                </span>
-              ) : isYourTurn && isEncryptPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-[#1d1407] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Write 3 Clues
-                </span>
-              ) : isYourTurn && isGuessPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-300 text-[#082230] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Submit Code Guess
-                </span>
-              ) : isYourTurn && isRoundResultPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#1b1008] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Start Next Round
-                </span>
-              ) : isYourTurn && isSelectRegionPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-cyan-300 text-[#072430] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Pick Region
-                </span>
-              ) : isYourTurn && isSanctuaryDraftPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-[#221606] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Sanctuary / Draft
-                </span>
-              ) : isYourTurn && isHighRiskBetPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-[#221606] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● 2× High-Risk Bet
-                </span>
-              ) : isYourTurn && isSeasonPlayPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-pink-300 text-[#280819] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Play Artworks
-                </span>
-              ) : isYourTurn && isSeasonSummaryPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#1b1008] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Start Next Season
-                </span>
-              ) : isYourTurn && isBiddingPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#1b1008] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Lock Secret Bid
-                </span>
-              ) : isYourTurn && isTrickPlayPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-rose-400 text-[#26070c] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Play a Card
-                </span>
-              ) : isYourTurn && isRoundSummaryPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#1b1008] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Deal Next Round
-                </span>
-              ) : isYourTurn && isResolveBeatenPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-300 text-[#07222c] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Keep or Discard Beaten
-                </span>
-              ) : isYourTurn && isResolveDrawnPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-[#1f1305] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Resolve Drawn / JUNGO!
-                </span>
-              ) : isYourTurn && isRoundEndPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-[#062417] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Deal Next Round
-                </span>
-              ) : isYourTurn && isStorytellerCluePhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-purple-400 text-[#190826] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Give Storyteller Clue
-                </span>
-              ) : isYourTurn && isSubmitDecoysPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-400 text-[#24061f] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Submit Decoy Card
-                </span>
-              ) : isYourTurn && isVotePhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-[#211306] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Cast Your Vote
-                </span>
-              ) : isYourTurn && isRoundRevealPhase ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#1b1008] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● Start Next Round
-                </span>
-              ) : isYourTurn && viewMeta?.pendingStep?.sourceLabel ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-400 text-[#082230] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse truncate max-w-[200px]">
-                  ● {actionPending ? 'Sending…' : viewMeta.pendingStep.sourceLabel}
-                </span>
-              ) : isYourTurn ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#1b1008] text-[11px] font-extrabold tracking-tight shadow-sm animate-turn-pulse shrink-0">
-                  ● {actionPending ? 'Sending…' : 'Your Turn'}
-                </span>
-              ) : (
-                <span className="px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-amber-100/75 text-[11px] font-medium truncate">
-                  Waiting for {activeNames || '—'}…
-                </span>
-              )}
+              {(() => {
+                if (room.status === 'finished') {
+                  return (
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/[0.12] text-zinc-200 text-[11px] font-medium">
+                      Game Complete
+                    </span>
+                  );
+                }
+                if (!isYourTurn) {
+                  return (
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 text-[11px] font-medium truncate">
+                      Waiting for {activeNames || '—'}
+                    </span>
+                  );
+                }
+                if (isDiscardPhase) {
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/90 text-white text-[11px] font-semibold shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                      Discard Excess Spices
+                    </span>
+                  );
+                }
+                const label = isDraftPhase
+                  ? 'Opening Draft'
+                  : isEncryptPhase
+                    ? 'Write 3 Clues'
+                    : isGuessPhase
+                      ? 'Submit Code Guess'
+                      : isRoundResultPhase
+                        ? 'Start Next Round'
+                        : isSelectRegionPhase
+                          ? 'Pick Region'
+                          : isSanctuaryDraftPhase
+                            ? 'Sanctuary / Draft'
+                            : isHighRiskBetPhase
+                              ? 'Opening Wager'
+                              : isSeasonPlayPhase
+                                ? 'Play Artworks'
+                                : isSeasonSummaryPhase
+                                  ? 'Start Next Season'
+                                  : isBiddingPhase
+                                    ? 'Lock Secret Bid'
+                                    : isTrickPlayPhase
+                                      ? 'Play a Card'
+                                      : isRoundSummaryPhase
+                                        ? 'Deal Next Round'
+                                        : isResolveBeatenPhase
+                                          ? 'Keep or Discard Beaten'
+                                          : isResolveDrawnPhase
+                                            ? 'Resolve Drawn / JUNGO'
+                                            : isRoundEndPhase
+                                              ? 'Deal Next Round'
+                                              : isStorytellerCluePhase
+                                                ? 'Give Storyteller Clue'
+                                                : isSubmitDecoysPhase
+                                                  ? 'Submit Decoy Card'
+                                                  : isVotePhase
+                                                    ? 'Cast Your Vote'
+                                                    : isRoundRevealPhase
+                                                      ? 'Start Next Round'
+                                                      : viewMeta?.pendingStep?.sourceLabel
+                                                        ? actionPending
+                                                          ? 'Sending…'
+                                                          : viewMeta.pendingStep.sourceLabel
+                                                        : actionPending
+                                                          ? 'Sending…'
+                                                          : 'Your Turn';
+                return (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#f2ede2] text-[#141518] text-[11px] font-semibold tracking-tight shadow-sm truncate max-w-[220px] shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </span>
+                );
+              })()}
               {typeof viewMeta?.roundNumber === 'number' && typeof roundCap === 'number' && room.status === 'playing' && (
-                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-amber-100 text-[10px] font-bold shrink-0">
+                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.09] text-zinc-300 text-[10px] font-medium shrink-0">
                   Rd {viewMeta.roundNumber}/{roundCap}
                 </span>
               )}
               {typeof viewMeta?.seasonNumber === 'number' && typeof seasonCap === 'number' && room.status === 'playing' && (
-                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-amber-100 text-[10px] font-bold shrink-0">
+                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.09] text-zinc-300 text-[10px] font-medium shrink-0">
                   Season {viewMeta.seasonNumber}/{seasonCap}
                 </span>
               )}
               {isFinalRound && (
-                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-bold shrink-0">
+                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.14] text-zinc-200 text-[10px] font-medium shrink-0">
                   Final Round
                 </span>
               )}
               {latestLog && (
-                <span className="hidden md:inline text-[11px] text-amber-100/50 truncate max-w-[240px]">
+                <span className="hidden md:inline text-[11px] text-zinc-500 truncate max-w-[240px]">
                   {latestLog.summary}
                 </span>
               )}
@@ -515,7 +493,7 @@ export function GameShell({
                 <button
                   type="button"
                   onClick={onUndo}
-                  className="h-8 px-2.5 rounded-lg bg-white/5 border border-amber-200/15 text-xs font-medium text-amber-100 hover:border-amber-400/50 flex items-center gap-1"
+                  className="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-xs font-medium text-zinc-200 flex items-center gap-1 transition cursor-pointer"
                   title="Undo last move"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
@@ -525,10 +503,10 @@ export function GameShell({
               <button
                 type="button"
                 onClick={toggleSound}
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition ${
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition cursor-pointer ${
                   soundOn
-                    ? 'bg-white/5 border-amber-200/15 text-amber-100 hover:border-amber-300/40'
-                    : 'bg-black/30 border-white/10 text-amber-100/35'
+                    ? 'bg-white/[0.05] hover:bg-white/[0.10] border-white/[0.09] text-zinc-200'
+                    : 'bg-white/[0.02] border-white/[0.06] text-zinc-500'
                 }`}
                 title={soundOn ? 'Mute tabletop sounds' : 'Enable tabletop sounds'}
                 aria-label="Toggle sound"
@@ -538,22 +516,22 @@ export function GameShell({
               <button
                 type="button"
                 onClick={() => setShowRules(true)}
-                className="h-8 px-2.5 rounded-lg bg-white/5 border border-amber-200/15 hover:border-amber-400/50 flex items-center gap-1 text-xs font-medium text-amber-100"
+                className="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] flex items-center gap-1.5 text-xs font-medium text-zinc-200 transition cursor-pointer"
                 aria-label="Rules"
               >
-                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                <BookOpen className="w-3.5 h-3.5 text-zinc-400" />
                 <span className="hidden sm:inline">Rules</span>
               </button>
               <button
                 type="button"
                 onClick={() => setShowDrawer(true)}
-                className="h-8 px-2.5 rounded-lg bg-white/5 border border-amber-200/15 hover:border-amber-400/50 flex items-center gap-1.5 text-xs font-medium text-amber-100 relative"
+                className="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] flex items-center gap-1.5 text-xs font-medium text-zinc-200 relative transition cursor-pointer"
                 aria-label="Chat & Log"
               >
-                <MessageSquare className="w-3.5 h-3.5 text-amber-300" />
+                <MessageSquare className="w-3.5 h-3.5 text-zinc-400" />
                 <span className="hidden sm:inline">Chat &amp; Log</span>
                 {room.chat.length > 0 && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#d4b982]" />
                 )}
               </button>
             </div>

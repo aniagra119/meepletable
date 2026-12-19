@@ -119,42 +119,42 @@ const GAME_COVER_ART: Record<string, CoverArtMeta> = {
   'century-spice-road': {
     bg: '/art/century/table-walnut.webp',
     cards: ['/art/century/merchant-1.webp', '/art/century/point-3.webp', '/art/century/merchant-5.webp'],
-    wash: 'from-amber-950/60 via-stone-950/30 to-slate-950',
+    wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
   wingspan: {
     bg: '/art/wingspan/table-wingspan.webp',
     cards: ['/art/wingspan/birds/ws-bird-7.webp', '/art/wingspan/birds/ws-bird-61.webp', '/art/wingspan/birds/ws-bird-5.webp'],
-    wash: 'from-sky-950/55 via-emerald-950/30 to-slate-950',
+    wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
   decrypto: {
     bg: '/art/decrypto/table-decrypto.webp',
     cards: ['/art/decrypto/visor-white.webp', '/art/decrypto/card-back-classified.webp', '/art/decrypto/visor-black.webp'],
-    wash: 'from-violet-950/65 via-indigo-950/35 to-slate-950',
+    wash: 'from-black/40 via-black/30 to-[#16181d]',
   },
   faraway: {
     bg: '/art/faraway/table-faraway.webp',
     cards: ['/art/faraway/biome-blue.webp', '/art/faraway/biome-green.webp', '/art/faraway/biome-red.webp'],
-    wash: 'from-cyan-950/60 via-teal-950/30 to-slate-950',
+    wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
   'classic-art': {
     bg: '/art/classic-art/table-classic-art.webp',
     cards: ['/art/classic-art/art-portraits.webp', '/art/classic-art/art-landscapes.webp', '/art/classic-art/art-mythology.webp'],
-    wash: 'from-rose-950/60 via-fuchsia-950/30 to-slate-950',
+    wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
   'skull-king': {
     bg: '/art/skull-king/table-skull-king.webp',
     cards: ['/art/skull-king/card-pirate.webp', '/art/skull-king/card-skull-king.webp', '/art/skull-king/card-mermaid.webp'],
-    wash: 'from-red-950/65 via-stone-950/35 to-slate-950',
+    wash: 'from-black/40 via-black/30 to-[#16181d]',
   },
   jungo: {
     bg: '/art/jungo/table-jungo.webp',
     cards: ['/art/jungo/animal-1.webp', '/art/jungo/animal-6.webp', '/art/jungo/animal-8.webp'],
-    wash: 'from-emerald-950/60 via-teal-950/30 to-slate-950',
+    wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
   dixit: {
     bg: '/art/dixit/table-dixit.webp',
     cards: ['/art/dixit/cards/dix-2.webp', '/art/dixit/cards/dix-38.webp', '/art/dixit/cards/dix-46.webp'],
-    wash: 'from-purple-950/65 via-indigo-950/35 to-slate-950',
+    wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
 };
 

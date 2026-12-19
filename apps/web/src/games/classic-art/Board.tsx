@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Landmark, Lock, Sparkles } from 'lucide-react';
 import type { GameBoardProps } from '../types';
 import {
   BET_SLOTS,
@@ -111,7 +112,6 @@ export function ClassicArtBoard({
 
   const seatColors = useMemo(() => buildSeatColorMap(view.players), [view.players]);
 
-  // Track recent moves & highlight everything rivals did since viewer's last turn
   const recentMoves = view.recentMoves ?? [];
   const { highlightMoves, newCardIds, newBetKeys, lastMoveByPlayer } = useMemo(() => {
     const byPlayer = new Map<string, ClassicArtMoveRecord>();
@@ -151,7 +151,6 @@ export function ClassicArtBoard({
     };
   }, [recentMoves, viewerId, view.players.length]);
 
-  // Sort hand neatly by Exhibition order, then +1 works before -1 critiques
   const sortedHand = useMemo(() => {
     return [...hand].sort((a, b) => {
       const exDiff = EX_ORDER[a.exhibition] - EX_ORDER[b.exhibition];
@@ -167,7 +166,7 @@ export function ClassicArtBoard({
         const pos = hand.filter((c) => c.exhibition === ex.id && c.value > 0).length;
         const neg = hand.filter((c) => c.exhibition === ex.id && c.value < 0).length;
         if (pos === 0 && neg === 0) return null;
-        return `${ex.short}: ${pos > 0 ? `+${pos}` : ''}${neg > 0 ? ` −${neg}` : ''}`;
+        return `${ex.short} ${pos > 0 ? `+${pos}` : ''}${neg > 0 ? ` −${neg}` : ''}`;
       })
         .filter(Boolean)
         .join(' · '),
@@ -234,87 +233,86 @@ export function ClassicArtBoard({
   const isSeasonScored = view.phase === 'SEASON_SUMMARY' || view.phase === 'GAME_OVER';
 
   return (
-    <div className="max-w-[1260px] mx-auto px-2.5 sm:px-4 pt-2.5 pb-28 space-y-2.5 text-amber-50">
-      {/* 1. ADAPTIVE 2-5 PLAYER CURATOR TURN & CHIP COLOR STRIP */}
+    <div className="max-w-[1260px] mx-auto px-2.5 sm:px-4 pt-3 pb-28 space-y-3 text-zinc-100">
+      {/* 1. CLEAN 2-5 PLAYER CURATOR STRIP */}
       <section aria-label="Curator Turn Manager">
         <div
           className={`flex gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:grid lg:overflow-visible ${curatorGridClass}`}
         >
           {view.players.map((p) => {
             const isActive = view.activePlayerIds.includes(p.id) && view.phase !== 'GAME_OVER';
-            const chipColor = seatColors.get(p.id) ?? '#e11d48';
+            const chipColor = seatColors.get(p.id) ?? '#d46a74';
             const lastMove = lastMoveByPlayer.get(p.id);
             const statusText =
               view.phase === 'HIGH_RISK_BET'
                 ? p.hasResolvedHighRisk
-                  ? '2× Done ✓'
-                  : '2× Choosing…'
+                  ? 'Ready'
+                  : 'Deciding…'
                 : view.phase === 'SEASON_PLAY'
                   ? p.id === view.currentPlayerId
-                    ? 'Active Turn'
+                    ? 'Active'
                     : 'Waiting'
                   : view.phase === 'SEASON_SUMMARY'
-                    ? `+${p.lastSeasonDelta}★ Season`
-                    : `${p.prestige}★ Final`;
+                    ? `+${p.lastSeasonDelta} pts`
+                    : `${p.prestige} pts`;
 
             return (
               <div
                 key={p.id}
-                className={`min-w-[190px] lg:min-w-0 shrink-0 rounded-2xl px-2.5 py-2 border-2 transition ${
+                className={`min-w-[200px] lg:min-w-0 shrink-0 rounded-2xl px-3 py-2.5 border transition ${
                   isActive
-                    ? 'bg-[#2a1220]/95 border-amber-300 ring-2 ring-amber-400/45 shadow-lg animate-turn-pulse'
-                    : 'bg-[#1a0b15]/92 border-[#572d43] text-amber-100'
+                    ? 'bg-[#1b1c21] border-[#e5dcc8]/65 shadow-lg'
+                    : 'bg-[#15161a]/90 border-white/[0.08] text-zinc-300'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
                       style={{ backgroundColor: chipColor }}
-                      title={`${p.name}'s prediction chip color`}
-                      className="w-3.5 h-3.5 rounded-full border border-dashed border-white/85 shrink-0 shadow"
+                      title={`${p.name}'s chip color`}
+                      className="w-2.5 h-2.5 rounded-full border border-white/50 shrink-0"
                     />
                     <span className="text-sm shrink-0">{p.avatar}</span>
-                    <span className="font-bold text-xs text-amber-50 truncate">
+                    <span className="font-semibold text-xs text-zinc-100 truncate">
                       {p.name}
-                      {p.id === viewerId && <span className="text-pink-300 ml-0.5">(You)</span>}
+                      {p.id === viewerId && <span className="text-zinc-400 font-normal ml-1">(You)</span>}
                     </span>
                   </div>
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 font-mono font-extrabold text-[10.5px] text-amber-200 shrink-0">
-                    {p.prestige} ★
+                  <span className="font-mono font-semibold text-xs text-[#d4b982] shrink-0">
+                    {p.prestige} pts
                   </span>
                 </div>
 
-                <div className="mt-1.5 flex items-center justify-between gap-2">
-                  {/* Tactile Color-Matched Chip Pips */}
-                  <div className="flex items-center gap-0.5" title={`${p.tokensRemaining} betting chips remaining`}>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1" title={`${p.tokensRemaining} betting chips remaining`}>
                     {Array.from({ length: 6 }, (_, ci) => (
                       <span
                         key={ci}
                         style={ci < p.tokensRemaining ? { backgroundColor: chipColor } : undefined}
-                        className={`w-2.5 h-2.5 rounded-full border ${
+                        className={`w-2 h-2 rounded-full ${
                           ci < p.tokensRemaining
-                            ? 'border-white/80 shadow-xs'
-                            : 'bg-black/40 border-white/15'
+                            ? 'opacity-90'
+                            : 'bg-white/[0.08]'
                         }`}
                       />
                     ))}
                     {p.doubleChipAvailable && (
                       <span
-                        title="Double Chip available (2× on regular bet, or 3× Triple on Opening Bet)"
-                        className="ml-1 px-1 rounded bg-amber-400/25 border border-amber-300/60 font-mono font-black text-[8.5px] text-amber-200"
+                        title="Double Chip available (2× regular bet, or 3× Opening bet)"
+                        className="ml-1 px-1 py-px rounded bg-white/[0.07] border border-white/[0.12] font-mono font-semibold text-[8.5px] text-zinc-200"
                       >
                         2×
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-pink-200/90">
-                    {statusText} · 🃏{p.handCount}
+                  <span className="text-[10.5px] text-zinc-400 font-medium">
+                    {statusText} · {p.handCount} cards
                   </span>
                 </div>
 
                 {lastMove && (
-                  <div className="mt-1.5 pt-1 border-t border-white/10 text-[10px] font-mono text-amber-100/80 truncate">
-                    Last: <span className="text-amber-200">{formatCompactMove(lastMove)}</span>
+                  <div className="mt-1.5 pt-1.5 border-t border-white/[0.06] text-[10.5px] text-zinc-400 truncate">
+                    Last: <span className="text-zinc-200 font-mono">{formatCompactMove(lastMove)}</span>
                   </div>
                 )}
               </div>
@@ -323,155 +321,118 @@ export function ClassicArtBoard({
         </div>
       </section>
 
-      {/* 2. LIVE TABLE ACTIVITY / RIVAL MOVES STRIP */}
+      {/* 2. QUIET RECENT ACTIVITY STRIP */}
       <section
         aria-label="Recent Table Moves"
-        className="rounded-2xl bg-[#190a14]/95 border border-[#724059] px-3 py-2 space-y-1.5 shadow-lg"
+        className="rounded-xl bg-[#141519]/85 border border-white/[0.07] px-3 py-2 space-y-1.5"
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 font-mono font-bold text-[10px] text-amber-200 uppercase tracking-wider">
-              Latest Rival Moves
+          <div className="flex items-center gap-2 text-[11px] text-zinc-400 min-w-0">
+            <span className="font-medium uppercase tracking-[0.12em] text-zinc-500 shrink-0">
+              Activity
             </span>
-            <span className="text-[11px] text-pink-200/75 hidden sm:inline">
-              Highlighted with <strong className="text-amber-300">NEW</strong> directly on the board below
-            </span>
+            {highlightMoves.length === 0 ? (
+              <span className="truncate">
+                Season {view.seasonNumber} opened with 5 starter paintings. Place an opening wager or skip to begin.
+              </span>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {highlightMoves.map((m) => {
+                  const cColor = seatColors.get(m.playerId) ?? m.playerColor;
+                  return (
+                    <span
+                      key={m.id}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] px-2.5 py-0.5 text-[11px] text-zinc-300"
+                    >
+                      <span
+                        style={{ backgroundColor: cColor }}
+                        className="w-2 h-2 rounded-full shrink-0"
+                      />
+                      <span className="font-medium text-zinc-100">{m.playerName}:</span>
+                      <span className="font-mono text-zinc-300">{formatCompactMove(m)}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {recentMoves.length > 0 && (
             <button
               type="button"
               onClick={() => setShowMoveTrail((s) => !s)}
-              className="text-[11px] font-mono text-amber-300 hover:text-amber-200 underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 transition cursor-pointer shrink-0"
             >
-              {showMoveTrail ? 'Hide Trail ▴' : `Season Log (${recentMoves.length}) ▾`}
+              <span>Log ({recentMoves.length})</span>
+              {showMoveTrail ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </button>
           )}
         </div>
 
-        {highlightMoves.length === 0 ? (
-          <div className="text-[11px] text-amber-100/65">
-            Season {view.seasonNumber} opened with 5 starter paintings hung on the walls. Make your High-Risk prediction or skip to begin!
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {highlightMoves.map((m) => {
-              const cColor = seatColors.get(m.playerId) ?? m.playerColor;
-              return (
-                <div
-                  key={m.id}
-                  className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-[#27111e] border border-[#7a4560] px-2.5 py-1 text-[11px] shadow-xs"
-                >
-                  <span
-                    style={{ backgroundColor: cColor }}
-                    className="w-2.5 h-2.5 rounded-full border border-white/80 shrink-0"
-                  />
-                  <span className="font-bold text-amber-50">
-                    {m.playerAvatar} {m.playerName}:
-                  </span>
-
-                  {m.kind === 'SKIP_HIGH_RISK' && (
-                    <span className="text-amber-200/75 font-mono">Skipped opening bet</span>
-                  )}
-
-                  {m.cardsPlayed.map((c) => {
-                    const ex = EX_META.find((e) => e.id === c.exhibition)!;
-                    return (
-                      <span
-                        key={c.id}
-                        className={`px-1.5 py-0.5 rounded-md font-mono font-bold text-[10px] border ${ex.pillClass}`}
-                      >
-                        {c.value > 0 ? '+1' : '−1'} {ex.name}
-                      </span>
-                    );
-                  })}
-
-                  {m.discardedHidden && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-rose-950/80 border border-rose-400/50 font-mono font-bold text-[10px] text-rose-200">
-                      1 hidden discard
-                    </span>
-                  )}
-
-                  {m.betPlaced &&
-                    (() => {
-                      const ex = EX_META.find((e) => e.id === m.betPlaced!.exhibition)!;
-                      const sl = BET_SLOTS.find((s) => s.id === m.betPlaced!.slotId)!;
-                      const mult = m.betPlaced.multiplier ?? (m.betPlaced.isHighRisk ? 2 : 1);
-                      return (
-                        <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/60 font-mono font-bold text-[10px] text-amber-200">
-                          {mult === 3 ? '3× Triple' : mult === 2 ? '2× Bet' : 'Bet'} {ex.short} [{sl.label}]
-                        </span>
-                      );
-                    })()}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
         {showMoveTrail && recentMoves.length > 0 && (
-          <div className="pt-1.5 border-t border-white/10 max-h-36 overflow-y-auto space-y-1 text-[11px] font-mono">
+          <div className="pt-1.5 border-t border-white/[0.06] max-h-36 overflow-y-auto space-y-1 text-[11px] font-mono">
             {[...recentMoves].reverse().map((m) => (
-              <div key={m.id} className="flex items-center justify-between gap-2 text-amber-100/80">
+              <div key={m.id} className="flex items-center justify-between gap-2 text-zinc-400">
                 <span>
-                  #{m.id} {m.playerAvatar} <strong>{m.playerName}</strong>
+                  #{m.id} {m.playerAvatar} <span className="text-zinc-200">{m.playerName}</span>
                 </span>
-                <span className="text-amber-200">{formatCompactMove(m)}</span>
+                <span className="text-zinc-300">{formatCompactMove(m)}</span>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      {/* 3. HIGH-RISK 2X / TRIPLE 3X OPENING PHASE BANNER */}
+      {/* 3. OPENING HIGH-RISK / TRIPLE 3X WAGER BAR */}
       {view.phase === 'HIGH_RISK_BET' && (
-        <section className="rounded-2xl bg-[#27121b]/95 border-2 border-amber-400/75 px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-xl">
+        <section className="rounded-2xl bg-[#18191e]/95 border border-[#d4b982]/35 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-lg">
           <div className="text-xs space-y-0.5">
-            <div>
-              <span className="font-display font-bold text-amber-300 mr-1.5">
-                Opening High-Risk Wager (Season {view.seasonNumber}/{view.totalSeasons}):
-              </span>
-              <span className="text-amber-100/90">
-                {!me.hasResolvedHighRisk && isYourTurn
-                  ? `Choose ${highRiskUseDouble ? '3× TRIPLE Bet (uses Double chip)' : '2× High-Risk (Standard chip)'}, then tap an open gallery slot below — or skip.`
-                  : 'Waiting for other curators to place or skip their opening wager…'}
-              </span>
+            <div className="font-semibold text-zinc-100 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#d4b982]" />
+              Opening Wager · Season {view.seasonNumber}/{view.totalSeasons}
+            </div>
+            <div className="text-zinc-400">
+              {!me.hasResolvedHighRisk && isYourTurn
+                ? `Choose ${highRiskUseDouble ? '3× Triple (uses Double chip)' : '2× Opening (standard chip)'}, then select an open slot below — or skip.`
+                : 'Waiting for other curators to place or skip their opening wager.'}
             </div>
           </div>
 
           {!me.hasResolvedHighRisk && isYourTurn && (
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  playChipPlace();
-                  setHighRiskUseDouble(false);
-                }}
-                className={`h-8 px-3 rounded-xl font-bold text-xs border transition cursor-pointer ${
-                  !highRiskUseDouble
-                    ? 'bg-amber-300 text-[#221405] border-white shadow'
-                    : 'bg-black/35 text-amber-100 border-amber-300/40 hover:border-amber-200'
-                }`}
-              >
-                2× High-Risk (1× Chip)
-              </button>
-
-              {me.doubleChipAvailable && me.tokensRemaining > 0 && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="inline-flex rounded-xl bg-black/35 border border-white/[0.09] p-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     playChipPlace();
-                    setHighRiskUseDouble(true);
+                    setHighRiskUseDouble(false);
                   }}
-                  className={`h-8 px-3 rounded-xl font-extrabold text-xs border transition cursor-pointer ${
-                    highRiskUseDouble
-                      ? 'bg-gradient-to-r from-amber-300 to-yellow-200 text-[#221405] border-white ring-2 ring-amber-200/70 shadow-md'
-                      : 'bg-purple-950/75 text-amber-200 border-amber-300/60 hover:border-amber-200'
+                  className={`h-8 px-3 rounded-lg font-semibold text-xs transition cursor-pointer ${
+                    !highRiskUseDouble
+                      ? 'bg-[#f2ede2] text-[#141518] shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  3× TRIPLE BET ★ (Double Chip)
+                  2× Opening
                 </button>
-              )}
+
+                {me.doubleChipAvailable && me.tokensRemaining > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playChipPlace();
+                      setHighRiskUseDouble(true);
+                    }}
+                    className={`h-8 px-3 rounded-lg font-semibold text-xs transition cursor-pointer ${
+                      highRiskUseDouble
+                        ? 'bg-[#f2ede2] text-[#141518] shadow-sm'
+                        : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    3× Triple · Double Chip
+                  </button>
+                )}
+              </div>
 
               <button
                 type="button"
@@ -479,51 +440,52 @@ export function ClassicArtBoard({
                   setSelectedBet(null);
                   sendAction({ type: 'SKIP_HIGH_RISK' }, 'chip');
                 }}
-                className="h-8 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold text-xs border border-white/20 cursor-pointer"
+                className="h-9 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] text-zinc-300 font-medium text-xs border border-white/[0.09] transition cursor-pointer"
               >
-                Skip Opening Bet
+                Skip
               </button>
             </div>
           )}
         </section>
       )}
 
-      {/* FINAL ROUND BANNER (3 cards left -> hang 2 + discard 1 hidden, no betting!) */}
+      {/* FINAL ROUND BANNER */}
       {isFinalRound && (
-        <section className="rounded-2xl bg-[#2c101b]/95 border-2 border-rose-400/75 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-lg text-xs">
-          <div>
-            <span className="font-display font-bold text-rose-200 mr-1.5">
-              🔒 Final Round (Season {view.seasonNumber}/{view.totalSeasons}) — Betting Closed!
+        <section className="rounded-2xl bg-[#1a1618]/95 border border-rose-400/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <Lock className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+            <span className="font-semibold text-zinc-100">
+              Final Round · Season {view.seasonNumber}/{view.totalSeasons}
             </span>
-            <span className="text-amber-100/90">
+            <span className="text-zinc-400">
               {isYourTurn
-                ? 'Pick 2 artworks to hang into the gallery; your remaining 1 card will be discarded face-down.'
-                : 'Curators are hanging their final 2 artworks and discarding 1 hidden.'}
+                ? 'Hang 2 works; your remaining 1 card will be discarded hidden.'
+                : 'Curators are hanging their final 2 artworks.'}
             </span>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-300/50 font-mono text-[10.5px] text-rose-200">
-            No Bets Allowed
+          <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-[10.5px] font-medium text-rose-200">
+            Betting Closed
           </span>
         </section>
       )}
 
-      {/* 4. SEASON SUMMARY GALA PANEL */}
+      {/* 4. SEASON SUMMARY PANEL */}
       {view.phase === 'SEASON_SUMMARY' && (
-        <section className="rounded-2xl bg-[#27121b]/95 border-2 border-amber-400/75 p-4 space-y-3 shadow-2xl">
+        <section className="rounded-2xl bg-[#18191e]/95 border border-white/[0.12] p-4 space-y-3 shadow-xl">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <div className="font-display font-bold text-base text-amber-300">
-                Season {view.seasonNumber} Exhibition Closed — Winning Chips Highlighted in Green
+              <div className="font-display font-bold text-base text-zinc-100">
+                Season {view.seasonNumber} Exhibition Closed
               </div>
-              <p className="text-xs text-amber-100/80">
-                Correct predictions award Prestige & return your chip (curators below 2 chips auto-restock to 6).
+              <p className="text-xs text-zinc-400">
+                Winning chips are highlighted in green. Curators below 2 chips automatically restock to 6.
               </p>
             </div>
             {isYourTurn && (
               <button
                 type="button"
                 onClick={() => sendAction({ type: 'NEXT_SEASON' }, 'gavel')}
-                className="h-10 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#221405] font-extrabold text-sm shadow-md cursor-pointer"
+                className="h-9 px-4 rounded-xl bg-[#f2ede2] hover:bg-white text-[#141518] font-semibold text-xs shadow cursor-pointer"
               >
                 Start Season {view.seasonNumber + 1}
               </button>
@@ -534,17 +496,18 @@ export function ClassicArtBoard({
             {view.players.map((p) => (
               <div
                 key={p.id}
-                className="rounded-xl bg-[#14080f] border border-[#5f354c] px-3 py-2 flex items-center justify-between"
+                className="rounded-xl bg-black/25 border border-white/[0.08] px-3 py-2 flex items-center justify-between"
               >
-                <span className="font-semibold flex items-center gap-1.5">
+                <span className="font-medium text-zinc-100 flex items-center gap-2">
                   <span
-                    style={{ backgroundColor: seatColors.get(p.id) ?? '#e11d48' }}
-                    className="w-2.5 h-2.5 rounded-full border border-white/80 inline-block"
+                    style={{ backgroundColor: seatColors.get(p.id) ?? '#d46a74' }}
+                    className="w-2 h-2 rounded-full inline-block"
                   />
                   {p.avatar} {p.name}
                 </span>
-                <span className="font-mono font-bold text-amber-300">
-                  +{p.lastSeasonDelta}★ → {p.prestige}★ (🪙{p.tokensRemaining})
+                <span className="font-mono text-zinc-300">
+                  <span className="text-emerald-300">+{p.lastSeasonDelta}</span> →{' '}
+                  <span className="text-[#d4b982] font-semibold">{p.prestige} pts</span> ({p.tokensRemaining} chips)
                 </span>
               </div>
             ))}
@@ -552,32 +515,36 @@ export function ClassicArtBoard({
         </section>
       )}
 
-      {/* 5. THE PHYSICAL 5-COLUMN MUSEUM GALLERY BOARD */}
-      <section aria-label="Museum Exhibition Gallery Board" className="classic-art-board-frame rounded-3xl p-2.5 sm:p-3.5 space-y-2.5">
-        {/* Top Gilded Museum Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1.5 border-b border-amber-300/25 text-xs">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-display font-bold text-sm text-amber-300 tracking-wide">
-              🏛️ The Grand Gallery · Season {view.seasonNumber}/{view.totalSeasons}
+      {/* 5. THE 5-COLUMN MUSEUM GALLERY BOARD */}
+      <section aria-label="Museum Exhibition Gallery Board" className="classic-art-board-frame rounded-2xl p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.07] text-xs">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-zinc-100">
+              <Landmark className="w-4 h-4 text-[#d4b982]" />
+              The Grand Gallery
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-black/40 border border-amber-300/30 font-mono text-[10.5px] text-amber-100/85">
-              {view.hiddenRemovedCount} unseen out of play
+            <span className="text-zinc-500">·</span>
+            <span className="text-zinc-400">
+              Season {view.seasonNumber}/{view.totalSeasons}
             </span>
-            <span className="lg:hidden text-[10.5px] font-mono text-amber-300/80">
-              ⇄ Swipe 5 galleries
+            <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] font-mono text-[10.5px] text-zinc-400">
+              {view.hiddenRemovedCount} out of play
+            </span>
+            <span className="lg:hidden text-[10.5px] text-zinc-500">
+              ⇄ Swipe galleries
             </span>
           </div>
 
           {hintsEnabled && handNetSummary && (
-            <span className="text-[11px] font-mono text-amber-100/90">
-              Your Hand: <strong className="text-amber-300">{handNetSummary}</strong>
+            <span className="text-[11px] font-mono text-zinc-400">
+              Hand: <span className="text-zinc-200">{handNetSummary}</span>
             </span>
           )}
         </div>
 
-        {/* 5 Side-by-Side IRL Gallery Columns (preserving true 5-column layout on mobile via horizontal scroll) */}
+        {/* 5 Side-by-Side Gallery Columns */}
         <div className="overflow-x-auto pb-1">
-          <div className="grid grid-cols-5 gap-2 sm:gap-2.5 min-w-[820px] lg:min-w-0">
+          <div className="grid grid-cols-5 gap-2.5 min-w-[820px] lg:min-w-0">
             {EX_META.map((ex) => {
               const g = view.gallery[ex.id];
               const delta = projectedDeltaByEx[ex.id];
@@ -589,49 +556,56 @@ export function ClassicArtBoard({
                 <div
                   key={ex.id}
                   data-exhibition-column={ex.id}
-                  className={`rounded-2xl border-2 flex flex-col overflow-hidden transition ${
+                  className={`rounded-xl border flex flex-col overflow-hidden transition ${
                     isColHighlighted
-                      ? 'border-amber-300 ring-2 ring-amber-400/45 shadow-xl'
+                      ? 'border-[#e5dcc8]/55 ring-1 ring-[#e5dcc8]/30 shadow-lg'
                       : ex.accentBorder
                   } ${ex.columnTint}`}
                 >
-                  {/* Column Header Banner + Live Net Plaque */}
-                  <div className={`bg-gradient-to-b ${ex.headerBg} p-2 border-b border-amber-300/25 space-y-2`}>
+                  {/* Thin 3px muted pigment accent bar */}
+                  <div className="h-[3px] w-full shrink-0" style={{ backgroundColor: ex.hex }} />
+
+                  {/* Column Header */}
+                  <div className={`bg-gradient-to-b ${ex.headerBg} p-2.5 border-b border-white/[0.07] space-y-2.5`}>
                     <button
                       type="button"
                       onClick={() => setExpandedEx(isExpanded ? null : ex.id)}
-                      title="Tap to view all card titles hung in this gallery"
-                      className="w-full text-left flex items-center gap-2 group cursor-pointer"
+                      title="View all works hung in this gallery"
+                      className="w-full text-left flex items-center gap-2.5 group cursor-pointer"
                     >
                       <img
                         src={ex.artUrl}
                         alt={ex.name}
-                        className="w-10 h-10 rounded-xl object-cover border-2 border-[#d3b37a]/80 shadow shrink-0"
-                       loading="lazy" decoding="async"/>
+                        loading="lazy"
+                        decoding="async"
+                        className="w-9 h-9 rounded-lg object-cover border border-white/[0.12] shrink-0"
+                      />
                       <div className="min-w-0 flex-1">
-                        <div className="font-display font-bold text-sm text-amber-50 group-hover:text-amber-300 truncate leading-tight">
+                        <div className="font-display font-semibold text-sm text-zinc-100 group-hover:text-white truncate leading-tight">
                           {ex.name}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[10px]">
-                          <span className="text-emerald-300 font-bold">+{g.positive}</span>
-                          <span className="text-rose-300 font-bold">−{g.negative}</span>
-                          <span className="text-amber-100/55">({g.cards.length}) {isExpanded ? '▾' : '▸'}</span>
+                          <span className="text-emerald-300/90">+{g.positive}</span>
+                          <span className="text-rose-300/90">−{g.negative}</span>
+                          <span className="text-zinc-500">({g.cards.length})</span>
                         </div>
                       </div>
                     </button>
 
-                    {/* Brass Net Plaque */}
-                    <div className="rounded-xl bg-black/45 border border-amber-300/35 px-2 py-1 flex items-center justify-between font-mono text-xs">
-                      <span className="text-[10px] uppercase tracking-wider text-amber-200/80">Net Art</span>
-                      <span className="font-black text-amber-300 text-sm">
+                    {/* Clean Net Art Line */}
+                    <div className="flex items-baseline justify-between px-0.5 font-mono">
+                      <span className="text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+                        Net Art
+                      </span>
+                      <span className="font-semibold text-zinc-100 text-sm">
                         {g.net}
                         {delta !== 0 && (
-                          <span className="ml-1 text-xs text-pink-300">→ {projectedNet}</span>
+                          <span className="ml-1.5 text-xs text-[#d4b982]">→ {projectedNet}</span>
                         )}
                       </span>
                     </div>
 
-                    {/* Miniature Hung Artworks Wall */}
+                    {/* Hung Artworks Wall */}
                     <MiniGalleryWall
                       cards={g.cards}
                       newCardIds={newCardIds}
@@ -640,31 +614,31 @@ export function ClassicArtBoard({
                     />
 
                     {isExpanded && (
-                      <div className="pt-1 border-t border-white/10 flex flex-col gap-1 max-h-36 overflow-y-auto">
+                      <div className="pt-1.5 border-t border-white/[0.07] flex flex-col gap-1 max-h-36 overflow-y-auto">
                         {g.cards.length === 0 ? (
-                          <span className="text-[10px] text-amber-100/60 italic">Empty gallery.</span>
+                          <span className="text-[10px] text-zinc-500">Empty gallery.</span>
                         ) : (
                           g.cards.map((c) => (
                             <button
                               key={c.id}
                               type="button"
                               onClick={() => setInspectedCard(c)}
-                              className={`w-full text-left flex items-center gap-1.5 px-1.5 py-1 rounded text-[9.5px] font-mono border cursor-pointer hover:brightness-110 transition ${
-                                c.value > 0
-                                  ? 'bg-emerald-950/75 border-emerald-400/45 text-emerald-100'
-                                  : 'bg-rose-950/80 border-rose-400/50 text-rose-100'
-                              }`}
+                              className="w-full text-left flex items-center gap-2 px-1.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-[10px] cursor-pointer transition"
                             >
                               <img
                                 src={getCardArtUrl(c, ex)}
                                 alt={c.title}
+                                loading="lazy"
+                                decoding="async"
                                 className={`w-5 h-6 rounded-sm object-cover shrink-0 ${getCardFocalClass(c)} ${
                                   c.value < 0 ? 'sepia-[0.5]' : ''
                                 }`}
-                               loading="lazy" decoding="async"/>
-                              <span className="truncate">
-                                {c.value > 0 ? '+1' : '−1'} {c.title}
-                                {c.artist ? ` · ${c.artist}` : ''}
+                              />
+                              <span className="truncate text-zinc-200">
+                                <span className={c.value > 0 ? 'text-emerald-300 font-mono' : 'text-rose-300 font-mono'}>
+                                  {c.value > 0 ? '+1' : '−1'}
+                                </span>{' '}
+                                {c.title}
                               </span>
                             </button>
                           ))
@@ -673,8 +647,8 @@ export function ClassicArtBoard({
                     )}
                   </div>
 
-                  {/* Vertical Betting Ladder (≤2 to ≥8, with Rare / Plentiful Divider) */}
-                  <div className="flex-1 p-1.5 space-y-1 flex flex-col justify-between bg-[#13070e]/85">
+                  {/* Minimalist Vertical Betting Ladder */}
+                  <div className="flex-1 p-2 space-y-1 flex flex-col justify-between bg-[#131418]">
                     {BET_SLOTS.map((sl, slotIdx) => {
                       const occupant = view.bets.find(
                         (b) => b.exhibition === ex.id && b.slotId === sl.id,
@@ -683,8 +657,8 @@ export function ClassicArtBoard({
                         ? view.players.find((p) => p.id === occupant.playerId)
                         : null;
                       const ownerColor = occupant
-                        ? seatColors.get(occupant.playerId) ?? '#e11d48'
-                        : '#e11d48';
+                        ? seatColors.get(occupant.playerId) ?? '#d46a74'
+                        : '#d46a74';
                       const isPicked =
                         selectedBet?.exhibition === ex.id && selectedBet.slotId === sl.id;
                       const isCurrentNet = sl.matches(g.net);
@@ -713,13 +687,13 @@ export function ClassicArtBoard({
                       return (
                         <React.Fragment key={sl.id}>
                           {slotIdx === 3 && (
-                            <div className="flex items-center gap-1 py-0.5 px-1">
-                              <span className="text-[8px] font-mono uppercase tracking-widest text-cyan-300/75">
-                                ▲ Rare
+                            <div className="flex items-center gap-1.5 py-1 px-1">
+                              <span className="text-[8px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+                                Rare
                               </span>
-                              <div className="flex-1 h-px bg-amber-300/30" />
-                              <span className="text-[8px] font-mono uppercase tracking-widest text-amber-300/75">
-                                Plentiful ▼
+                              <div className="flex-1 h-px bg-white/[0.08]" />
+                              <span className="text-[8px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+                                Plentiful
                               </span>
                             </div>
                           )}
@@ -749,35 +723,34 @@ export function ClassicArtBoard({
                                 }
                               }
                             }}
-                            className={`w-full min-h-[44px] rounded-xl border-2 px-2 py-1 flex items-center justify-between gap-1.5 transition ${
+                            className={`w-full min-h-[42px] rounded-lg border px-2 py-1 flex items-center justify-between gap-1.5 transition ${
                               occupant
                                 ? isCurrentNet
-                                  ? 'bg-emerald-950/75 border-emerald-400 shadow-md'
+                                  ? 'bg-emerald-500/[0.12] border-emerald-400/45'
                                   : isSeasonScored
-                                    ? 'bg-[#21101a]/75 border-rose-500/40'
-                                    : 'bg-[#26111e] border-amber-400/55'
+                                    ? 'bg-white/[0.02] border-rose-400/25'
+                                    : 'bg-white/[0.04] border-white/[0.14]'
                                 : isPicked
-                                  ? 'bg-amber-400 text-[#221405] border-white ring-2 ring-amber-200 shadow-lg cursor-pointer'
+                                  ? 'bg-[#f2ede2] text-[#141518] border-[#f2ede2] shadow cursor-pointer'
                                   : canTap
                                     ? isProjectedNet && hintsEnabled
-                                      ? 'bg-amber-950/60 border-amber-300 hover:bg-amber-900/60 cursor-pointer'
+                                      ? 'bg-[#d4b982]/[0.12] border-[#d4b982]/45 hover:bg-[#d4b982]/[0.18] cursor-pointer'
                                       : isCurrentNet && hintsEnabled
-                                        ? 'bg-emerald-950/45 border-emerald-400/75 hover:border-amber-300 cursor-pointer'
-                                        : 'bg-[#1c0b15] border-[#593347] hover:border-amber-300 hover:bg-[#2a1220] cursor-pointer'
+                                        ? 'bg-emerald-500/[0.09] border-emerald-400/35 hover:border-white/30 cursor-pointer'
+                                        : 'bg-white/[0.025] border-white/[0.07] hover:bg-white/[0.06] hover:border-white/[0.18] cursor-pointer'
                                     : isCurrentNet
-                                      ? 'bg-emerald-950/35 border-emerald-500/40 opacity-85 cursor-default'
-                                      : 'bg-black/35 border-white/10 opacity-60 cursor-default'
+                                      ? 'bg-emerald-500/[0.07] border-emerald-400/25 cursor-default'
+                                      : 'bg-black/15 border-white/[0.04] opacity-55 cursor-default'
                             }`}
                           >
-                            {/* Left: Target Count & Current/Projected Marker */}
-                            <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
                               <span
-                                className={`font-mono font-black text-xs w-6 text-center rounded py-0.5 ${
+                                className={`font-mono font-semibold text-xs w-6 text-center rounded py-0.5 ${
                                   isPicked
-                                    ? 'bg-[#221405]/15 text-[#221405]'
+                                    ? 'bg-black/10 text-[#141518]'
                                     : isCurrentNet
-                                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
-                                      : 'bg-white/5 text-amber-100'
+                                      ? 'text-emerald-300'
+                                      : 'text-zinc-200'
                                 }`}
                               >
                                 {sl.label}
@@ -785,29 +758,29 @@ export function ClassicArtBoard({
 
                               <div className="flex flex-col items-start leading-tight">
                                 <span
-                                  className={`font-mono font-bold text-[10px] ${
-                                    isPicked ? 'text-[#221405]' : 'text-amber-300'
+                                  className={`font-mono font-medium text-[10.5px] ${
+                                    isPicked ? 'text-[#141518]' : 'text-[#d4b982]'
                                   }`}
                                 >
-                                  {effectivePts}★
+                                  {effectivePts}
                                   {view.phase === 'HIGH_RISK_BET' && (
-                                    <span className="ml-0.5 text-[8.5px] opacity-85">
+                                    <span className="ml-1 text-[9px] opacity-75">
                                       ({openMult}×)
                                     </span>
                                   )}
                                 </span>
                                 {isProjectedNet && hintsEnabled ? (
                                   <span
-                                    className={`text-[8px] font-mono font-extrabold uppercase ${
-                                      isPicked ? 'text-[#221405]' : 'text-pink-300'
+                                    className={`text-[8px] font-medium uppercase tracking-wide ${
+                                      isPicked ? 'text-[#141518]/80' : 'text-[#d4b982]'
                                     }`}
                                   >
                                     After play
                                   </span>
                                 ) : isCurrentNet ? (
                                   <span
-                                    className={`text-[8px] font-mono font-extrabold uppercase ${
-                                      isPicked ? 'text-[#221405]' : 'text-emerald-300'
+                                    className={`text-[8px] font-medium uppercase tracking-wide ${
+                                      isPicked ? 'text-[#141518]/80' : 'text-emerald-300/85'
                                     }`}
                                   >
                                     Current
@@ -816,7 +789,6 @@ export function ClassicArtBoard({
                               </div>
                             </div>
 
-                            {/* Right: Recessed Empty Chip Socket OR Sculpted Occupying Chip */}
                             {occupant && owner ? (
                               <PredictionChip
                                 avatar={owner.avatar}
@@ -829,21 +801,17 @@ export function ClassicArtBoard({
                               />
                             ) : isPicked ? (
                               <div
-                                style={{ backgroundColor: seatColors.get(me.id) ?? '#e11d48' }}
-                                className="prediction-chip w-7 h-7 rounded-full border-2 border-dashed border-white flex items-center justify-center text-xs shadow"
+                                style={{ backgroundColor: seatColors.get(me.id) ?? '#d46a74' }}
+                                className="prediction-chip w-7 h-7 rounded-full border border-white flex items-center justify-center text-xs"
                               >
                                 {me.avatar}
                               </div>
                             ) : (
                               <span
-                                className={`w-7 h-7 rounded-full border border-dashed flex items-center justify-center text-[9px] font-mono ${
-                                  canTap
-                                    ? 'border-amber-200/45 bg-black/35 text-amber-200/75'
-                                    : 'border-white/15 bg-black/25 text-white/25'
+                                className={`w-6 h-6 rounded-full border border-dashed ${
+                                  canTap ? 'border-white/25' : 'border-white/[0.08]'
                                 }`}
-                              >
-                                ○
-                              </span>
+                              />
                             )}
                           </button>
                         </React.Fragment>
@@ -857,23 +825,23 @@ export function ClassicArtBoard({
         </div>
       </section>
 
-      {/* 6. EXHIBITION-GROUPED FRAMED ARTWORK HAND */}
+      {/* 6. HAND TRAY */}
       {me.hand && (
-        <section className="rounded-2xl bg-[#180a13]/92 border-2 border-[#64364e] p-3 space-y-2 shadow-xl">
+        <section className="rounded-2xl bg-[#131418]/92 border border-white/[0.08] p-3.5 space-y-2.5 shadow-lg">
           <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
-            <span className="font-bold uppercase tracking-wider text-amber-200">
-              Your Artwork Collection ({hand.length}) — Grouped by Exhibition
+            <span className="font-semibold uppercase tracking-[0.12em] text-zinc-300">
+              Your Collection ({hand.length})
             </span>
-            <span className="text-[11px] text-pink-200/80">
+            <span className="text-[11px] text-zinc-500">
               {view.phase === 'SEASON_PLAY' && isYourTurn
                 ? isFinalRound
-                  ? 'Final Round: pick 2 artworks to hang; your last 1 card will be discarded hidden!'
-                  : `Pick ${needCards} artwork(s) · Tap any open board slot above to place a chip · ↻ for catalog counts`
-                : 'Hover a card to spotlight its gallery column · Tap ↻ for catalog counts'}
+                  ? 'Select 2 artworks to hang; your last card will be discarded hidden.'
+                  : `Select ${needCards} artwork(s) · Tap any open slot above to bet · Flip for deck counts`
+                : 'Hover a card to highlight its gallery wing · Click expand to inspect full painting'}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
             {sortedHand.map((card) => (
               <MuseumArtworkCard
                 key={card.id}
@@ -897,12 +865,12 @@ export function ClassicArtBoard({
         </section>
       )}
 
-      {/* 7. FLOATING ZERO-LAYOUT-SHIFT ACTION DOCK */}
+      {/* 7. FLOATING ACTION DOCK */}
       {view.phase === 'SEASON_PLAY' && isYourTurn && (
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl bg-[#190a14]/96 text-amber-50 border-2 border-amber-400/80 px-4 py-2.5 shadow-2xl backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl bg-[#141519]/95 text-zinc-100 border border-white/[0.14] px-4 py-2.5 shadow-2xl backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="text-xs space-y-1 min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap font-bold text-amber-300">
-              <span>Hang {selectedCards.length}/{needCards} Works:</span>
+            <div className="flex items-center gap-1.5 flex-wrap font-semibold text-zinc-100">
+              <span>Hang {selectedCards.length}/{needCards}:</span>
               {selectedCards.map((cid) => {
                 const c = hand.find((x) => x.id === cid);
                 if (!c) return null;
@@ -910,28 +878,29 @@ export function ClassicArtBoard({
                 return (
                   <span
                     key={cid}
-                    className={`px-1.5 py-0.5 rounded font-mono text-[10px] border ${ex.pillClass}`}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/[0.07] border border-white/[0.10] font-mono text-[10px] text-zinc-200"
                   >
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: ex.hex }} />
                     {c.value > 0 ? '+1' : '−1'} {ex.short}
                   </span>
                 );
               })}
               {isFinalRound && selectedCards.length === needCards && hand.length === 3 && (
-                <span className="px-1.5 py-0.5 rounded bg-rose-950/90 border border-rose-400/60 font-mono text-[10px] text-rose-200">
-                  + 1 Hidden Discard
+                <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-400/30 font-mono text-[10px] text-rose-200">
+                  +1 Hidden Discard
                 </span>
               )}
             </div>
-            <div className="text-amber-100/85 flex flex-wrap items-center gap-2">
+            <div className="text-zinc-400 flex flex-wrap items-center gap-2">
               {isFinalRound ? (
-                <span className="text-rose-200">
-                  🔒 Final round — betting closed (remaining card discarded face-down)
+                <span className="text-rose-200/90">
+                  Final round — betting closed
                 </span>
               ) : selectedBet && selectedBetEx && selectedBetSlot ? (
                 <>
                   <span>
-                    Bet: <strong>{selectedBetEx.name}</strong> [{selectedBetSlot.label}] (
-                    {selectedBetSlot.pts * (betUseDouble ? 2 : 1)}★)
+                    Bet: <strong className="text-zinc-200">{selectedBetEx.name}</strong> [{selectedBetSlot.label}] (
+                    {selectedBetSlot.pts * (betUseDouble ? 2 : 1)} pts)
                   </span>
                   {me.doubleChipAvailable && (
                     <button
@@ -940,13 +909,13 @@ export function ClassicArtBoard({
                         playChipPlace();
                         setBetUseDouble((d) => !d);
                       }}
-                      className={`px-2 py-0.5 rounded-md font-mono font-extrabold text-[10.5px] border cursor-pointer ${
+                      className={`px-2 py-0.5 rounded font-mono font-semibold text-[10.5px] border cursor-pointer transition ${
                         betUseDouble
-                          ? 'bg-amber-300 text-[#221405] border-white'
-                          : 'bg-white/10 text-amber-200 border-amber-300/50'
+                          ? 'bg-[#f2ede2] text-[#141518] border-[#f2ede2]'
+                          : 'bg-white/[0.06] text-zinc-200 border-white/[0.12]'
                       }`}
                     >
-                      {betUseDouble ? '2× Double ON' : 'Use 2× Double'}
+                      {betUseDouble ? '2× Double On' : 'Use 2× Double'}
                     </button>
                   )}
                   <button
@@ -955,13 +924,13 @@ export function ClassicArtBoard({
                       setSelectedBet(null);
                       setBetUseDouble(false);
                     }}
-                    className="text-pink-300 hover:text-white underline text-[11px] shrink-0 cursor-pointer"
+                    className="text-zinc-400 hover:text-zinc-100 underline text-[11px] shrink-0 cursor-pointer"
                   >
                     Clear
                   </button>
                 </>
               ) : (
-                <span>Optional: tap an open ○ slot on any gallery column above to bet a chip</span>
+                <span>Optional: tap an open slot above to place a prediction chip</span>
               )}
             </div>
           </div>
@@ -989,12 +958,12 @@ export function ClassicArtBoard({
               setSelectedBet(null);
               setBetUseDouble(false);
             }}
-            className="h-10 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-[#221405] font-extrabold text-xs shadow-md shrink-0 cursor-pointer disabled:cursor-default"
+            className="h-9 px-4 rounded-xl bg-[#f2ede2] hover:bg-white disabled:opacity-35 text-[#141518] font-semibold text-xs shadow shrink-0 cursor-pointer disabled:cursor-default transition"
           >
             {isFinalRound && hand.length === 3
-              ? 'Hang 2 & Discard 1 Hidden'
+              ? 'Hang 2 & Discard 1'
               : selectedBet
-                ? 'Hang Art & Lock Bet'
+                ? 'Hang & Lock Bet'
                 : `Hang ${selectedCards.length}/${needCards} Works`}
           </button>
         </div>

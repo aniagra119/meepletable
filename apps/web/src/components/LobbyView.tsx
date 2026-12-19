@@ -112,14 +112,14 @@ export function LobbyView({
   };
 
   return (
-    <div className={`min-h-screen ${surfaceClass} text-slate-100 pb-safe`}>
+    <div className={`min-h-screen ${surfaceClass} text-zinc-100 pb-safe`}>
       {/* Compact Sticky Lobby Header */}
-      <header className="sticky top-0 z-20 bg-[#120b07]/88 backdrop-blur-md border-b border-amber-200/10 px-4 py-2.5">
+      <header className="sticky top-0 z-20 bg-[#0f1013]/88 backdrop-blur-xl border-b border-white/[0.08] px-4 py-2.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="p-1.5 -ml-1.5 rounded-xl text-amber-200/75 hover:text-white hover:bg-white/5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold transition"
+            className="p-1.5 -ml-1.5 rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] flex items-center gap-1.5 text-xs sm:text-sm font-medium transition cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Shelf
           </button>
@@ -127,11 +127,11 @@ export function LobbyView({
           <div className="flex items-center gap-2 min-w-0">
             <GameEmblem gameId={room.game.id} className="w-7 h-7 shrink-0" />
             <div className="min-w-0">
-              <div className="font-display font-bold text-sm text-amber-50 leading-tight truncate">
+              <div className="font-display font-bold text-sm text-zinc-100 leading-tight truncate">
                 {room.game.name}
               </div>
-              <div className="text-[11px] text-amber-200/70">
-                {room.game.minPlayers}–{room.game.maxPlayers} players • ~{room.game.estimatedMinutes}m
+              <div className="text-[11px] text-zinc-400">
+                {room.game.minPlayers}–{room.game.maxPlayers} players · ~{room.game.estimatedMinutes}m
               </div>
             </div>
           </div>
@@ -140,40 +140,40 @@ export function LobbyView({
             type="button"
             onClick={handleCopyCode}
             title="Copy room code"
-            className="font-mono text-xs font-black bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-amber-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5 shrink-0 transition"
+            className="font-mono text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.10] text-zinc-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5 shrink-0 transition cursor-pointer"
           >
             <span>{room.code}</span>
-            {copiedCode ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
+            {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-zinc-400" />}
           </button>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-5 space-y-5">
         {error && (
-          <div className="rounded-2xl bg-rose-500/15 border border-rose-500/40 px-4 py-3 text-sm text-rose-200">
+          <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-sm text-rose-200">
             {error}
           </div>
         )}
 
-        {/* Painterly Game Hero Banner */}
-        <section className="rounded-3xl bg-[#150d08]/92 border border-amber-200/15 overflow-hidden shadow-2xl">
+        {/* Game Hero Banner */}
+        <section className="rounded-3xl bg-[#16181d]/92 border border-white/[0.08] overflow-hidden shadow-xl">
           <div className="relative h-36 sm:h-40">
             <GameCoverBanner gameId={room.game.id} className="w-full h-36 sm:h-40 block" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#150d08] via-[#150d08]/55 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#16181d] via-[#16181d]/50 to-transparent" />
             <div className="absolute bottom-3 left-5 right-5 flex flex-wrap items-end justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <GameEmblem
                   gameId={room.game.id}
-                  className="w-12 h-12 shrink-0 shadow-xl ring-2 ring-[#150d08] rounded-xl"
+                  className="w-12 h-12 shrink-0 shadow-xl ring-1 ring-white/10 rounded-xl"
                 />
                 <div className="min-w-0">
-                  <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
-                    Waiting Lounge • Live Table
+                  <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-zinc-400">
+                    Waiting Lounge · Live Table
                   </div>
-                  <h1 className="font-display text-xl sm:text-2xl font-black text-amber-50 truncate">
+                  <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-50 truncate">
                     {room.game.name}
                   </h1>
-                  <p className="text-xs text-amber-100/75 hidden sm:block truncate max-w-lg">
+                  <p className="text-xs text-zinc-400 hidden sm:block truncate max-w-lg">
                     {room.game.tagline}
                   </p>
                 </div>
@@ -185,7 +185,7 @@ export function LobbyView({
                     type="button"
                     disabled={busy}
                     onClick={() => run(() => api.joinRoom(token, room.code))}
-                    className="h-10 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shadow-lg"
+                    className="h-9 px-4 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-white font-semibold text-xs shadow cursor-pointer"
                   >
                     Take a Seat
                   </button>
@@ -193,10 +193,10 @@ export function LobbyView({
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg transition"
+                  className="h-9 px-4 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs flex items-center gap-1.5 shadow transition cursor-pointer"
                 >
                   {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-                  {copiedLink ? 'Invite Copied!' : 'Share Invite'}
+                  {copiedLink ? 'Invite Copied' : 'Share Invite'}
                 </button>
               </div>
             </div>
@@ -207,31 +207,31 @@ export function LobbyView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT: Invite Code + Roster (7 cols) */}
           <div className="lg:col-span-7 space-y-4">
-            <section className="rounded-3xl bg-[#140c08]/88 backdrop-blur-md border border-amber-200/15 p-4 sm:p-5 space-y-4 shadow-xl">
+            <section className="rounded-3xl bg-[#141519]/92 backdrop-blur-md border border-white/[0.08] p-4 sm:p-5 space-y-4 shadow-xl">
               {/* Invite Code Box */}
-              <div className="rounded-2xl bg-black/40 border border-amber-300/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-2xl bg-black/30 border border-white/[0.08] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300/75">
+                  <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-zinc-400">
                     Table Invite Code
                   </div>
-                  <div className="font-mono text-2xl sm:text-3xl font-black tracking-[0.25em] text-amber-300">
+                  <div className="font-mono text-2xl sm:text-3xl font-bold tracking-[0.22em] text-zinc-100">
                     {room.code}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="h-9 px-3.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-amber-200 text-xs font-bold flex items-center gap-1.5"
+                  className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.10] text-zinc-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                 >
-                  {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-zinc-400" />}
                   {copiedCode ? 'Copied Code' : 'Copy Code'}
                 </button>
               </div>
 
               {/* Players Header + Bot Fill */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="text-xs font-black uppercase tracking-wider text-amber-200/75 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-amber-300" />
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-zinc-400" />
                   Seated Players ({room.players.length}/{room.game.maxPlayers})
                 </h2>
 
@@ -242,18 +242,18 @@ export function LobbyView({
                         type="button"
                         disabled={busy}
                         onClick={handleFillBots}
-                        className="h-8 px-3 rounded-xl bg-sky-500/20 border border-sky-400/45 hover:bg-sky-500/30 text-sky-200 text-xs font-bold flex items-center gap-1.5 transition"
+                        className="h-8 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-zinc-100 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
                       >
-                        <Bot className="w-3.5 h-3.5" /> Fill to Min ({room.game.minPlayers}p)
+                        <Bot className="w-3.5 h-3.5 text-zinc-300" /> Fill to Min ({room.game.minPlayers}p)
                       </button>
                     )}
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => run(() => api.addBot(token, room.code))}
-                      className="h-8 px-3 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-amber-100 text-xs font-bold flex items-center gap-1.5 transition"
+                      className="h-8 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
                     >
-                      <Bot className="w-3.5 h-3.5 text-sky-300" /> Add Bot
+                      <Bot className="w-3.5 h-3.5 text-zinc-400" /> Add Bot
                     </button>
                   </div>
                 )}
@@ -264,29 +264,29 @@ export function LobbyView({
                 {room.players.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between rounded-2xl bg-black/35 border border-white/10 px-3.5 py-2.5"
+                    className="flex items-center justify-between rounded-2xl bg-black/25 border border-white/[0.07] px-3.5 py-2.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="w-1.5 h-6 rounded-full shrink-0"
+                        className="w-1 h-6 rounded-full shrink-0 opacity-85"
                         style={{ backgroundColor: p.color }}
                       />
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          p.connected ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]' : 'bg-slate-600'
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          p.connected ? 'bg-emerald-400' : 'bg-zinc-600'
                         }`}
                       />
                       <span className="text-xl shrink-0">{p.avatar}</span>
                       <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-sm text-amber-50 truncate">{p.name}</span>
+                        <span className="font-semibold text-sm text-zinc-100 truncate">{p.name}</span>
                         {p.id === room.hostId && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/35 text-amber-200">
-                            <Crown className="w-2.5 h-2.5" /> HOST
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/[0.12] text-[#d4b982]">
+                            <Crown className="w-2.5 h-2.5" /> Host
                           </span>
                         )}
                         {p.isBot && (
-                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/35 text-sky-200">
-                            BOT
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.09] text-zinc-400">
+                            Bot
                           </span>
                         )}
                       </div>
@@ -306,10 +306,10 @@ export function LobbyView({
                               ),
                             )
                           }
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                             p.team === 'white'
-                              ? 'bg-slate-100 text-slate-950 border-white'
-                              : 'bg-slate-800 text-slate-200 border-slate-600'
+                              ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
+                              : 'bg-zinc-800 text-zinc-200 border-zinc-600'
                           }`}
                         >
                           {p.team === 'white' ? 'White Team' : 'Black Team'}
@@ -321,7 +321,7 @@ export function LobbyView({
                           type="button"
                           disabled={busy}
                           onClick={() => run(() => api.removePlayer(token, room.code, p.id))}
-                          className="p-1.5 rounded-lg text-amber-200/40 hover:text-rose-400 hover:bg-white/5 transition"
+                          className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.05] transition cursor-pointer"
                           aria-label={`Remove ${p.name}`}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -334,10 +334,10 @@ export function LobbyView({
                 {Array.from({ length: openSeats }, (_, idx) => (
                   <div
                     key={`open-${idx}`}
-                    className="rounded-2xl border border-dashed border-amber-200/20 bg-black/20 px-3.5 py-2.5 text-xs text-amber-100/55 flex items-center justify-between"
+                    className="rounded-2xl border border-dashed border-white/[0.10] bg-black/15 px-3.5 py-2.5 text-xs text-zinc-500 flex items-center justify-between"
                   >
                     <span>Open seat — share invite code or add a Bot</span>
-                    <span className="font-mono text-amber-200/45">
+                    <span className="font-mono text-zinc-600">
                       Seat #{room.players.length + idx + 1}
                     </span>
                   </div>
@@ -348,15 +348,15 @@ export function LobbyView({
 
           {/* RIGHT: Settings, Rules & Start (5 cols) */}
           <div className="lg:col-span-5 space-y-4">
-            <section className="rounded-3xl bg-[#140c08]/88 backdrop-blur-md border border-amber-200/15 p-4 sm:p-5 space-y-4 shadow-xl">
-              <h2 className="text-xs font-black uppercase tracking-wider text-amber-200/75 flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
+            <section className="rounded-3xl bg-[#141519]/92 backdrop-blur-md border border-white/[0.08] p-4 sm:p-5 space-y-4 shadow-xl">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400 flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-400" />
                 Table Settings
               </h2>
 
               <label className="flex items-center justify-between gap-2 py-1 cursor-pointer">
-                <span className="text-sm text-amber-50 flex items-center gap-2">
-                  <Undo2 className="w-4 h-4 text-amber-300/80" />
+                <span className="text-sm text-zinc-200 flex items-center gap-2">
+                  <Undo2 className="w-4 h-4 text-zinc-400" />
                   Allow Undo (before hidden reveals)
                 </span>
                 <input
@@ -368,7 +368,7 @@ export function LobbyView({
                       api.updateSettings(token, room.code, { allowUndo: e.target.checked }),
                     )
                   }
-                  className="w-5 h-5 accent-amber-400"
+                  className="w-4 h-4 accent-[#d4b982]"
                 />
               </label>
 
@@ -385,8 +385,8 @@ export function LobbyView({
                 };
 
                 return (
-                  <div key={field.key} className="space-y-1.5 pt-1 border-t border-white/10">
-                    <div className="text-xs font-bold text-amber-200/80">{field.label}</div>
+                  <div key={field.key} className="space-y-1.5 pt-2 border-t border-white/[0.07]">
+                    <div className="text-xs font-medium text-zinc-400">{field.label}</div>
                     {opts.length > 0 && opts.length <= 4 ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {opts.map((opt) => {
@@ -403,10 +403,10 @@ export function LobbyView({
                                   }),
                                 )
                               }
-                              className={`px-3 py-2 rounded-xl border text-xs font-bold text-left transition ${
+                              className={`px-3 py-2 rounded-xl border text-xs font-semibold text-left transition cursor-pointer ${
                                 active
-                                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
-                                  : 'bg-black/35 border-white/10 text-amber-100/80 hover:border-amber-200/35 disabled:opacity-60'
+                                  ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
+                                  : 'bg-black/25 border-white/[0.08] text-zinc-300 hover:border-white/[0.18] disabled:opacity-60'
                               }`}
                             >
                               {opt.label}
@@ -425,7 +425,7 @@ export function LobbyView({
                             }),
                           )
                         }
-                        className="w-full h-10 rounded-xl bg-black/45 border border-white/15 px-3 text-xs text-white"
+                        className="w-full h-10 rounded-xl bg-black/35 border border-white/[0.10] px-3 text-xs text-zinc-100"
                       >
                         {opts.map((opt) => (
                           <option key={String(opt.value)} value={String(opt.value)}>
@@ -445,7 +445,7 @@ export function LobbyView({
                     type="button"
                     disabled={!canStart || busy}
                     onClick={() => run(() => api.startGame(token, room.code))}
-                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-xl transition"
+                    className="w-full h-11 rounded-xl bg-[#f2ede2] hover:bg-white disabled:bg-white/[0.08] disabled:text-zinc-500 text-[#121316] font-semibold text-sm flex items-center justify-center gap-2 shadow transition cursor-pointer"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     {canStart
@@ -453,7 +453,7 @@ export function LobbyView({
                       : `Need ${room.game.minPlayers - room.players.length} more player(s) or Bot`}
                   </button>
                 ) : (
-                  <div className="rounded-xl bg-black/30 border border-white/10 py-3 text-center text-xs font-semibold text-amber-200/80">
+                  <div className="rounded-xl bg-black/25 border border-white/[0.08] py-3 text-center text-xs font-medium text-zinc-400">
                     Waiting for host to deal &amp; start…
                   </div>
                 )}
@@ -461,14 +461,14 @@ export function LobbyView({
             </section>
 
             {/* Collapsible How to Play */}
-            <section className="rounded-3xl bg-[#140c08]/88 backdrop-blur-md border border-amber-200/15 p-4 shadow-xl">
+            <section className="rounded-3xl bg-[#141519]/92 backdrop-blur-md border border-white/[0.08] p-4 shadow-xl">
               <button
                 type="button"
                 onClick={() => setShowHowToPlay((s) => !s)}
-                className="w-full flex items-center justify-between text-xs font-black uppercase tracking-wider text-amber-100"
+                className="w-full flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300 cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-amber-400" />
+                  <BookOpen className="w-4 h-4 text-zinc-400" />
                   Learn {room.game.name} While Waiting
                 </span>
                 {showHowToPlay ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
