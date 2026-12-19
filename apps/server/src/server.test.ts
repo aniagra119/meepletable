@@ -296,4 +296,203 @@ describe('MeepleTable Server Integration', () => {
     });
     expect(ssrf.status).toBe(400);
   });
+
+  it('enforces unique player symbols and colors per room across join, updateSeat, bots, start, and rematch', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-symbols-'));
+    const dbPath = join(dir, 'symbols.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0 });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}`;
+
+    // 1. Two guests both pick the exact same default symbol & color
+    const g1 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Alice', avatar: '🦊', color: '#f59e0b' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+
+    const g2 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Bob', avatar: '🦊', color: '#f59e0b' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+
+    const createRes = await fetch(`${base}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ gameId: 'classic-art' }),
+    });
+    expect(createRes.status).toBe(201);
+    const { room: created } = (await createRes.json()) as { room: { code: string } };
+    const code = created.code;
+
+    const joinRes = await fetch(`${base}/api/rooms/${code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    expect(joinRes.status).toBe(200);
+    const joined = (await joinRes.json()) as {
+      room: { players: Array<{ id: string; avatar: string; color: string }> };
+    };
+    const aliceSeat = joined.room.players.find((p) => p.id === g1.profile.id)!;
+    const bobSeat = joined.room.players.find((p) => p.id === g2.profile.id)!;
+    expect(aliceSeat.avatar).toBe('🦊');
+    expect(bobSeat.avatar).not.toBe('🦊');
+    expect(bobSeat.color.toLowerCase()).not.toBe('#f59e0b');
+
+    // 2. Bob cannot switch to Alice's symbol or color
+    const conflictAvatarRes = await fetch(`${base}/api/rooms/${code}/seat`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ avatar: '🦊' }),
+    });
+    expect(conflictAvatarRes.status).toBe(400);
+    const conflictAvatarBody = (await conflictAvatarRes.json()) as { error: string };
+    expect(conflictAvatarBody.error).toContain('Alice');
+
+    const conflictColorRes = await fetch(`${base}/api/rooms/${code}/seat`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ color: '#f59e0b' }),
+    });
+    expect(conflictColorRes.status).toBe(400);
+    const conflictColorBody = (await conflictColorRes.json()) as { error: string };
+    expect(conflictColorBody.error).toContain('Alice');
+
+    // 3. Bob switches to a free symbol & color and Alice receives WS broadcast
+    const ws1 = new WebSocket(`${wsBase}/ws?room=${code}&token=${g1.token}`);
+    cleanups.push(() => ws1.close());
+    await nextWsMessage(ws1, (m) => m.type === 'room_state');
+
+    const aliceUpdatePromise = nextWsMessage(
+      ws1,
+      (m) =>
+        m.type === 'room_state' &&
+        m.room.players.some((p) => p.id === g2.profile.id && p.avatar === '🦉'),
+    );
+
+    const okSeatRes = await fetch(`${base}/api/rooms/${code}/seat`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ avatar: '🦉', color: '#3b82f6' }),
+    });
+    expect(okSeatRes.status).toBe(200);
+    const okSeatBody = (await okSeatRes.json()) as {
+      room: { players: Array<{ id: string; avatar: string; color: string }> };
+    };
+    const bobUpdated = okSeatBody.room.players.find((p) => p.id === g2.profile.id)!;
+    expect(bobUpdated.avatar).toBe('🦉');
+    expect(bobUpdated.color).toBe('#3b82f6');
+    await aliceUpdatePromise;
+
+    // 4. Adding bots, removing Bot 1, and adding another bot keeps all avatars unique
+    const bot1Res = (await (
+      await fetch(`${base}/api/rooms/${code}/bot`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${g1.token}` },
+      })
+    ).json()) as { room: { players: Array<{ id: string; avatar: string; isBot: boolean }> } };
+    const bot1 = bot1Res.room.players.find((p) => p.isBot)!;
+
+    await fetch(`${base}/api/rooms/${code}/bot`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    await fetch(`${base}/api/rooms/${code}/players/${bot1.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    const afterReadd = (await (
+      await fetch(`${base}/api/rooms/${code}/bot`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${g1.token}` },
+      })
+    ).json()) as { room: { players: Array<{ id: string; avatar: string }> } };
+    const avatarsAfterBots = afterReadd.room.players.map((p) => p.avatar);
+    expect(new Set(avatarsAfterBots).size).toBe(avatarsAfterBots.length);
+
+    // 5. Legacy DB room with duplicate avatars: startGame rejects, rematch deduplicates
+    const db = openDatabase(dbPath);
+    cleanups.push(() => db.close());
+    const legacyRepo = new Repository(db);
+    const now = Date.now();
+
+    legacyRepo.saveRoom({
+      code: 'LEGLBY',
+      gameId: 'classic-art',
+      hostId: g1.profile.id,
+      mode: 'live',
+      status: 'lobby',
+      options: {},
+      allowUndo: true,
+      turnTimeoutHours: null,
+      webhookUrl: null,
+      state: null,
+      rngState: null,
+      version: 1,
+      undoStack: [],
+      activePlayerIds: [],
+      turnDeadlineAt: null,
+      createdAt: now,
+      updatedAt: now,
+      players: [
+        { id: g1.profile.id, name: 'Alice', avatar: '🦊', color: '#f59e0b', isBot: false, connected: false },
+        { id: g2.profile.id, name: 'Bob', avatar: '🦊', color: '#f59e0b', isBot: false, connected: false },
+      ],
+    });
+
+    const startLegacy = await fetch(`${base}/api/rooms/LEGLBY/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({}),
+    });
+    expect(startLegacy.status).toBe(400);
+    const startLegacyBody = (await startLegacy.json()) as { error: string };
+    expect(startLegacyBody.error).toContain('unique symbol');
+
+    legacyRepo.saveRoom({
+      code: 'LEGFIN',
+      gameId: 'classic-art',
+      hostId: g1.profile.id,
+      mode: 'live',
+      status: 'finished',
+      options: {},
+      allowUndo: true,
+      turnTimeoutHours: null,
+      webhookUrl: null,
+      state: null,
+      rngState: null,
+      version: 1,
+      undoStack: [],
+      activePlayerIds: [],
+      turnDeadlineAt: null,
+      createdAt: now,
+      updatedAt: now,
+      players: [
+        { id: g1.profile.id, name: 'Alice', avatar: '🦊', color: '#f59e0b', isBot: false, connected: false },
+        { id: g2.profile.id, name: 'Bob', avatar: '🦊', color: '#f59e0b', isBot: false, connected: false },
+      ],
+    });
+
+    const rematchLegacy = await fetch(`${base}/api/rooms/LEGFIN/rematch`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    expect(rematchLegacy.status).toBe(200);
+    const rematchBody = (await rematchLegacy.json()) as {
+      room: { players: Array<{ avatar: string; color: string }> };
+    };
+    expect(new Set(rematchBody.room.players.map((p) => p.avatar)).size).toBe(2);
+    expect(new Set(rematchBody.room.players.map((p) => p.color.toLowerCase())).size).toBe(2);
+  });
 });

@@ -92,6 +92,12 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ team }) },
       token,
     ),
+  updateSeat: (token: string, code: string, patch: { avatar?: string; color?: string }) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/seat`,
+      { method: 'PATCH', body: JSON.stringify(patch) },
+      token,
+    ),
   addBot: (token: string, code: string, team?: 'white' | 'black') =>
     request<{ room: RoomDetail }>(
       `/api/rooms/${encodeURIComponent(code)}/bot`,

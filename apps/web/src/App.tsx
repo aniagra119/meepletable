@@ -101,6 +101,7 @@ export function App() {
   if (!session) {
     return (
       <NamePrompt
+        roomCode={activeCode ?? undefined}
         title={activeCode ? `Join Table ${activeCode}` : 'Pull up a chair at MeepleTable'}
         subtitle={
           activeCode
@@ -121,6 +122,7 @@ export function App() {
         <LobbyView
           room={room}
           viewerId={session.profile.id}
+          viewerDefaultAvatar={session.profile.avatar}
           token={session.token}
           onBack={() => {
             refreshTables();

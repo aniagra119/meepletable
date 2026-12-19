@@ -8,6 +8,8 @@ import {
   ChevronUp,
   Copy,
   Crown,
+  Lock,
+  Pencil,
   Play,
   Share2,
   SlidersHorizontal,
@@ -15,7 +17,7 @@ import {
   Undo2,
   Users,
 } from 'lucide-react';
-import type { RoomDetail } from '@meepletable/engine';
+import { PLAYER_AVATARS, PLAYER_COLORS, type RoomDetail } from '@meepletable/engine';
 import { api } from '../lib/api';
 import { GameCoverBanner, GameEmblem, TABLE_SURFACE_CLASS } from './GameIcons';
 import { RichRulesBody } from './TurnCoach';
@@ -23,6 +25,7 @@ import { RichRulesBody } from './TurnCoach';
 interface LobbyViewProps {
   room: RoomDetail;
   viewerId: string;
+  viewerDefaultAvatar?: string;
   token: string;
   onBack: () => void;
   onRoomUpdated: (room: RoomDetail) => void;
@@ -31,6 +34,7 @@ interface LobbyViewProps {
 export function LobbyView({
   room,
   viewerId,
+  viewerDefaultAvatar,
   token,
   onBack,
   onRoomUpdated,
@@ -38,11 +42,28 @@ export function LobbyView({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const [showSeatPicker, setShowSeatPicker] = useState(false);
+  const [dismissedReassignNotice, setDismissedReassignNotice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isHost = room.hostId === viewerId;
-  const isSeated = room.players.some((p) => p.id === viewerId);
+  const mySeat = room.players.find((p) => p.id === viewerId);
+  const isSeated = Boolean(mySeat);
+  const takenAvatars: Record<string, string> = {};
+  const takenColors: Record<string, string> = {};
+  for (const p of room.players) {
+    if (p.id === viewerId) continue;
+    takenAvatars[p.avatar] = p.name;
+    takenColors[p.color.toLowerCase()] = p.name;
+  }
+  const wasAutoReassigned = Boolean(
+    !dismissedReassignNotice &&
+      viewerDefaultAvatar &&
+      mySeat &&
+      mySeat.avatar !== viewerDefaultAvatar &&
+      takenAvatars[viewerDefaultAvatar],
+  );
   const canStart = room.players.length >= room.game.minPlayers;
   const shareUrl = `${window.location.origin}/room/${room.code}`;
   const surfaceClass = TABLE_SURFACE_CLASS[room.game.id] ?? 'table-club-lounge';
@@ -260,76 +281,230 @@ export function LobbyView({
               </div>
 
               {/* Seat List */}
-              <div className="space-y-2">
-                {room.players.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-2xl bg-black/25 border border-white/[0.07] px-3.5 py-2.5"
+              {wasAutoReassigned && mySeat && (
+                <div className="rounded-xl bg-white/[0.04] border border-white/[0.10] px-3 py-2 text-xs text-zinc-300 flex items-center justify-between gap-2">
+                  <span>
+                    Your usual symbol ({viewerDefaultAvatar}) was already taken here, so you were
+                    assigned {mySeat.avatar} — tap Change symbol to pick another.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSeatPicker(true);
+                      setDismissedReassignNotice(true);
+                    }}
+                    className="shrink-0 text-[11px] font-semibold text-[#f2ede2] hover:underline cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-1 h-6 rounded-full shrink-0 opacity-85"
-                        style={{ backgroundColor: p.color }}
-                      />
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          p.connected ? 'bg-emerald-400' : 'bg-zinc-600'
-                        }`}
-                      />
-                      <span className="text-xl shrink-0">{p.avatar}</span>
-                      <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                        <span className="font-semibold text-sm text-zinc-100 truncate">{p.name}</span>
-                        {p.id === room.hostId && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/[0.12] text-[#d4b982]">
-                            <Crown className="w-2.5 h-2.5" /> Host
-                          </span>
-                        )}
-                        {p.isBot && (
-                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.09] text-zinc-400">
-                            Bot
-                          </span>
-                        )}
+                    Change
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {room.players.map((p) => {
+                  const isMe = p.id === viewerId;
+                  return (
+                    <div key={p.id} className="space-y-1.5">
+                      <div className="flex items-center justify-between rounded-2xl bg-black/25 border border-white/[0.07] px-3.5 py-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="w-1 h-6 rounded-full shrink-0 opacity-85"
+                            style={{ backgroundColor: p.color }}
+                          />
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              p.connected ? 'bg-emerald-400' : 'bg-zinc-600'
+                            }`}
+                          />
+                          {isMe ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowSeatPicker((s) => !s);
+                                setDismissedReassignNotice(true);
+                              }}
+                              title="Change your symbol or color"
+                              className="text-xl shrink-0 rounded-lg px-1 -mx-1 hover:bg-white/[0.08] transition cursor-pointer"
+                            >
+                              {p.avatar}
+                            </button>
+                          ) : (
+                            <span className="text-xl shrink-0">{p.avatar}</span>
+                          )}
+                          <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-sm text-zinc-100 truncate">
+                              {p.name}
+                            </span>
+                            {p.id === room.hostId && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/[0.12] text-[#d4b982]">
+                                <Crown className="w-2.5 h-2.5" /> Host
+                              </span>
+                            )}
+                            {p.isBot && (
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.09] text-zinc-400">
+                                Bot
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {isMe && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowSeatPicker((s) => !s);
+                                setDismissedReassignNotice(true);
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-medium border flex items-center gap-1 transition cursor-pointer ${
+                                showSeatPicker
+                                  ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
+                                  : 'bg-white/[0.05] hover:bg-white/[0.10] border-white/[0.10] text-zinc-300'
+                              }`}
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span className="hidden sm:inline">Change</span>
+                            </button>
+                          )}
+
+                          {room.game.supportsTeams && (
+                            <button
+                              type="button"
+                              disabled={busy || p.id !== viewerId}
+                              onClick={() =>
+                                run(() =>
+                                  api.switchTeam(
+                                    token,
+                                    room.code,
+                                    p.team === 'white' ? 'black' : 'white',
+                                  ),
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                                p.team === 'white'
+                                  ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
+                                  : 'bg-zinc-800 text-zinc-200 border-zinc-600'
+                              }`}
+                            >
+                              {p.team === 'white' ? 'White Team' : 'Black Team'}
+                            </button>
+                          )}
+
+                          {isHost && p.id !== room.hostId && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => run(() => api.removePlayer(token, room.code, p.id))}
+                              className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.05] transition cursor-pointer"
+                              aria-label={`Remove ${p.name}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {room.game.supportsTeams && (
-                        <button
-                          type="button"
-                          disabled={busy || p.id !== viewerId}
-                          onClick={() =>
-                            run(() =>
-                              api.switchTeam(
-                                token,
-                                room.code,
-                                p.team === 'white' ? 'black' : 'white',
-                              ),
-                            )
-                          }
-                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                            p.team === 'white'
-                              ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
-                              : 'bg-zinc-800 text-zinc-200 border-zinc-600'
-                          }`}
-                        >
-                          {p.team === 'white' ? 'White Team' : 'Black Team'}
-                        </button>
-                      )}
+                      {isMe && showSeatPicker && (
+                        <div className="rounded-2xl bg-[#16181d] border border-white/[0.08] p-3.5 space-y-3 shadow-inner">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                                Room Symbol
+                              </span>
+                              <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                                <Lock className="w-2.5 h-2.5" />
+                                Locked symbols are in use
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-6 gap-1.5">
+                              {PLAYER_AVATARS.map((em) => {
+                                const takenBy = takenAvatars[em];
+                                const isTaken = Boolean(takenBy);
+                                const isCurrent = p.avatar === em;
+                                return (
+                                  <button
+                                    key={em}
+                                    type="button"
+                                    disabled={busy || isTaken}
+                                    onClick={() => {
+                                      if (isCurrent) return;
+                                      setDismissedReassignNotice(true);
+                                      void run(() =>
+                                        api.updateSeat(token, room.code, { avatar: em }),
+                                      );
+                                    }}
+                                    title={takenBy ? `Taken by ${takenBy}` : `Use ${em}`}
+                                    aria-label={
+                                      takenBy ? `${em} taken by ${takenBy}` : `Use symbol ${em}`
+                                    }
+                                    className={`relative h-9 rounded-xl text-lg flex items-center justify-center transition ${
+                                      isTaken
+                                        ? 'bg-[#0f1013]/60 border border-white/[0.05] opacity-30 cursor-not-allowed grayscale'
+                                        : isCurrent
+                                          ? 'bg-[#f2ede2]/15 border border-[#d4b982]/80 ring-1 ring-[#d4b982]/40 cursor-default'
+                                          : 'bg-[#0f1013] border border-white/[0.08] hover:border-white/25 cursor-pointer'
+                                    }`}
+                                  >
+                                    <span
+                                      className={
+                                        isTaken ? 'line-through decoration-zinc-400' : ''
+                                      }
+                                    >
+                                      {em}
+                                    </span>
+                                    {isTaken && (
+                                      <Lock className="w-2.5 h-2.5 text-zinc-300 absolute bottom-0.5 right-0.5" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
 
-                      {isHost && p.id !== room.hostId && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => run(() => api.removePlayer(token, room.code, p.id))}
-                          className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.05] transition cursor-pointer"
-                          aria-label={`Remove ${p.name}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                              Seat Color
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {PLAYER_COLORS.map((c) => {
+                                const takenBy = takenColors[c.toLowerCase()];
+                                const isTaken = Boolean(takenBy);
+                                const isCurrent = p.color.toLowerCase() === c.toLowerCase();
+                                return (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    disabled={busy || isTaken}
+                                    onClick={() => {
+                                      if (isCurrent) return;
+                                      void run(() =>
+                                        api.updateSeat(token, room.code, { color: c }),
+                                      );
+                                    }}
+                                    style={{ backgroundColor: c }}
+                                    title={takenBy ? `Taken by ${takenBy}` : `Color ${c}`}
+                                    aria-label={
+                                      takenBy ? `Color ${c} taken by ${takenBy}` : `Color ${c}`
+                                    }
+                                    className={`relative w-7 h-7 rounded-full transition flex items-center justify-center ${
+                                      isTaken
+                                        ? 'opacity-30 cursor-not-allowed ring-1 ring-white/10'
+                                        : isCurrent
+                                          ? 'ring-2 ring-[#f2ede2] ring-offset-2 ring-offset-[#16181d] scale-110 cursor-default'
+                                          : 'opacity-75 hover:opacity-100 cursor-pointer'
+                                    }`}
+                                  >
+                                    {isTaken && <Lock className="w-3 h-3 text-black/80" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
                       )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
                 {Array.from({ length: openSeats }, (_, idx) => (
                   <div

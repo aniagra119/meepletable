@@ -1,7 +1,10 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
+  BOT_AVATARS,
   GameRegistry,
   GameRunner,
+  PLAYER_AVATARS,
+  PLAYER_COLORS,
   type ActiveTableItem,
   type ChatMessage,
   type GuestProfile,
@@ -14,8 +17,6 @@ import {
 import type { Repository, RoomRecord } from '../db/repository.js';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const BOT_AVATARS = ['🤖', '🦾', '🎲', '♟️', '🧠', '👾'];
-const BOT_COLORS = ['#64748b', '#0ea5e9', '#10b981', '#a855f7', '#f59e0b', '#ef4444'];
 
 export interface RoomManagerOptions {
   botDelayMs?: number;
@@ -82,6 +83,47 @@ export class RoomManager {
       ...p,
       connected: p.isBot || (this.presenceChecker ? this.presenceChecker(room.code, p.id) : false),
     }));
+  }
+
+  private pickUniqueSeatAppearance(
+    players: PlayerSeat[],
+    preferredAvatar: string,
+    preferredColor: string,
+    isBot: boolean,
+    excludePlayerId?: string,
+  ): { avatar: string; color: string } {
+    const others = excludePlayerId ? players.filter((p) => p.id !== excludePlayerId) : players;
+    const usedAvatars = new Set(others.map((p) => p.avatar));
+    const usedColors = new Set(others.map((p) => p.color.toLowerCase()));
+
+    const avatarPool: readonly string[] = isBot
+      ? [...BOT_AVATARS, ...PLAYER_AVATARS]
+      : [...PLAYER_AVATARS, ...BOT_AVATARS];
+
+    const cleanAvatar = preferredAvatar.trim();
+    let avatar = cleanAvatar && !usedAvatars.has(cleanAvatar) ? cleanAvatar : '';
+    if (!avatar) {
+      avatar = avatarPool.find((em) => !usedAvatars.has(em)) ?? '';
+    }
+    if (!avatar) {
+      for (let i = 1; i < 1000; i++) {
+        const candidate = `P${i}`;
+        if (!usedAvatars.has(candidate)) {
+          avatar = candidate;
+          break;
+        }
+      }
+    }
+
+    const cleanColor = preferredColor.trim();
+    let color =
+      cleanColor && !usedColors.has(cleanColor.toLowerCase()) ? cleanColor : '';
+    if (!color) {
+      color =
+        PLAYER_COLORS.find((c) => !usedColors.has(c.toLowerCase())) ?? PLAYER_COLORS[0]!;
+    }
+
+    return { avatar, color };
   }
 
   getAllowedChatChannels(room: RoomRecord, viewerId: string | null): string[] {
@@ -252,11 +294,17 @@ export class RoomManager {
 
       const whiteCount = room.players.filter((p) => p.team === 'white').length;
       const blackCount = room.players.filter((p) => p.team === 'black').length;
+      const appearance = this.pickUniqueSeatAppearance(
+        room.players,
+        guest.avatar,
+        guest.color,
+        false,
+      );
       const seat: PlayerSeat = {
         id: guest.id,
         name: guest.name,
-        avatar: guest.avatar,
-        color: guest.color,
+        avatar: appearance.avatar,
+        color: appearance.color,
         isBot: false,
         connected: false,
         team: game.meta.supportsTeams
@@ -288,6 +336,53 @@ export class RoomManager {
     });
   }
 
+  async updateSeat(
+    code: string,
+    playerId: string,
+    patch: { avatar?: string; color?: string },
+  ): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new Error('Room not found');
+      if (room.status !== 'lobby') {
+        throw new Error('Cannot change symbol after game starts');
+      }
+      const seat = room.players.find((p) => p.id === playerId);
+      if (!seat) throw new Error('Player not at table');
+
+      if (patch.avatar !== undefined) {
+        const avatar = patch.avatar.trim();
+        if (!avatar || avatar.length > 16) {
+          throw new Error('Invalid symbol');
+        }
+        const conflict = room.players.find((p) => p.id !== playerId && p.avatar === avatar);
+        if (conflict) {
+          throw new Error(`Symbol ${avatar} is already taken by ${conflict.name} in this room`);
+        }
+        seat.avatar = avatar;
+      }
+
+      if (patch.color !== undefined) {
+        const color = patch.color.trim();
+        if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
+          throw new Error('Invalid color');
+        }
+        const conflict = room.players.find(
+          (p) => p.id !== playerId && p.color.toLowerCase() === color.toLowerCase(),
+        );
+        if (conflict) {
+          throw new Error(`That color is already taken by ${conflict.name} in this room`);
+        }
+        seat.color = color;
+      }
+
+      room.updatedAt = Date.now();
+      this.repo.saveRoom(room);
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, playerId)!;
+    });
+  }
+
   async addBot(code: string, requesterId: string, team?: 'white' | 'black'): Promise<RoomDetail> {
     return this.withLock(code, () => {
       const room = this.repo.getRoom(code);
@@ -302,11 +397,17 @@ export class RoomManager {
       const botIndex = room.players.filter((p) => p.isBot).length + 1;
       const whiteCount = room.players.filter((p) => p.team === 'white').length;
       const blackCount = room.players.filter((p) => p.team === 'black').length;
+      const appearance = this.pickUniqueSeatAppearance(
+        room.players,
+        BOT_AVATARS[(botIndex - 1) % BOT_AVATARS.length]!,
+        PLAYER_COLORS[room.players.length % PLAYER_COLORS.length]!,
+        true,
+      );
       const botSeat: PlayerSeat = {
         id: `bot_${randomBytes(4).toString('hex')}`,
         name: `Bot ${botIndex}`,
-        avatar: BOT_AVATARS[(botIndex - 1) % BOT_AVATARS.length]!,
-        color: BOT_COLORS[(botIndex - 1) % BOT_COLORS.length]!,
+        avatar: appearance.avatar,
+        color: appearance.color,
         isBot: true,
         connected: true,
         team: game.meta.supportsTeams
@@ -385,6 +486,10 @@ export class RoomManager {
         );
       }
 
+      if (new Set(room.players.map((p) => p.avatar)).size !== room.players.length) {
+        throw new Error('Each player must have a unique symbol before starting the game');
+      }
+
       const runner = new GameRunner(game);
       const actualSeed = seed ?? randomInt(1, 2_147_483_647);
       const snap = runner.init(room.players, room.options, actualSeed);
@@ -437,6 +542,13 @@ export class RoomManager {
       }
 
       const game = this.registry.get(room.gameId);
+      const deduped: PlayerSeat[] = [];
+      for (const p of room.players) {
+        const appearance = this.pickUniqueSeatAppearance(deduped, p.avatar, p.color, p.isBot);
+        deduped.push({ ...p, avatar: appearance.avatar, color: appearance.color });
+      }
+      room.players = deduped;
+
       const runner = new GameRunner(game);
       const prevActive = room.activePlayerIds;
 
@@ -474,6 +586,13 @@ export class RoomManager {
       }
 
       const game = this.registry.get(room.gameId);
+      const deduped: PlayerSeat[] = [];
+      for (const p of room.players) {
+        const appearance = this.pickUniqueSeatAppearance(deduped, p.avatar, p.color, p.isBot);
+        deduped.push({ ...p, avatar: appearance.avatar, color: appearance.color });
+      }
+      room.players = deduped;
+
       const runner = new GameRunner(game);
       const snap = this.buildSnapshot(room);
       const res = runner.undo(snap, playerId, room.allowUndo);
@@ -506,6 +625,13 @@ export class RoomManager {
       if (!room) throw new Error('Room not found');
       if (room.hostId !== requesterId) throw new Error('Only host can start rematch');
       const game = this.registry.get(room.gameId);
+      const deduped: PlayerSeat[] = [];
+      for (const p of room.players) {
+        const appearance = this.pickUniqueSeatAppearance(deduped, p.avatar, p.color, p.isBot);
+        deduped.push({ ...p, avatar: appearance.avatar, color: appearance.color });
+      }
+      room.players = deduped;
+
       const runner = new GameRunner(game);
       const seed = randomInt(1, 2_147_483_647);
       const snap = runner.init(room.players, room.options, seed);

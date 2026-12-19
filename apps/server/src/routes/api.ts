@@ -152,6 +152,19 @@ export function registerApiRoutes(
     },
   );
 
+  app.patch<{ Params: { code: string }; Body: { avatar?: string; color?: string } }>(
+    '/api/rooms/:code/seat',
+    async (req, reply) => {
+      const guest = requireGuest(req);
+      try {
+        const room = await deps.rooms.updateSeat(req.params.code, guest.id, req.body ?? {});
+        return { room };
+      } catch (err) {
+        return reply.code(400).send({ error: err instanceof Error ? err.message : 'Seat update failed' });
+      }
+    },
+  );
+
   app.post<{ Params: { code: string }; Body: { team?: 'white' | 'black' } }>(
     '/api/rooms/:code/bot',
     async (req, reply) => {

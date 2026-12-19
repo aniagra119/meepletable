@@ -1,28 +1,68 @@
-import React, { useState } from 'react';
-import { Dices, KeyRound, Sparkles, UserPlus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Dices, KeyRound, Lock, Sparkles, UserPlus } from 'lucide-react';
+import { PLAYER_AVATARS, PLAYER_COLORS } from '@meepletable/engine';
 import { api, type StoredSession } from '../lib/api';
 
-const AVATARS = ['🦊', '🦉', '🦜', '🐻', '🏴‍☠️', '🌙', '🎨', '🦁', '🐼', '🐢', '🐝', '🦄'];
-const COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', '#ef4444', '#06b6d4', '#84cc16'];
-
 interface NamePromptProps {
+  roomCode?: string;
   title?: string;
   subtitle?: string;
   onComplete: (session: StoredSession) => void;
 }
 
 export function NamePrompt({
+  roomCode,
   title = 'Pull up a chair at MeepleTable',
   subtitle = 'Zero sign-up — pick a seat badge, create a room, or share a 6-letter code with friends.',
   onComplete,
 }: NamePromptProps) {
   const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState(AVATARS[0]!);
-  const [color, setColor] = useState(COLORS[0]!);
+  const [avatar, setAvatar] = useState<string>(
+    () => PLAYER_AVATARS[Math.floor(Math.random() * PLAYER_AVATARS.length)]!,
+  );
+  const [color, setColor] = useState<string>(
+    () => PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]!,
+  );
+  const [takenAvatars, setTakenAvatars] = useState<Record<string, string>>({});
+  const [takenColors, setTakenColors] = useState<Record<string, string>>({});
   const [showRecover, setShowRecover] = useState(false);
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!roomCode) return;
+    let cancelled = false;
+    void api
+      .getRoom(roomCode)
+      .then((res) => {
+        if (cancelled) return;
+        const avatarMap: Record<string, string> = {};
+        const colorMap: Record<string, string> = {};
+        for (const p of res.room.players) {
+          avatarMap[p.avatar] = p.name;
+          colorMap[p.color.toLowerCase()] = p.name;
+        }
+        setTakenAvatars(avatarMap);
+        setTakenColors(colorMap);
+        setAvatar((prev) => {
+          if (!avatarMap[prev]) return prev;
+          return PLAYER_AVATARS.find((em) => !avatarMap[em]) ?? prev;
+        });
+        setColor((prev) => {
+          if (!colorMap[prev.toLowerCase()]) return prev;
+          return PLAYER_COLORS.find((c) => !colorMap[c.toLowerCase()]) ?? prev;
+        });
+      })
+      .catch(() => {
+        // Ignore if room doesn't exist or can't be fetched yet
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [roomCode]);
+
+  const hasTakenSymbols = Object.keys(takenAvatars).length > 0;
 
   const submitGuest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,24 +187,44 @@ export function NamePrompt({
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-1.5">
-                Table Avatar
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  Table Avatar
+                </label>
+                {hasTakenSymbols && (
+                  <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                    <Lock className="w-2.5 h-2.5" />
+                    Symbols in use at this table are locked
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-6 gap-1.5">
-                {AVATARS.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={() => setAvatar(em)}
-                    className={`h-10 rounded-xl text-xl flex items-center justify-center transition cursor-pointer ${
-                      avatar === em
-                        ? 'bg-white/[0.12] border border-[#d4b982]/70 scale-105'
-                        : 'bg-[#0b0c0f] border border-white/[0.08] hover:border-white/20'
-                    }`}
-                  >
-                    {em}
-                  </button>
-                ))}
+                {PLAYER_AVATARS.map((em) => {
+                  const takenBy = takenAvatars[em];
+                  const isTaken = Boolean(takenBy);
+                  return (
+                    <button
+                      key={em}
+                      type="button"
+                      disabled={isTaken}
+                      onClick={() => setAvatar(em)}
+                      title={takenBy ? `Taken by ${takenBy}` : `Pick ${em}`}
+                      aria-label={takenBy ? `${em} taken by ${takenBy}` : `Pick symbol ${em}`}
+                      className={`relative h-10 rounded-xl text-xl flex items-center justify-center transition ${
+                        isTaken
+                          ? 'bg-[#0b0c0f]/60 border border-white/[0.05] opacity-30 cursor-not-allowed grayscale'
+                          : avatar === em
+                            ? 'bg-white/[0.12] border border-[#d4b982]/70 scale-105 cursor-pointer'
+                            : 'bg-[#0b0c0f] border border-white/[0.08] hover:border-white/20 cursor-pointer'
+                      }`}
+                    >
+                      <span className={isTaken ? 'line-through decoration-zinc-400' : ''}>{em}</span>
+                      {isTaken && (
+                        <Lock className="w-2.5 h-2.5 text-zinc-300 absolute bottom-0.5 right-0.5" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -173,20 +233,30 @@ export function NamePrompt({
                 Player Color
               </label>
               <div className="flex flex-wrap gap-2">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setColor(c)}
-                    style={{ backgroundColor: c }}
-                    className={`w-7 h-7 rounded-full transition cursor-pointer ${
-                      color === c
-                        ? 'ring-2 ring-white ring-offset-2 ring-offset-[#141519] scale-110'
-                        : 'opacity-70 hover:opacity-100'
-                    }`}
-                    aria-label={`Color ${c}`}
-                  />
-                ))}
+                {PLAYER_COLORS.map((c) => {
+                  const takenBy = takenColors[c.toLowerCase()];
+                  const isTaken = Boolean(takenBy);
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      disabled={isTaken}
+                      onClick={() => setColor(c)}
+                      style={{ backgroundColor: c }}
+                      title={takenBy ? `Taken by ${takenBy}` : `Color ${c}`}
+                      className={`relative w-7 h-7 rounded-full transition flex items-center justify-center ${
+                        isTaken
+                          ? 'opacity-25 cursor-not-allowed ring-1 ring-white/10'
+                          : color === c
+                            ? 'ring-2 ring-white ring-offset-2 ring-offset-[#141519] scale-110 cursor-pointer'
+                            : 'opacity-70 hover:opacity-100 cursor-pointer'
+                      }`}
+                      aria-label={takenBy ? `Color ${c} taken by ${takenBy}` : `Color ${c}`}
+                    >
+                      {isTaken && <Lock className="w-3 h-3 text-black/80" />}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

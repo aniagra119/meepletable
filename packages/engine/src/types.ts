@@ -2,6 +2,34 @@ import type { SeededRNG } from './rng.js';
 
 export type Complexity = 'Light' | 'Medium' | 'Medium-Heavy';
 
+export const PLAYER_AVATARS = [
+  '🦊',
+  '🦉',
+  '🦜',
+  '🐻',
+  '🏴‍☠️',
+  '🌙',
+  '🎨',
+  '🦁',
+  '🐼',
+  '🐢',
+  '🐝',
+  '🦄',
+] as const;
+
+export const BOT_AVATARS = ['🤖', '🦾', '🎲', '♟️', '🧠', '👾', '⚙️', '🛸'] as const;
+
+export const PLAYER_COLORS = [
+  '#f59e0b',
+  '#3b82f6',
+  '#10b981',
+  '#8b5cf6',
+  '#ec4899',
+  '#ef4444',
+  '#06b6d4',
+  '#84cc16',
+] as const;
+
 export interface PlayerSeat {
   id: string;
   name: string;

@@ -1,18 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { GuestProfile } from '@meepletable/engine';
+import { PLAYER_AVATARS, PLAYER_COLORS, type GuestProfile } from '@meepletable/engine';
 import type { Repository } from '../db/repository.js';
-
-const AVATAR_POOL = ['🦊', '🐻', '🐸', '🦉', '🐼', '🦁', '🐙', '🦄', '🐝', '🐢'];
-const COLOR_POOL = [
-  '#f59e0b',
-  '#3b82f6',
-  '#10b981',
-  '#8b5cf6',
-  '#ec4899',
-  '#ef4444',
-  '#06b6d4',
-  '#84cc16',
-];
 
 const SAFE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -41,8 +29,10 @@ export class IdentityService {
     profile: GuestProfile;
   } {
     const cleanName = input.name.trim().slice(0, 24) || 'Player';
-    const avatar = input.avatar?.trim() || AVATAR_POOL[Math.floor(Math.random() * AVATAR_POOL.length)]!;
-    const color = input.color?.trim() || COLOR_POOL[Math.floor(Math.random() * COLOR_POOL.length)]!;
+    const avatar =
+      input.avatar?.trim() || PLAYER_AVATARS[Math.floor(Math.random() * PLAYER_AVATARS.length)]!;
+    const color =
+      input.color?.trim() || PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]!;
 
     const id = `g_${randomUUID().slice(0, 12)}`;
     const token = generateToken();
