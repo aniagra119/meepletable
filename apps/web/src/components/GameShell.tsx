@@ -18,6 +18,7 @@ import type { GameMeta, RoomDetail } from '@meepletable/engine';
 import type { FloatingReaction, TurnNudgeEvent } from '../lib/useRoomSocket';
 import { GameOverSheet } from './GameOverSheet';
 import { getGameBoard } from '../games/registry';
+import { resolveGamePhaseBanner, type GenericViewMeta } from '../games/phaseBanner';
 import { api } from '../lib/api';
 import { GameEmblem, TABLE_SURFACE_CLASS } from './GameIcons';
 import { RichRulesBody } from './TurnCoach';
@@ -107,36 +108,8 @@ export function GameShell({
     .map((id) => room.players.find((p) => p.id === id)?.name ?? id)
     .join(', ');
   const latestLog = room.log[room.log.length - 1];
-  const viewMeta = room.view as {
-    phase?: string;
-    endTriggeredBy?: string | null;
-    roundNumber?: number;
-    totalRounds?: number;
-    maxRounds?: number;
-    seasonNumber?: number;
-    totalSeasons?: number;
-    pendingStep?: { kind?: string; sourceLabel?: string } | null;
-  } | null;
-  const isDiscardPhase = viewMeta?.phase === 'DISCARD_EXCESS';
-  const isDraftPhase = viewMeta?.phase === 'OPENING_DRAFT';
-  const isEncryptPhase = viewMeta?.phase === 'ENCRYPT';
-  const isGuessPhase = viewMeta?.phase === 'GUESS';
-  const isRoundResultPhase = viewMeta?.phase === 'ROUND_RESULT';
-  const isSelectRegionPhase = viewMeta?.phase === 'SELECT_REGION';
-  const isSanctuaryDraftPhase = viewMeta?.phase === 'SANCTUARY_AND_DRAFT';
-  const isHighRiskBetPhase = viewMeta?.phase === 'HIGH_RISK_BET';
-  const isSeasonPlayPhase = viewMeta?.phase === 'SEASON_PLAY';
-  const isSeasonSummaryPhase = viewMeta?.phase === 'SEASON_SUMMARY';
-  const isBiddingPhase = viewMeta?.phase === 'BIDDING';
-  const isTrickPlayPhase = viewMeta?.phase === 'TRICK_PLAY';
-  const isRoundSummaryPhase = viewMeta?.phase === 'ROUND_SUMMARY';
-  const isResolveBeatenPhase = viewMeta?.phase === 'RESOLVE_BEATEN';
-  const isResolveDrawnPhase = viewMeta?.phase === 'RESOLVE_DRAWN';
-  const isRoundEndPhase = viewMeta?.phase === 'ROUND_END';
-  const isStorytellerCluePhase = viewMeta?.phase === 'STORYTELLER_CLUE';
-  const isSubmitDecoysPhase = viewMeta?.phase === 'SUBMIT_DECOYS';
-  const isVotePhase = viewMeta?.phase === 'VOTE';
-  const isRoundRevealPhase = viewMeta?.phase === 'ROUND_REVEAL';
+  const viewMeta = room.view as GenericViewMeta | null;
+  const phaseBanner = resolveGamePhaseBanner(room.game.id, room.view, room.status, actionPending);
   const roundCap = viewMeta?.totalRounds ?? viewMeta?.maxRounds;
   const seasonCap = viewMeta?.totalSeasons;
   const isFinalRound = Boolean(viewMeta?.endTriggeredBy) && room.status === 'playing';
@@ -595,63 +568,18 @@ export function GameShell({
                     </span>
                   );
                 }
-                if (isDiscardPhase) {
+                if (phaseBanner.urgent) {
                   return (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/90 text-white text-[11px] font-semibold shrink-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                      Discard Excess Spices
+                      {phaseBanner.label}
                     </span>
                   );
                 }
-                const label = isDraftPhase
-                  ? 'Opening Draft'
-                  : isEncryptPhase
-                    ? 'Write 3 Clues'
-                    : isGuessPhase
-                      ? 'Submit Code Guess'
-                      : isRoundResultPhase
-                        ? 'Start Next Round'
-                        : isSelectRegionPhase
-                          ? 'Pick Region'
-                          : isSanctuaryDraftPhase
-                            ? 'Sanctuary / Draft'
-                            : isHighRiskBetPhase
-                              ? 'Opening Wager'
-                              : isSeasonPlayPhase
-                                ? 'Play Artworks'
-                                : isSeasonSummaryPhase
-                                  ? 'Start Next Season'
-                                  : isBiddingPhase
-                                    ? 'Lock Secret Bid'
-                                    : isTrickPlayPhase
-                                      ? 'Play a Card'
-                                      : isRoundSummaryPhase
-                                        ? 'Deal Next Round'
-                                        : isResolveBeatenPhase
-                                          ? 'Keep or Discard Beaten'
-                                          : isResolveDrawnPhase
-                                            ? 'Resolve Drawn / JUNGO'
-                                            : isRoundEndPhase
-                                              ? 'Deal Next Round'
-                                              : isStorytellerCluePhase
-                                                ? 'Give Storyteller Clue'
-                                                : isSubmitDecoysPhase
-                                                  ? 'Submit Decoy Card'
-                                                  : isVotePhase
-                                                    ? 'Cast Your Vote'
-                                                    : isRoundRevealPhase
-                                                      ? 'Start Next Round'
-                                                      : viewMeta?.pendingStep?.sourceLabel
-                                                        ? actionPending
-                                                          ? 'Sending…'
-                                                          : viewMeta.pendingStep.sourceLabel
-                                                        : actionPending
-                                                          ? 'Sending…'
-                                                          : 'Your Turn';
                 return (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#f2ede2] text-[#141518] text-[11px] font-semibold tracking-tight shadow-sm truncate max-w-[220px] shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
-                    <span className="truncate">{label}</span>
+                    <span className="truncate">{phaseBanner.label}</span>
                   </span>
                 );
               })()}
