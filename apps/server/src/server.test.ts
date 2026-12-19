@@ -1491,4 +1491,108 @@ describe('MeepleTable Server Integration', () => {
     const { matches } = (await recentRes.json()) as { matches: Array<{ matchId: string }> };
     expect(matches.some((m) => m.matchId === match.matchId)).toBe(true);
   });
+
+  it('randomizes play order on startGame and rematch while preserving teams in Decrypto', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-order-'));
+    const dbPath = join(dir, 'order.sqlite');
+    const ctx = await createServer({ dbPath, botDelayMs: 0, rateLimit: false });
+    cleanups.push(async () => {
+      await ctx.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected TCP address');
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    const host = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Host' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+
+    // 1. Non-team game (Century: Spice Road) with 4 players across 12 rematches
+    const { room: cRoom } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${host.token}` },
+        body: JSON.stringify({ gameId: 'century-spice-road' }),
+      })
+    ).json()) as { room: { code: string } };
+    for (let i = 0; i < 3; i++) {
+      await fetch(`${base}/api/rooms/${cRoom.code}/bot`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${host.token}` },
+      });
+    }
+    const cStart = (await (
+      await fetch(`${base}/api/rooms/${cRoom.code}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${host.token}` },
+        body: JSON.stringify({}),
+      })
+    ).json()) as { room: { players: Array<{ id: string }>; activePlayerIds: string[] } };
+    const expectedIds = cStart.room.players.map((p) => p.id).sort();
+    const firstSeats = new Set<string>([cStart.room.players[0]!.id]);
+
+    for (let i = 0; i < 12; i++) {
+      const rm = (await (
+        await fetch(`${base}/api/rooms/${cRoom.code}/rematch`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${host.token}` },
+        })
+      ).json()) as { room: { players: Array<{ id: string }> } };
+      expect(rm.room.players.map((p) => p.id).sort()).toEqual(expectedIds);
+      firstSeats.add(rm.room.players[0]!.id);
+    }
+    expect(firstSeats.size).toBeGreaterThan(1);
+
+    // 2. Team game (Decrypto) preserves white/black team assignments while shuffling order
+    const { room: dRoom } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${host.token}` },
+        body: JSON.stringify({ gameId: 'decrypto' }),
+      })
+    ).json()) as { room: { code: string } };
+    for (let i = 0; i < 3; i++) {
+      await fetch(`${base}/api/rooms/${dRoom.code}/bot`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${host.token}` },
+      });
+    }
+    const dLobby = (await (await fetch(`${base}/api/rooms/${dRoom.code}`)).json()) as {
+      room: { players: Array<{ id: string; team?: string }> };
+    };
+    const originalTeams = new Map(dLobby.room.players.map((p) => [p.id, p.team]));
+
+    const dStart = (await (
+      await fetch(`${base}/api/rooms/${dRoom.code}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${host.token}` },
+        body: JSON.stringify({}),
+      })
+    ).json()) as { room: { players: Array<{ id: string; team?: string }> } };
+    const orders = new Set<string>([dStart.room.players.map((p) => p.id).join(',')]);
+    for (const p of dStart.room.players) {
+      expect(p.team).toBe(originalTeams.get(p.id));
+    }
+
+    for (let i = 0; i < 10; i++) {
+      const rm = (await (
+        await fetch(`${base}/api/rooms/${dRoom.code}/rematch`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${host.token}` },
+        })
+      ).json()) as { room: { players: Array<{ id: string; team?: string }> } };
+      for (const p of rm.room.players) {
+        expect(p.team).toBe(originalTeams.get(p.id));
+      }
+      orders.add(rm.room.players.map((p) => p.id).join(','));
+    }
+    expect(orders.size).toBeGreaterThan(1);
+  });
 });

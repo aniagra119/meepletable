@@ -5,6 +5,7 @@ import {
   GameRunner,
   PLAYER_AVATARS,
   PLAYER_COLORS,
+  SeededRNG,
   type ActiveTableItem,
   type ArchivedMatch,
   type BotDifficulty,
@@ -694,6 +695,11 @@ export class RoomManager {
 
       const runner = new GameRunner(game);
       const actualSeed = seed ?? randomInt(1, 2_147_483_647);
+      room.players = this.randomizePlayOrder(
+        room.players,
+        Boolean(game.meta.supportsTeams),
+        new SeededRNG((actualSeed ^ 0x5f3759df) >>> 0),
+      );
       const snap = runner.init(room.players, room.options, actualSeed);
       const active = runner.getActivePlayers(snap);
 
@@ -827,6 +833,30 @@ export class RoomManager {
     });
   }
 
+  private randomizePlayOrder(
+    players: PlayerSeat[],
+    supportsTeams: boolean,
+    rng: SeededRNG,
+  ): PlayerSeat[] {
+    if (players.length <= 1) return [...players];
+    if (!supportsTeams) return rng.shuffle(players);
+
+    const white = rng.shuffle(players.filter((p) => p.team === 'white'));
+    const black = rng.shuffle(players.filter((p) => p.team === 'black'));
+    const other = rng.shuffle(players.filter((p) => p.team !== 'white' && p.team !== 'black'));
+    const whiteFirst = rng.nextInt(2) === 0;
+    const first = whiteFirst ? white : black;
+    const second = whiteFirst ? black : white;
+
+    const interleaved: PlayerSeat[] = [];
+    const maxLen = Math.max(first.length, second.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (i < first.length) interleaved.push(first[i]!);
+      if (i < second.length) interleaved.push(second[i]!);
+    }
+    return [...interleaved, ...other];
+  }
+
   async rematch(code: string, requesterId: string): Promise<RoomDetail> {
     return this.withLock(code, () => {
       const room = this.repo.getRoom(code);
@@ -841,6 +871,11 @@ export class RoomManager {
 
       const runner = new GameRunner(game);
       const seed = randomInt(1, 2_147_483_647);
+      room.players = this.randomizePlayOrder(
+        room.players,
+        Boolean(game.meta.supportsTeams),
+        new SeededRNG((seed ^ 0x5f3759df) >>> 0),
+      );
       const snap = runner.init(room.players, room.options, seed);
 
       const prevVersion = room.version;

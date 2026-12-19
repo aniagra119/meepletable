@@ -437,45 +437,53 @@ describe('Complete Lobby, Turn Rotation & WebSocket E2E Verification', () => {
     c1.ws.send(JSON.stringify({ type: 'ping' }));
     expect((await pongPromise).type).toBe('pong');
 
-    // Out-of-turn action from P2 rejected
-    const outErr = nextWsMsg(c2.ws, (m) => m.type === 'error');
-    const p2Action = pickActionFromView('century-spice-road', c2.initial.view as any, p2.profile.id);
-    c2.ws.send(JSON.stringify({ type: 'action', action: p2Action, expectedVersion: c2.initial.version }));
+    // Determine actual first/second player after randomized play order
+    const firstId = c1.initial.activePlayerIds[0]!;
+    const firstIsP1 = firstId === p1.profile.id;
+    const first = firstIsP1 ? p1 : p2;
+    const second = firstIsP1 ? p2 : p1;
+    const fConn = firstIsP1 ? c1 : c2;
+    const sConn = firstIsP1 ? c2 : c1;
+
+    // Out-of-turn action from second player rejected
+    const outErr = nextWsMsg(sConn.ws, (m) => m.type === 'error');
+    const secondAction = pickActionFromView('century-spice-road', sConn.initial.view as any, second.profile.id);
+    sConn.ws.send(JSON.stringify({ type: 'action', action: secondAction, expectedVersion: sConn.initial.version }));
     expect((await outErr).type).toBe('error');
 
     // Version conflict rejected
-    const staleErr = nextWsMsg(c1.ws, (m) => m.type === 'error');
-    const c1Hand = ((c1.initial.view as any).players.find((p: any) => p.id === p1.profile.id).hand as Array<any>);
-    const p1Produce = c1Hand.find((c) => c.kind === 'produce') ?? c1Hand[0];
-    const p1Action = { type: 'PLAY_MERCHANT', cardId: p1Produce.id };
-    c1.ws.send(JSON.stringify({ type: 'action', action: p1Action, expectedVersion: 999 }));
+    const staleErr = nextWsMsg(fConn.ws, (m) => m.type === 'error');
+    const fHand = ((fConn.initial.view as any).players.find((p: any) => p.id === first.profile.id).hand as Array<any>);
+    const fProduce = fHand.find((c) => c.kind === 'produce') ?? fHand[0];
+    const fAction = { type: 'PLAY_MERCHANT', cardId: fProduce.id };
+    fConn.ws.send(JSON.stringify({ type: 'action', action: fAction, expectedVersion: 999 }));
     const staleMsg = await staleErr;
     if (staleMsg.type === 'error') expect(staleMsg.message).toMatch(/version mismatch/i);
 
-    // Valid P1 move + P2 sees turn pass -> P1 Undo restores turn
-    const p2TurnMsg = nextWsMsg(c2.ws, (m) => m.type === 'room_state' && m.room.version > c1.initial.version);
-    c1.ws.send(JSON.stringify({ type: 'action', action: p1Action, expectedVersion: c1.initial.version }));
-    const afterP1 = await p2TurnMsg;
-    if (afterP1.type !== 'room_state') throw new Error('Expected room_state');
-    expect(afterP1.room.activePlayerIds).toEqual([p2.profile.id]);
+    // Valid first-player move + second sees turn pass -> Undo restores turn
+    const sTurnMsg = nextWsMsg(sConn.ws, (m) => m.type === 'room_state' && m.room.version > fConn.initial.version);
+    fConn.ws.send(JSON.stringify({ type: 'action', action: fAction, expectedVersion: fConn.initial.version }));
+    const afterFirst = await sTurnMsg;
+    if (afterFirst.type !== 'room_state') throw new Error('Expected room_state');
+    expect(afterFirst.room.activePlayerIds).toEqual([second.profile.id]);
 
-    const afterUndoPromise = nextWsMsg(c1.ws, (m) => m.type === 'room_state' && m.room.activePlayerIds[0] === p1.profile.id);
-    c1.ws.send(JSON.stringify({ type: 'undo' }));
+    const afterUndoPromise = nextWsMsg(fConn.ws, (m) => m.type === 'room_state' && m.room.activePlayerIds[0] === first.profile.id);
+    fConn.ws.send(JSON.stringify({ type: 'undo' }));
     const afterUndo = await afterUndoPromise;
     if (afterUndo.type !== 'room_state') throw new Error('Expected room_state');
-    expect(afterUndo.room.activePlayerIds).toEqual([p1.profile.id]);
+    expect(afterUndo.room.activePlayerIds).toEqual([first.profile.id]);
 
-    // Disconnect P2, make move on P1, reconnect P2 -> sees latest state & turn!
-    c2.ws.close();
-    const p1After = nextWsMsg(c1.ws, (m) => m.type === 'room_state' && m.room.activePlayerIds[0] === p2.profile.id);
-    c1.ws.send(JSON.stringify({ type: 'action', action: p1Action, expectedVersion: afterUndo.room.version }));
-    const synced = await p1After;
+    // Disconnect second player, make move on first, reconnect second -> sees latest state & turn!
+    sConn.ws.close();
+    const fAfter = nextWsMsg(fConn.ws, (m) => m.type === 'room_state' && m.room.activePlayerIds[0] === second.profile.id);
+    fConn.ws.send(JSON.stringify({ type: 'action', action: fAction, expectedVersion: afterUndo.room.version }));
+    const synced = await fAfter;
     if (synced.type !== 'room_state') throw new Error('Expected room_state');
 
-    const c2Rejoined = await connectSocket(`${wsBase}/ws?room=${cCode}&token=${p2.token}`);
-    cleanups.push(() => c2Rejoined.ws.close());
-    expect(c2Rejoined.initial.version).toBe(synced.room.version);
-    expect(c2Rejoined.initial.activePlayerIds).toEqual([p2.profile.id]);
+    const sRejoined = await connectSocket(`${wsBase}/ws?room=${cCode}&token=${second.token}`);
+    cleanups.push(() => sRejoined.ws.close());
+    expect(sRejoined.initial.version).toBe(synced.room.version);
+    expect(sRejoined.initial.activePlayerIds).toEqual([second.profile.id]);
 
     // 2. Decrypto private team chat isolation
     const dCode = (await apiJson<{ room: RoomDetail }>(base, '/api/rooms', { method: 'POST', body: JSON.stringify({ gameId: 'decrypto', mode: 'live' }) }, p1.token)).data.room.code;
