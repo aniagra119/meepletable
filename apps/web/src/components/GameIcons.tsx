@@ -16,94 +16,94 @@ export function GameEmblem({ gameId, className = 'w-10 h-10' }: { gameId: string
     case 'century-spice-road':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#451a03" />
-          <path d="M10 34 L24 14 L38 34 Z" fill="#f59e0b" opacity="0.25" />
-          <rect x="13" y="23" width="10" height="10" rx="2.5" fill="#fbbf24" stroke="#fef3c7" strokeWidth="1.5" />
-          <rect x="25" y="23" width="10" height="10" rx="2.5" fill="#e11d48" stroke="#ffe4e6" strokeWidth="1.5" />
-          <rect x="19" y="13" width="10" height="10" rx="2.5" fill="#10b981" stroke="#d1fae5" strokeWidth="1.5" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <path d="M10 34 L24 14 L38 34 Z" fill="#d4b982" opacity="0.12" />
+          <rect x="13" y="23" width="10" height="10" rx="2.5" fill="#d4b982" stroke="#e5dfd2" strokeWidth="1.2" />
+          <rect x="25" y="23" width="10" height="10" rx="2.5" fill="#c97b84" stroke="#e5dfd2" strokeWidth="1.2" />
+          <rect x="19" y="13" width="10" height="10" rx="2.5" fill="#6fa88b" stroke="#e5dfd2" strokeWidth="1.2" />
         </svg>
       );
     case 'wingspan':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#082f49" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
           <path
             d="M10 30 Q20 12 38 14 Q28 22 25 28 Q32 26 36 28 Q24 36 10 30 Z"
-            fill="#38bdf8"
-            stroke="#bae6fd"
-            strokeWidth="1.5"
+            fill="#6da4bd"
+            stroke="#e5dfd2"
+            strokeWidth="1.2"
           />
-          <circle cx="32" cy="18" r="2" fill="#082f49" />
-          <ellipse cx="17" cy="34" rx="4" ry="5.5" fill="#fef3c7" stroke="#f59e0b" strokeWidth="1.2" />
+          <circle cx="32" cy="18" r="2" fill="#1a1c22" />
+          <ellipse cx="17" cy="34" rx="4" ry="5.5" fill="#e5dfd2" stroke="#d4b982" strokeWidth="1.2" />
         </svg>
       );
     case 'decrypto':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#2e1065" />
-          <rect x="9" y="14" width="30" height="20" rx="5" fill="#4c1d95" stroke="#a78bfa" strokeWidth="1.5" />
-          <circle cx="17" cy="24" r="3" fill="#e9d5ff" />
-          <circle cx="24" cy="24" r="3" fill="#fbbf24" />
-          <circle cx="31" cy="24" r="3" fill="#e9d5ff" />
-          <path d="M14 11 L34 11 M14 37 L34 37" stroke="#c084fc" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <rect x="9" y="14" width="30" height="20" rx="5" fill="#252832" stroke="#9a84bd" strokeWidth="1.4" />
+          <circle cx="17" cy="24" r="3" fill="#e5dfd2" />
+          <circle cx="24" cy="24" r="3" fill="#d4b982" />
+          <circle cx="31" cy="24" r="3" fill="#e5dfd2" />
+          <path d="M14 11 L34 11 M14 37 L34 37" stroke="#9a84bd" strokeWidth="1.8" strokeLinecap="round" opacity="0.5" />
         </svg>
       );
     case 'faraway':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#083344" />
-          <circle cx="32" cy="16" r="6" fill="#fde047" />
-          <path d="M8 36 L19 19 L28 30 L34 23 L40 36 Z" fill="#06b6d4" stroke="#cffafe" strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M12 39 L36 39" stroke="#fbbf24" strokeWidth="2" strokeDasharray="3 3" strokeLinecap="round" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <circle cx="32" cy="16" r="5.5" fill="#d4b982" />
+          <path d="M8 36 L19 19 L28 30 L34 23 L40 36 Z" fill="#6da4bd" stroke="#e5dfd2" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M12 39 L36 39" stroke="#d4b982" strokeWidth="1.8" strokeDasharray="3 3" strokeLinecap="round" opacity="0.75" />
         </svg>
       );
     case 'classic-art':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#500724" />
-          <rect x="11" y="10" width="26" height="28" rx="4" fill="#831843" stroke="#fbcfe8" strokeWidth="2" />
-          <circle cx="24" cy="21" r="5" fill="#fbbf24" />
-          <path d="M15 33 Q24 25 33 33" fill="none" stroke="#f472b6" strokeWidth="2.5" strokeLinecap="round" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <rect x="11" y="10" width="26" height="28" rx="4" fill="#262025" stroke="#d4b982" strokeWidth="1.6" />
+          <circle cx="24" cy="21" r="5" fill="#d4b982" />
+          <path d="M15 33 Q24 25 33 33" fill="none" stroke="#c97b84" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
     case 'skull-king':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#450a0a" />
-          <path d="M14 18 L24 10 L34 18 L32 23 L16 23 Z" fill="#f59e0b" />
-          <circle cx="24" cy="28" r="9" fill="#f8fafc" />
-          <circle cx="20.5" cy="27" r="2" fill="#0f172a" />
-          <circle cx="27.5" cy="27" r="2" fill="#0f172a" />
-          <path d="M21 33 L27 33" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <path d="M14 18 L24 10 L34 18 L32 23 L16 23 Z" fill="#d4b982" />
+          <circle cx="24" cy="28" r="8.5" fill="#e5dfd2" />
+          <circle cx="20.5" cy="27" r="1.9" fill="#1a1c22" />
+          <circle cx="27.5" cy="27" r="1.9" fill="#1a1c22" />
+          <path d="M21 33 L27 33" stroke="#1a1c22" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       );
     case 'jungo':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#064e3b" />
-          <rect x="10" y="13" width="14" height="22" rx="3.5" fill="#10b981" stroke="#d1fae5" strokeWidth="1.5" transform="rotate(-8 17 24)" />
-          <rect x="24" y="13" width="14" height="22" rx="3.5" fill="#fbbf24" stroke="#fef3c7" strokeWidth="1.5" transform="rotate(8 31 24)" />
-          <text x="16" y="28" fontSize="11" fontWeight="900" fill="#022c22" textAnchor="middle">7</text>
-          <text x="32" y="28" fontSize="11" fontWeight="900" fill="#451a03" textAnchor="middle">8</text>
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <rect x="10" y="13" width="14" height="22" rx="3.5" fill="#6fa88b" stroke="#e5dfd2" strokeWidth="1.2" transform="rotate(-8 17 24)" />
+          <rect x="24" y="13" width="14" height="22" rx="3.5" fill="#d4b982" stroke="#e5dfd2" strokeWidth="1.2" transform="rotate(8 31 24)" />
+          <text x="16" y="28" fontSize="11" fontWeight="800" fill="#141519" textAnchor="middle">7</text>
+          <text x="32" y="28" fontSize="11" fontWeight="800" fill="#141519" textAnchor="middle">8</text>
         </svg>
       );
     case 'dixit':
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#3b0764" />
-          <circle cx="28" cy="17" r="7" fill="#fde047" />
-          <circle cx="31" cy="15" r="5.5" fill="#3b0764" />
-          <path d="M12 36 Q24 22 36 36" fill="none" stroke="#c084fc" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="16" cy="17" r="1.8" fill="#fff" />
-          <circle cx="20" cy="12" r="1.4" fill="#f9a8d4" />
-          <circle cx="35" cy="27" r="1.6" fill="#fff" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <circle cx="28" cy="17" r="6.8" fill="#d4b982" />
+          <circle cx="31" cy="15" r="5.3" fill="#1a1c22" />
+          <path d="M12 36 Q24 22 36 36" fill="none" stroke="#9a84bd" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="16" cy="17" r="1.6" fill="#e5dfd2" />
+          <circle cx="20" cy="12" r="1.3" fill="#c97b84" />
+          <circle cx="35" cy="27" r="1.4" fill="#e5dfd2" />
         </svg>
       );
     default:
       return (
         <svg viewBox="0 0 48 48" className={className}>
-          <rect width="48" height="48" rx="14" fill="#1e293b" />
-          <circle cx="24" cy="24" r="10" fill="#f59e0b" />
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#1a1c22" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <circle cx="24" cy="24" r="9.5" fill="#d4b982" />
         </svg>
       );
   }
@@ -187,17 +187,17 @@ export function GameCoverBanner({
           <img
             src={art.cards[0]}
             alt=""
-            className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-amber-200/45 shadow-lg -rotate-12 -mr-2.5 opacity-90"
+            className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-white/20 shadow-lg -rotate-12 -mr-2.5 opacity-90"
            loading="lazy" decoding="async"/>
           <img
             src={art.cards[1]}
             alt=""
-            className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md object-cover border border-amber-200/65 shadow-2xl z-10"
+            className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md object-cover border border-white/30 shadow-2xl z-10"
            loading="lazy" decoding="async"/>
           <img
             src={art.cards[2]}
             alt=""
-            className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-amber-200/45 shadow-lg rotate-12 -ml-2.5 opacity-90"
+            className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-white/20 shadow-lg rotate-12 -ml-2.5 opacity-90"
            loading="lazy" decoding="async"/>
         </div>
       )}
@@ -240,18 +240,18 @@ export function CoinBadge({ type, count }: { type: 'gold' | 'silver'; count?: nu
   const isGold = type === 'gold';
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold border shadow-sm ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold border shadow-sm ${
         isGold
-          ? 'bg-amber-950/90 border-amber-400 text-amber-200'
-          : 'bg-slate-800 border-slate-400 text-slate-100'
+          ? 'bg-[#1d1a14] border-[#d4b982]/45 text-[#e6d2a2]'
+          : 'bg-[#181a1f] border-white/20 text-zinc-200'
       }`}
     >
       <svg width="14" height="14" viewBox="0 0 20 20" className="shrink-0">
-        <circle cx="10" cy="10" r="8.5" fill={isGold ? '#f59e0b' : '#cbd5e1'} stroke={isGold ? '#fef08a' : '#ffffff'} strokeWidth="1.5" />
-        <circle cx="10" cy="10" r="5" fill="none" stroke={isGold ? '#78350f' : '#475569'} strokeWidth="1" opacity="0.5" />
+        <circle cx="10" cy="10" r="8.5" fill={isGold ? '#cfa25e' : '#b4bcc7'} stroke={isGold ? '#efe2c3' : '#e5e7eb'} strokeWidth="1.2" />
+        <circle cx="10" cy="10" r="5" fill="none" stroke={isGold ? '#6b4e23' : '#475569'} strokeWidth="1" opacity="0.5" />
       </svg>
       <span>{isGold ? '3 VP' : '1 VP'}</span>
-      {count !== undefined && <span className="opacity-80">×{count}</span>}
+      {count !== undefined && <span className="opacity-75">×{count}</span>}
     </span>
   );
 }

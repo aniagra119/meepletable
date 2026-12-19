@@ -22,28 +22,28 @@ export const FOOD_LABEL: Record<FoodType, string> = {
 };
 
 const FOOD_COLOR: Record<FoodType, string> = {
-  invertebrate: 'bg-emerald-100 text-emerald-900 border-emerald-400/60',
-  seed: 'bg-amber-100 text-amber-900 border-amber-400/60',
-  fish: 'bg-sky-100 text-sky-900 border-sky-400/60',
-  fruit: 'bg-rose-100 text-rose-900 border-rose-400/60',
+  invertebrate: 'bg-[#e6f0ea] text-[#1f3b2c] border-[#8eb39e]',
+  seed: 'bg-[#f4eee0] text-[#4a3a18] border-[#c8b384]',
+  fish: 'bg-[#e4edf1] text-[#1b3a47] border-[#8cb0bf]',
+  fruit: 'bg-[#f2e7e8] text-[#4e2127] border-[#c49298]',
   rodent: 'bg-stone-200 text-stone-800 border-stone-400/60',
 };
 
 const POWER_STYLES: Record<PowerColor, { bar: string; label: string; border: string }> = {
   brown: {
-    bar: 'bg-[#7c4d26] text-amber-50 border-t border-[#5b3517]',
+    bar: 'bg-[#5c432d] text-[#f5f1e8] border-t border-[#473322]',
     label: 'When Activated',
-    border: 'border-[#b9956b]',
+    border: 'border-[#b9a58c]',
   },
   white: {
-    bar: 'bg-[#e5dccb] text-[#352b1f] border-t border-[#cbbfa8]',
+    bar: 'bg-[#e8e1d3] text-[#2c251d] border-t border-[#cfc4b0]',
     label: 'When Played',
-    border: 'border-[#cbbfa8]',
+    border: 'border-[#cfc4b0]',
   },
   pink: {
-    bar: 'bg-[#b45379] text-rose-50 border-t border-[#8b3658]',
+    bar: 'bg-[#7d495b] text-[#f5eef1] border-t border-[#613847]',
     label: 'Once Between Turns',
-    border: 'border-[#cf84a0]',
+    border: 'border-[#b68f9c]',
   },
 };
 
@@ -375,12 +375,12 @@ export function WingspanBirdCard({
       <div className={`card-3d-inner ${flipped ? 'is-flipped' : ''}`}>
         {/* FRONT */}
         <div
-          className={`card-3d-face rounded-2xl bg-[#fbf6ea] text-[#2c2218] overflow-hidden border-2 flex flex-col shadow-lg ${
+          className={`card-3d-face rounded-2xl bg-[#fbf8f1] text-[#26211b] overflow-hidden border flex flex-col shadow-md ${
             selected
-              ? 'border-sky-500 ring-3 ring-sky-400/50'
+              ? 'border-[#2b5668] ring-2 ring-[#2b5668]/40'
               : highlighted && !disabled
-                ? 'border-emerald-600 ring-2 ring-emerald-400/45'
-                : pStyle?.border ?? 'border-[#d8ccb3]'
+                ? 'border-[#2a5440] ring-1 ring-[#2a5440]/40'
+                : pStyle?.border ?? 'border-[#d5cab6]'
           }`}
         >
           <button
@@ -390,7 +390,7 @@ export function WingspanBirdCard({
             className="flex-1 w-full text-left flex flex-col overflow-hidden disabled:opacity-65 cursor-pointer disabled:cursor-default focus:outline-none"
           >
             {/* Header strip */}
-            <div className="px-2 pt-1.5 pb-1 flex items-center justify-between gap-1 bg-[#f3ead7]/95 border-b border-[#e2d6bc]">
+            <div className="px-2 pt-1.5 pb-1 flex items-center justify-between gap-1 bg-[#f2ece0] border-b border-[#dfd6c5]">
               <div className="flex items-center gap-0.5 shrink-0">
                 {card.habitats.map((h) => (
                   <HabitatIcon key={h} habitat={h} size={13} />
@@ -398,27 +398,27 @@ export function WingspanBirdCard({
               </div>
               <div className="flex items-center gap-0.5 flex-wrap justify-center">
                 {card.foodCost.length === 0 ? (
-                  <span className="text-[9px] font-bold text-emerald-800 px-1">Free</span>
+                  <span className="text-[9px] font-bold text-[#2a5440] px-1">Free</span>
                 ) : (
                   card.foodCost.map((fc, i) => <WingspanFoodIcon key={i} food={fc} size={13} />)
                 )}
               </div>
-              <span className="font-mono font-extrabold text-[11px] px-1.5 py-0.5 rounded-md bg-amber-900/10 text-amber-950 shrink-0">
+              <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded-md bg-stone-900/10 text-[#26211b] shrink-0">
                 {card.points}
               </span>
             </div>
 
             {/* Watercolor portrait window */}
-            <div className={`relative ${variant === 'compact' ? 'h-[58px]' : 'h-[78px]'} w-full overflow-hidden bg-[#efe6d2] shrink-0`}>
+            <div className={`relative ${variant === 'compact' ? 'h-[58px]' : 'h-[78px]'} w-full overflow-hidden bg-[#efe8da] shrink-0`}>
               <img
                 src={artUrl}
                 alt={card.name}
                 loading="lazy"
                 className="w-full h-full object-cover object-center"
                decoding="async"/>
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#fbf6ea] to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#fbf8f1] to-transparent" />
               {highlighted && !disabled && (
-                <span className="absolute top-1 left-1.5 px-1.5 py-0.5 rounded-full bg-emerald-600/95 text-white text-[9px] font-extrabold shadow">
+                <span className="absolute top-1 left-1.5 px-1.5 py-0.5 rounded-full bg-[#2a5440] text-[#f5f2ea] text-[9px] font-bold shadow">
                   Ready
                 </span>
               )}
@@ -480,20 +480,20 @@ export function WingspanBirdCard({
         {/* BACK: Field-guide reference & eligibility hints */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-2xl bg-[#272018] text-[#f5eedc] border-2 border-[#b9956b] p-2.5 flex flex-col justify-between shadow-xl cursor-pointer overflow-hidden"
+          className="card-3d-back rounded-2xl bg-[#1c1b18] text-[#f5f1e8] border border-[#b9a58c]/60 p-2.5 flex flex-col justify-between shadow-xl cursor-pointer overflow-hidden"
         >
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-1 border-b border-amber-200/15 pb-1">
-              <span className="font-display font-bold text-[11px] text-amber-200 truncate">
+            <div className="flex items-center justify-between gap-1 border-b border-white/[0.12] pb-1">
+              <span className="font-display font-bold text-[11px] text-[#e6d2a2] truncate">
                 {card.name}
               </span>
-              <span className="font-mono text-[10px] font-bold text-amber-300 shrink-0">
+              <span className="font-mono text-[10px] font-bold text-[#d4b982] shrink-0">
                 {card.points} VP
               </span>
             </div>
 
-            <div className="text-[10px] leading-snug text-amber-50/90">
-              <span className="text-[9px] uppercase tracking-wider text-amber-300/80 font-bold block">
+            <div className="text-[10px] leading-snug text-zinc-200">
+              <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-bold block">
                 {pStyle?.label ?? 'Passive Bird'}
               </span>
               {card.powerText}
@@ -503,8 +503,8 @@ export function WingspanBirdCard({
               <div
                 className={`text-[9.5px] font-semibold px-2 py-0.5 rounded-lg border ${
                   foodStatus.affordable
-                    ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200'
-                    : 'bg-rose-950/60 border-rose-500/35 text-rose-200'
+                    ? 'bg-[#17211c] border-[#6fa88b]/40 text-[#b7dac7]'
+                    : 'bg-[#26181a] border-[#c97b84]/40 text-[#e8c6ca]'
                 }`}
               >
                 {foodStatus.label}
@@ -512,7 +512,7 @@ export function WingspanBirdCard({
             )}
 
             {matHabitats && (
-              <div className="text-[9px] text-amber-100/80 space-y-0.5">
+              <div className="text-[9px] text-zinc-300 space-y-0.5">
                 {card.habitats.map((h) => {
                   const col = matHabitats[h].length;
                   const eggCost = col >= 5 ? null : (EGG_COST_BY_COL[col] ?? 0);
@@ -529,12 +529,12 @@ export function WingspanBirdCard({
             )}
           </div>
 
-          <div className="flex items-center justify-between text-[9px] text-amber-200/70 pt-1 border-t border-amber-200/15">
+          <div className="flex items-center justify-between text-[9px] text-zinc-400 pt-1 border-t border-white/[0.10]">
             <span>{card.nest} nest · max {card.eggLimit} eggs · {card.wingspanCm}cm</span>
             <button
               type="button"
               onClick={handleFlip}
-              className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-amber-100 font-bold"
+              className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-zinc-200 font-semibold cursor-pointer"
             >
               Front ↻
             </button>
@@ -579,12 +579,12 @@ export function PlacedBirdSlot({
       <div className={`card-3d-inner ${flipped ? 'is-flipped' : ''}`}>
         {/* FRONT */}
         <div
-          className={`card-3d-face rounded-xl bg-[#fbf6ea] text-[#281f15] overflow-hidden border-2 shadow-md flex flex-col ${
+          className={`card-3d-face rounded-xl bg-[#fbf8f1] text-[#26211b] overflow-hidden border shadow-sm flex flex-col ${
             highlightLay
-              ? 'border-amber-400 ring-3 ring-amber-300/60'
+              ? 'border-[#8a6c30] ring-2 ring-[#8a6c30]/45'
               : highlightPay
-                ? 'border-rose-400 ring-3 ring-rose-300/60'
-                : pStyle?.border ?? 'border-[#d6cab0]'
+                ? 'border-[#7f2f38] ring-2 ring-[#7f2f38]/40'
+                : pStyle?.border ?? 'border-[#d5cab6]'
           }`}
         >
           <button
@@ -664,19 +664,19 @@ export function PlacedBirdSlot({
         {/* BACK */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-xl bg-[#272018] text-[#f5eedc] border-2 border-[#b9956b] p-2 flex flex-col justify-between cursor-pointer shadow-lg"
+          className="card-3d-back rounded-xl bg-[#1c1b18] text-[#f5f1e8] border border-[#b9a58c]/60 p-2 flex flex-col justify-between cursor-pointer shadow-lg"
         >
           <div className="space-y-1">
-            <div className="font-display font-bold text-[10px] text-amber-200 truncate">
+            <div className="font-display font-bold text-[10px] text-[#e6d2a2] truncate">
               {placed.card.name}
             </div>
-            <p className="text-[9px] leading-snug text-amber-50/90 line-clamp-3">
+            <p className="text-[9px] leading-snug text-zinc-200 line-clamp-3">
               {placed.card.powerText}
             </p>
           </div>
-          <div className="flex items-center justify-between text-[8.5px] font-mono text-amber-200/80 border-t border-amber-200/15 pt-1">
+          <div className="flex items-center justify-between text-[8.5px] font-mono text-zinc-400 border-t border-white/[0.10] pt-1">
             <span>E:{placed.eggs}/{placed.card.eggLimit} C:{placed.cachedFood} T:{placed.tuckedCards}</span>
-            <span className="font-sans font-bold text-amber-100">↻</span>
+            <span className="font-sans font-bold text-zinc-200">↻</span>
           </div>
         </div>
       </div>

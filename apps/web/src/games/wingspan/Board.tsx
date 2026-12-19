@@ -52,8 +52,8 @@ const HAB_META: Array<{
     action: 'Gain Food',
     yieldUnit: 'Food',
     yields: FOREST_YIELD,
-    bannerClass: 'wingspan-habitat-forest border-emerald-400/30',
-    btnClass: 'bg-emerald-500 hover:bg-emerald-400 text-[#072114]',
+    bannerClass: 'wingspan-habitat-forest border-[#3c5c4b]',
+    btnClass: 'bg-[#2a5440] hover:bg-[#34664f] text-[#f5f2ea] border border-white/15',
   },
   {
     id: 'grassland',
@@ -61,8 +61,8 @@ const HAB_META: Array<{
     action: 'Lay Eggs',
     yieldUnit: 'Eggs',
     yields: GRASSLAND_YIELD,
-    bannerClass: 'wingspan-habitat-grassland border-amber-300/35',
-    btnClass: 'bg-amber-400 hover:bg-amber-300 text-[#281b03]',
+    bannerClass: 'wingspan-habitat-grassland border-[#695a38]',
+    btnClass: 'bg-[#8a6c30] hover:bg-[#9c7b38] text-[#fbf8f1] border border-white/15',
   },
   {
     id: 'wetland',
@@ -70,8 +70,8 @@ const HAB_META: Array<{
     action: 'Draw Cards',
     yieldUnit: 'Cards',
     yields: WETLAND_YIELD,
-    bannerClass: 'wingspan-habitat-wetland border-sky-300/30',
-    btnClass: 'bg-sky-400 hover:bg-sky-300 text-[#06222c]',
+    bannerClass: 'wingspan-habitat-wetland border-[#3b5763]',
+    btnClass: 'bg-[#2b5668] hover:bg-[#35697e] text-[#f5f2ea] border border-white/15',
   },
 ];
 
@@ -178,9 +178,9 @@ export function WingspanBoard({
   if (view.phase === 'OPENING_DRAFT' && !me) {
     return (
       <div className="max-w-3xl mx-auto px-3 py-8">
-        <div className="rounded-3xl bg-[#fbf6ea]/95 text-[#2a2117] border-2 border-[#cbb998] p-6 text-center space-y-3 shadow-xl">
+        <div className="rounded-3xl bg-[#fbf8f1] text-[#26211b] border border-[#d5cab6] p-6 text-center space-y-3 shadow-lg">
           <div className="font-display font-bold text-xl">Opening Sanctuary Draft</div>
-          <p className="text-sm text-[#61503c]">
+          <p className="text-sm text-[#615647]">
             Players are drafting their starting birds, food tokens, and secret bonus cards.
           </p>
         </div>
@@ -192,19 +192,19 @@ export function WingspanBoard({
     if (me.draftDone) {
       return (
         <div className="max-w-3xl mx-auto px-3 py-8">
-          <div className="rounded-3xl bg-[#fbf6ea]/95 text-[#2a2117] border-2 border-[#cbb998] p-6 text-center space-y-4 shadow-xl">
+          <div className="rounded-3xl bg-[#fbf8f1] text-[#26211b] border border-[#d5cab6] p-6 text-center space-y-4 shadow-lg">
             <div className="font-display font-bold text-xl">Starting Hand Confirmed</div>
-            <p className="text-sm text-[#61503c]">
+            <p className="text-sm text-[#615647]">
               Waiting for the other players to select their starting birds, food, and secret bonus card.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               {view.players.map((p) => (
                 <span
                   key={p.id}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
                     p.draftDone
-                      ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
-                      : 'bg-amber-100 text-amber-900 border-amber-400 animate-pulse'
+                      ? 'bg-[#e6f0ea] text-[#1f3b2c] border-[#8eb39e]'
+                      : 'bg-[#f4eee0] text-[#5c4a26] border-[#c8b384]'
                   }`}
                 >
                   {p.avatar} {p.name} {p.draftDone ? '✓ Ready' : 'Drafting…'}
@@ -258,23 +258,23 @@ export function WingspanBoard({
     return (
       <div className="max-w-[1180px] mx-auto px-3 py-3 sm:py-5 space-y-4">
         {/* Draft Header */}
-        <div className="rounded-2xl bg-[#fbf6ea]/95 text-[#281f15] border-2 border-[#cbb998] p-3.5 sm:p-4 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl bg-[#fbf8f1] text-[#26211b] border border-[#d5cab6] p-3.5 sm:p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-display font-bold text-lg sm:text-xl text-[#221910]">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="font-display font-bold text-lg sm:text-xl text-[#1c1b18]">
                 Opening Sanctuary Draft
               </h2>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                   validDraft
-                    ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
-                    : 'bg-amber-100 text-amber-900 border-amber-400'
+                    ? 'bg-[#e6f0ea] text-[#1f3b2c] border-[#8eb39e]'
+                    : 'bg-[#f4eee0] text-[#5c4a26] border-[#c8b384]'
                 }`}
               >
                 {keptBirdIds.length} Birds + {5 - discardedFoods.length} Food = {totalKept}/5
               </span>
             </div>
-            <p className="text-xs text-[#61503c] mt-0.5">
+            <p className="text-xs text-[#615647] mt-0.5">
               Keep any mix of Bird cards & starting Food totaling <strong>5</strong>, plus <strong>1</strong> private Bonus Card. Click <strong>↻</strong> on any card for field-guide notes.
             </p>
           </div>
@@ -292,17 +292,17 @@ export function WingspanBoard({
                 'bird',
               )
             }
-            className="h-10 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm shadow-md disabled:opacity-40 transition shrink-0"
+            className="h-10 px-5 rounded-xl bg-[#1c1b18] hover:bg-[#2c2a25] text-[#f5f1e8] font-semibold text-sm shadow-sm disabled:opacity-40 transition shrink-0 cursor-pointer"
           >
             Confirm Starting Hand
           </button>
         </div>
 
         {/* 5 Birds */}
-        <div className="rounded-2xl bg-[#fbf6ea]/90 border border-[#cbb998] p-3.5 space-y-2.5 shadow-lg">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#5b4b38]">
+        <div className="rounded-2xl bg-[#f6f2e8] border border-[#d5cab6] p-3.5 space-y-2.5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#5b5143]">
             <span>1. Select Birds to Keep ({keptBirdIds.length} kept · 1 food discarded per bird)</span>
-            <span className="font-normal normal-case text-[#75624c]">Tap card to toggle · ↻ to inspect</span>
+            <span className="font-normal normal-case text-[#756a5a]">Tap card to toggle · ↻ to inspect</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             {(me.draftPool ?? []).map((b) => (
@@ -319,8 +319,8 @@ export function WingspanBoard({
 
         {/* Starting Food & Secret Bonus Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-5 rounded-2xl bg-[#fbf6ea]/90 border border-[#cbb998] p-3.5 space-y-2.5 shadow-lg">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#5b4b38]">
+          <div className="lg:col-span-5 rounded-2xl bg-[#f6f2e8] border border-[#d5cab6] p-3.5 space-y-2.5 shadow-sm">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#5b5143]">
               2. Starting Food Kept ({5 - discardedFoods.length} / {5 - keptBirdIds.length} allowed)
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -331,10 +331,10 @@ export function WingspanBoard({
                     key={f}
                     type="button"
                     onClick={() => toggleKeepFood(f)}
-                    className={`h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    className={`h-9 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
                       kept
-                        ? 'bg-emerald-100 border-emerald-500 text-emerald-950 shadow-sm'
-                        : 'bg-[#ede3ce] border-[#cbbfa7] text-[#847460] line-through opacity-75'
+                        ? 'bg-[#e6f0ea] border-[#2a5440]/50 text-[#1f3b2c]'
+                        : 'bg-[#ebe4d5] border-[#d0c5b0] text-[#847a6b] line-through opacity-75'
                     }`}
                   >
                     <WingspanFoodIcon food={f} size={15} />
@@ -345,8 +345,8 @@ export function WingspanBoard({
             </div>
           </div>
 
-          <div className="lg:col-span-7 rounded-2xl bg-[#fbf6ea]/90 border border-[#cbb998] p-3.5 space-y-2.5 shadow-lg">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#5b4b38]">
+          <div className="lg:col-span-7 rounded-2xl bg-[#f6f2e8] border border-[#d5cab6] p-3.5 space-y-2.5 shadow-sm">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#5b5143]">
               3. Choose 1 Private Bonus Card (hidden until Game End)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -360,19 +360,19 @@ export function WingspanBoard({
                       setSelectedBonusId(bc.id);
                       playCubeClick();
                     }}
-                    className={`rounded-xl border-2 p-2.5 text-left transition ${
+                    className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
                       sel
-                        ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-400/35 text-[#271d10]'
-                        : 'bg-[#f4ecdb] border-[#d6c8ad] text-[#4b3c2c] hover:border-amber-400'
+                        ? 'bg-[#fbf8f1] border-[#2a5440] ring-1 ring-[#2a5440]/40 text-[#1c1b18]'
+                        : 'bg-[#efe9dc] border-[#d5cab6] text-[#4b4236] hover:border-[#8a6c30]/60'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display font-bold text-sm">{bc.name}</span>
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-900/10 text-amber-900">
+                      <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-stone-900/8 text-[#3c342a]">
                         {bc.tiers.map((t) => `${t.minCount}+→${t.points}`).join(' / ')} VP
                       </span>
                     </div>
-                    <p className="text-xs text-[#61503c] mt-0.5">{bc.description}</p>
+                    <p className="text-xs text-[#615647] mt-0.5">{bc.description}</p>
                   </button>
                 );
               })}
@@ -434,41 +434,41 @@ export function WingspanBoard({
                 key={p.id}
                 type="button"
                 onClick={() => setInspectPlayerId(p.id)}
-                className={`min-w-[196px] lg:min-w-0 shrink-0 rounded-2xl px-2.5 py-2 text-left border-2 transition cursor-pointer ${
+                className={`min-w-[196px] lg:min-w-0 shrink-0 rounded-2xl px-2.5 py-2 text-left border transition cursor-pointer ${
                   isCurrent
-                    ? 'bg-[#fffaf0] border-amber-500 ring-2 ring-amber-400/45 shadow-md animate-turn-pulse'
+                    ? 'bg-[#fbf8f1] border-[#2a5440] ring-1 ring-[#2a5440]/35 shadow-sm'
                     : isViewed
-                      ? 'bg-[#fbf6ea]/95 border-sky-500 shadow-sm'
-                      : 'bg-[#f6efe0]/90 border-[#d6c8ad] hover:border-[#b59f79]'
+                      ? 'bg-[#f6f2e8] border-[#2b5668]/70 shadow-xs'
+                      : 'bg-[#f3eee3] border-[#d5cab6] hover:border-[#b5a68e]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-mono text-[10px] font-bold text-[#7c6951] shrink-0">
+                    <span className="font-mono text-[10px] font-bold text-[#7c7161] shrink-0">
                       #{idx + 1}
                     </span>
                     <span className="text-sm shrink-0">{p.avatar}</span>
-                    <span className="font-bold text-xs text-[#221910] truncate">
+                    <span className="font-semibold text-xs text-[#26211b] truncate">
                       {p.name}
-                      {p.id === viewerId && <span className="text-emerald-700 ml-0.5">(You)</span>}
+                      {p.id === viewerId && <span className="text-[#2a5440] ml-0.5">(You)</span>}
                     </span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {idx === view.firstPlayerIndex && (
                       <span
                         title="First Player this round"
-                        className="px-1.5 py-0.5 rounded bg-amber-900/10 text-amber-900 text-[9px] font-extrabold"
+                        className="px-1.5 py-0.5 rounded bg-stone-900/8 text-[#4a3e2e] text-[9px] font-bold"
                       >
                         1st
                       </span>
                     )}
                     {isCurrent && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#1b1008] text-[9px] font-extrabold">
-                        ACTIVE
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#1c1b18] text-[#f5f1e8] text-[9px] font-semibold">
+                        Active
                       </span>
                     )}
                     {finalVp !== null && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-mono font-bold">
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#2a5440] text-[#f5f1e8] text-[10px] font-mono font-bold">
                         {finalVp} VP
                       </span>
                     )}
@@ -512,10 +512,10 @@ export function WingspanBoard({
       </section>
 
       {/* 2. SLIM ROUND GOALS STRIP (WITH HOVER/CLICK LIVE STANDINGS) */}
-      <section className="rounded-2xl bg-[#f7f0df]/92 border border-[#cbb998] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-sm relative">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#685742]">
+      <section className="rounded-2xl bg-[#f6f2e8] border border-[#d5cab6] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-xs relative">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5b5143]">
           <span>Round {view.roundNumber}/{view.totalRounds} Goals</span>
-          <span className="hidden sm:inline font-normal normal-case text-[#7d6a52]">(hover for live standings)</span>
+          <span className="hidden sm:inline font-normal normal-case text-[#7d7262]">(hover for live standings)</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {view.roundGoals.map((g, gi) => {
@@ -541,12 +541,12 @@ export function WingspanBoard({
                 <button
                   type="button"
                   onClick={() => setHoverGoalIdx(isOpen ? null : gi)}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition flex items-center gap-1.5 ${
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
                     isCurrent
-                      ? 'bg-emerald-700 text-white border-emerald-800 shadow-xs'
+                      ? 'bg-[#2a5440] text-[#f5f2ea] border-[#2a5440]'
                       : isPast
-                        ? 'bg-[#e7dcc4] text-[#5e4d39] border-[#c8b693]'
-                        : 'bg-[#fcf8ee] text-[#3c2f20] border-[#d6c8ad]'
+                        ? 'bg-[#e6dfd1] text-[#635847] border-[#ccc0ac]'
+                        : 'bg-[#fbf8f1] text-[#3c342a] border-[#d5cab6]'
                   }`}
                 >
                   <span className="font-mono text-[10px] opacity-80">R{gi + 1}</span>
@@ -554,14 +554,14 @@ export function WingspanBoard({
                 </button>
 
                 {isOpen && (
-                  <div className="absolute right-0 sm:left-0 top-full mt-1.5 z-40 w-60 rounded-2xl bg-[#272018] text-[#f5eedc] border border-[#b9956b] p-3 shadow-2xl space-y-1.5">
-                    <div className="font-display font-bold text-xs text-amber-200">{g.name}</div>
-                    <p className="text-[10px] text-amber-100/75 leading-snug">{g.description}</p>
-                    <div className="pt-1 border-t border-amber-200/15 space-y-1">
+                  <div className="absolute right-0 sm:left-0 top-full mt-1.5 z-40 w-60 rounded-2xl bg-[#1c1b18] text-[#f5f1e8] border border-white/[0.14] p-3 shadow-2xl space-y-1.5">
+                    <div className="font-display font-bold text-xs text-[#e6d2a2]">{g.name}</div>
+                    <p className="text-[10px] text-zinc-400 leading-snug">{g.description}</p>
+                    <div className="pt-1 border-t border-white/[0.10] space-y-1">
                       {standings.map((s) => (
                         <div key={s.id} className="flex items-center justify-between text-[11px]">
                           <span className="truncate">{s.name}</span>
-                          <span className="font-mono font-bold text-amber-300">
+                          <span className="font-mono font-semibold text-[#d4b982]">
                             {s.val}{s.pts !== undefined ? ` (${s.pts} VP)` : ''}
                           </span>
                         </div>
@@ -579,8 +579,8 @@ export function WingspanBoard({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
         {/* Birdfeeder Tower */}
         <div
-          className={`lg:col-span-4 rounded-2xl bg-[#f8f2e2]/95 border-2 p-3 flex flex-col justify-between gap-2 shadow-md transition ${
-            isFeederPick ? 'border-emerald-600 ring-2 ring-emerald-400/40' : 'border-[#cbb998]'
+          className={`lg:col-span-4 rounded-2xl bg-[#fbf8f1] border p-3 flex flex-col justify-between gap-2 shadow-sm transition ${
+            isFeederPick ? 'border-[#2a5440] ring-1 ring-[#2a5440]/40' : 'border-[#d5cab6]'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -640,10 +640,10 @@ export function WingspanBoard({
                         dispatch({ type: 'TAKE_FEEDER_DIE', dieIndex: idx }, 'draw');
                       }
                     }}
-                    className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center shadow-sm transition ${
+                    className={`w-10 h-10 rounded-xl border flex items-center justify-center shadow-xs transition ${
                       pickable
-                        ? 'bg-[#fffdf6] border-emerald-600 ring-2 ring-emerald-400/35 hover:scale-105 cursor-pointer'
-                        : 'bg-[#ebe1cb] border-[#c8b796] opacity-80'
+                        ? 'bg-white border-[#2a5440] ring-1 ring-[#2a5440]/35 hover:scale-105 cursor-pointer'
+                        : 'bg-[#ede6d8] border-[#cfc3ad] opacity-80'
                     }`}
                   >
                     <WingspanFoodIcon food={die} size={22} />
@@ -654,15 +654,15 @@ export function WingspanBoard({
           </div>
 
           {dualDieIndex !== null && (
-            <div className="flex items-center gap-1.5 pt-1 text-xs bg-amber-100/80 border border-amber-400/60 rounded-xl px-2.5 py-1.5">
-              <span className="font-semibold text-amber-950">Take die as:</span>
+            <div className="flex items-center gap-1.5 pt-1 text-xs bg-[#f2ece0] border border-[#cfc3ad] rounded-xl px-2.5 py-1.5">
+              <span className="font-semibold text-[#26211b]">Take die as:</span>
               <button
                 type="button"
                 onClick={() => {
                   dispatch({ type: 'TAKE_FEEDER_DIE', dieIndex: dualDieIndex, asFood: 'invertebrate' }, 'draw');
                   setDualDieIndex(null);
                 }}
-                className="px-2.5 py-0.5 rounded-lg bg-emerald-700 text-white font-bold"
+                className="px-2.5 py-0.5 rounded-lg bg-[#2a5440] text-[#f5f2ea] font-semibold cursor-pointer"
               >
                 Invertebrate
               </button>
@@ -672,7 +672,7 @@ export function WingspanBoard({
                   dispatch({ type: 'TAKE_FEEDER_DIE', dieIndex: dualDieIndex, asFood: 'seed' }, 'draw');
                   setDualDieIndex(null);
                 }}
-                className="px-2.5 py-0.5 rounded-lg bg-amber-700 text-white font-bold"
+                className="px-2.5 py-0.5 rounded-lg bg-[#8a6c30] text-[#fbf8f1] font-semibold cursor-pointer"
               >
                 Seed
               </button>
@@ -682,8 +682,8 @@ export function WingspanBoard({
 
         {/* Face-Down Deck + 3-Card Bird Tray */}
         <div
-          className={`lg:col-span-8 rounded-2xl bg-[#f8f2e2]/95 border-2 p-3 flex flex-col justify-between gap-2 shadow-md transition ${
-            isDrawingCards ? 'border-sky-600 ring-2 ring-sky-400/40' : 'border-[#cbb998]'
+          className={`lg:col-span-8 rounded-2xl bg-[#fbf8f1] border p-3 flex flex-col justify-between gap-2 shadow-sm transition ${
+            isDrawingCards ? 'border-[#2b5668] ring-1 ring-[#2b5668]/40' : 'border-[#d5cab6]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 text-xs">
@@ -703,10 +703,10 @@ export function WingspanBoard({
               type="button"
               disabled={!canActNow || !isDrawingCards || view.birdDeckCount + (view.birdDiscardCount ?? 0) === 0}
               onClick={() => dispatch({ type: 'DRAW_BIRD_CARD', source: 'deck' }, 'draw')}
-              className={`min-w-[106px] lg:min-w-0 lg:col-span-2 h-[164px] rounded-2xl overflow-hidden border-2 relative flex flex-col items-center justify-end p-2 shadow-md transition ${
+              className={`min-w-[106px] lg:min-w-0 lg:col-span-2 h-[164px] rounded-2xl overflow-hidden border relative flex flex-col items-center justify-end p-2 shadow-sm transition ${
                 isDrawingCards && canActNow && view.birdDeckCount + (view.birdDiscardCount ?? 0) > 0
-                  ? 'border-sky-500 ring-3 ring-sky-400/45 hover:scale-[1.02] cursor-pointer'
-                  : 'border-[#b9a581] opacity-90 cursor-default'
+                  ? 'border-[#2b5668] ring-2 ring-[#2b5668]/45 hover:scale-[1.02] cursor-pointer'
+                  : 'border-[#c8bba4] opacity-90 cursor-default'
               }`}
             >
               <img
@@ -767,14 +767,14 @@ export function WingspanBoard({
               <button
                 type="button"
                 onClick={() => setInspectPlayerId(viewerId)}
-                className="px-2.5 py-0.5 rounded-full bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-bold shadow-xs"
+                className="px-2.5 py-0.5 rounded-full bg-[#1c1b18] hover:bg-[#2c2a25] text-[#f5f1e8] text-[11px] font-semibold cursor-pointer"
               >
                 ← Return to Yours
               </button>
             )}
           </div>
           {view.lastEventText && (
-            <span className="hidden md:inline text-[11px] text-[#5e4d3a] font-medium truncate max-w-md">
+            <span className="hidden md:inline text-[11px] text-[#5e5445] font-medium truncate max-w-md">
               {view.lastEventText}
             </span>
           )}
@@ -787,10 +787,10 @@ export function WingspanBoard({
               key={h.id}
               type="button"
               onClick={() => setActiveHabTab(h.id)}
-              className={`h-9 rounded-xl text-xs font-bold border-2 flex items-center justify-center gap-1.5 transition ${
+              className={`h-9 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 activeHabTab === h.id
-                  ? 'bg-[#272018] text-amber-100 border-amber-500 shadow'
-                  : 'bg-[#f6efe0]/90 border-[#cbb998] text-[#4b3c2c]'
+                  ? 'bg-[#1c1b18] text-[#f5f1e8] border-[#1c1b18]'
+                  : 'bg-[#f6f2e8] border-[#d5cab6] text-[#4b4236]'
               }`}
             >
               <HabitatIcon habitat={h.id} size={14} />
@@ -819,7 +819,7 @@ export function WingspanBoard({
             return (
               <div
                 key={hab.id}
-                className={`${isHiddenMobile ? 'hidden lg:flex' : 'flex'} flex-col lg:flex-row lg:items-center gap-2.5 rounded-2xl border-2 p-2.5 shadow-lg text-white ${hab.bannerClass}`}
+                className={`${isHiddenMobile ? 'hidden lg:flex' : 'flex'} flex-col lg:flex-row lg:items-center gap-2.5 rounded-2xl border p-2.5 shadow-md text-white ${hab.bannerClass}`}
               >
                 {/* Left Habitat Action Column */}
                 <div className="lg:w-[164px] shrink-0 flex lg:flex-col items-center lg:items-stretch justify-between gap-2">
@@ -908,10 +908,10 @@ export function WingspanBoard({
                       return (
                         <div
                           key={slotIdx}
-                          className={`min-w-[122px] lg:min-w-0 shrink-0 h-[108px] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 transition ${
+                          className={`min-w-[122px] lg:min-w-0 shrink-0 h-[108px] rounded-xl border border-dashed flex flex-col items-center justify-center gap-1 transition ${
                             isNextPlayTarget
-                              ? 'border-sky-300 bg-sky-500/25 ring-2 ring-sky-300/60'
-                              : 'border-white/25 bg-black/25'
+                              ? 'border-[#f2ede2] bg-white/15 ring-1 ring-[#f2ede2]/50'
+                              : 'border-white/25 bg-black/20'
                           }`}
                         >
                           <div className="text-[10px] font-bold text-white/90">
@@ -975,12 +975,12 @@ export function WingspanBoard({
 
       {/* 5. YOUR HAND & PINNED PRIVATE BONUS CARD */}
       {me?.hand && (
-        <section className="rounded-2xl bg-[#f7f0df]/95 border-2 border-[#cbb998] p-3 space-y-2 shadow-lg">
+        <section className="rounded-2xl bg-[#fbf8f1] border border-[#d5cab6] p-3 space-y-2 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold uppercase tracking-wider text-[#5b4b38]">
+            <span className="font-semibold uppercase tracking-wider text-[#5b5143]">
               Your Hand ({me.hand.length})
             </span>
-            <span className="text-[11px] text-[#75624c]">
+            <span className="text-[11px] text-[#756a5a]">
               {isTucking
                 ? `Tap any bird in hand to tuck under ${step.sourceLabel}`
                 : canActNow && view.phase === 'TURN'
@@ -992,18 +992,18 @@ export function WingspanBoard({
           <div className="flex flex-col md:flex-row gap-2.5 items-stretch">
             {/* Pinned Secret Bonus Card */}
             {myBonus && (
-              <div className="md:w-[224px] shrink-0 rounded-2xl bg-[#272018] text-[#f5eedc] border-2 border-[#b9956b] p-3 flex flex-col justify-between shadow-md">
+              <div className="md:w-[224px] shrink-0 rounded-2xl bg-[#1c1b18] text-[#f5f1e8] border border-white/[0.12] p-3 flex flex-col justify-between shadow-md">
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-wider text-amber-300/90 font-bold">
+                  <div className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-wider text-[#d4b982] font-semibold">
                     <span>🔒 Private Bonus</span>
-                    <span className="font-mono text-amber-200">
+                    <span className="font-mono text-[#e6d2a2]">
                       {evaluateBonusCard(myBonus, me)} VP now
                     </span>
                   </div>
-                  <div className="font-display font-bold text-sm text-amber-100">{myBonus.name}</div>
-                  <p className="text-[11px] text-amber-50/80 leading-snug">{myBonus.description}</p>
+                  <div className="font-display font-bold text-sm text-[#f5f1e8]">{myBonus.name}</div>
+                  <p className="text-[11px] text-zinc-400 leading-snug">{myBonus.description}</p>
                 </div>
-                <div className="pt-2 mt-2 border-t border-amber-200/15 flex items-center justify-between text-[10px] font-mono text-amber-200">
+                <div className="pt-2 mt-2 border-t border-white/[0.10] flex items-center justify-between text-[10px] font-mono text-zinc-300">
                   <span>Matched: {evaluateBonusCardCount(myBonus, me)}</span>
                   <span>{myBonus.tiers.map((t) => `${t.minCount}+→${t.points}`).join(' | ')}</span>
                 </div>
@@ -1052,10 +1052,10 @@ export function WingspanBoard({
 
       {/* 6. FLOATING ZERO-LAYOUT-SHIFT ACTION DOCK */}
       {isMyPending && step && !isKeepModal && (
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl rounded-2xl bg-[#1f1912]/95 text-[#f7f0df] border-2 border-amber-400/70 px-4 py-3 shadow-2xl backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl rounded-2xl bg-[#16181d]/96 text-[#f5f1e8] border border-[#d4b982]/45 px-4 py-3 shadow-2xl backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="text-xs space-y-0.5">
-            <div className="font-bold text-amber-300">{step.sourceLabel}</div>
-            <div className="text-amber-50/90">
+            <div className="font-semibold text-[#e6d2a2]">{step.sourceLabel}</div>
+            <div className="text-zinc-300">
               {step.kind === 'PICK_FEEDER_DICE' && `Pick ${step.remaining} die(s) from the Birdfeeder above.`}
               {step.kind === 'LAY_EGGS' &&
                 `Tap ${step.remaining} bird(s) on your mat to lay eggs (${layEggTargets.length}/${step.remaining}).`}
@@ -1072,7 +1072,7 @@ export function WingspanBoard({
                   <button
                     type="button"
                     onClick={() => setLayEggTargets([])}
-                    className="h-9 px-3 rounded-xl bg-white/10 text-xs font-semibold text-amber-100"
+                    className="h-9 px-3 rounded-xl bg-white/[0.08] text-xs font-medium text-zinc-200 cursor-pointer"
                   >
                     Clear
                   </button>
@@ -1084,7 +1084,7 @@ export function WingspanBoard({
                     dispatch({ type: 'PLACE_EGGS', targets: layEggTargets }, 'egg');
                     setLayEggTargets([]);
                   }}
-                  className="h-9 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1b1008] font-extrabold text-xs disabled:opacity-40"
+                  className="h-9 px-4 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs disabled:opacity-40 cursor-pointer"
                 >
                   Confirm Eggs ({layEggTargets.length}/{step.remaining})
                 </button>
@@ -1097,7 +1097,7 @@ export function WingspanBoard({
                 dispatch({ type: 'SKIP_STEP' }, 'snap');
                 setLayEggTargets([]);
               }}
-              className="h-9 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-100"
+              className="h-9 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-zinc-200 cursor-pointer"
             >
               Skip
             </button>
@@ -1107,9 +1107,9 @@ export function WingspanBoard({
 
       {/* PLAY BIRD FLOATING DOCK */}
       {playingBird && me && !isMyPending && (
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl bg-[#1f1912]/95 text-[#f7f0df] border-2 border-sky-400 px-4 py-3 shadow-2xl backdrop-blur-md space-y-2.5">
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl bg-[#16181d]/96 text-[#f5f1e8] border border-white/[0.14] px-4 py-3 shadow-2xl backdrop-blur-md space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="font-display font-bold text-sm text-sky-200">
+            <div className="font-display font-bold text-sm text-[#f2ede2]">
               Play {playingBird.name} ({playingBird.points} VP)
             </div>
             <button
@@ -1118,7 +1118,7 @@ export function WingspanBoard({
                 setPlayingBird(null);
                 setEggPaySlots([]);
               }}
-              className="text-xs text-amber-200/80 hover:text-white font-semibold"
+              className="text-xs text-zinc-400 hover:text-zinc-100 font-medium cursor-pointer"
             >
               Cancel
             </button>
@@ -1139,10 +1139,10 @@ export function WingspanBoard({
                     setPlayHab(h);
                     setEggPaySlots([]);
                   }}
-                  className={`h-8 px-2.5 rounded-xl text-xs font-bold capitalize flex items-center gap-1.5 border ${
+                  className={`h-8 px-2.5 rounded-xl text-xs font-semibold capitalize flex items-center gap-1.5 border cursor-pointer ${
                     playHab === h
-                      ? 'bg-sky-400 text-[#06202a] border-sky-200'
-                      : 'bg-white/5 text-amber-100 border-white/15'
+                      ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
+                      : 'bg-white/[0.06] text-zinc-200 border-white/[0.12]'
                   } disabled:opacity-35`}
                 >
                   <HabitatIcon habitat={h} size={13} />
@@ -1276,7 +1276,7 @@ export function WingspanBoard({
                       setPlayingBird(null);
                       setEggPaySlots([]);
                     }}
-                    className="h-9 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#06202a] font-extrabold text-xs disabled:opacity-40 shrink-0"
+                    className="h-9 px-4 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs disabled:opacity-40 shrink-0 cursor-pointer"
                   >
                     Confirm Play Bird
                   </button>
@@ -1289,15 +1289,15 @@ export function WingspanBoard({
 
       {/* ROW 1 / ROW 3 TRADE FLOATING DOCK */}
       {tradeDraft && me && !playingBird && !isMyPending && (
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl rounded-2xl bg-[#1f1912]/95 text-[#f7f0df] border-2 border-amber-400 px-4 py-3 shadow-2xl backdrop-blur-md space-y-2.5">
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl rounded-2xl bg-[#16181d]/96 text-[#f5f1e8] border border-[#d4b982]/45 px-4 py-3 shadow-2xl backdrop-blur-md space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-amber-300 capitalize">
+            <span className="font-semibold text-[#e6d2a2] capitalize">
               {tradeDraft.habitat} +1 Bonus Trade
             </span>
             <button
               type="button"
               onClick={() => setTradeDraft(null)}
-              className="text-amber-200/80 hover:text-white"
+              className="text-zinc-400 hover:text-zinc-100 cursor-pointer"
             >
               Cancel
             </button>
@@ -1310,10 +1310,10 @@ export function WingspanBoard({
                   key={c.id}
                   type="button"
                   onClick={() => setTradeDraft({ ...tradeDraft, tradeCardId: c.id })}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold ${
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${
                     tradeDraft.tradeCardId === c.id
-                      ? 'bg-emerald-500 text-white border-emerald-300'
-                      : 'bg-white/10 text-amber-100 border-white/15'
+                      ? 'bg-[#2a5440] text-[#f5f2ea] border-[#6fa88b]'
+                      : 'bg-white/[0.06] text-zinc-200 border-white/[0.12]'
                   }`}
                 >
                   Discard {c.name}
@@ -1329,10 +1329,10 @@ export function WingspanBoard({
                   key={f}
                   type="button"
                   onClick={() => setTradeDraft({ ...tradeDraft, tradeFood: f })}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1 ${
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 cursor-pointer ${
                     tradeDraft.tradeFood === f
-                      ? 'bg-amber-400 text-[#1b1008] border-amber-200'
-                      : 'bg-white/10 text-amber-100 border-white/15'
+                      ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
+                      : 'bg-white/[0.06] text-zinc-200 border-white/[0.12]'
                   }`}
                 >
                   <WingspanFoodIcon food={f} size={13} />
@@ -1353,11 +1353,11 @@ export function WingspanBoard({
                       onClick={() =>
                         setTradeDraft({ ...tradeDraft, tradeEggFrom: { habitat: h, slotIndex: idx } })
                       }
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold ${
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${
                         tradeDraft.tradeEggFrom?.habitat === h &&
                         tradeDraft.tradeEggFrom?.slotIndex === idx
-                          ? 'bg-sky-400 text-[#06202a] border-sky-200'
-                          : 'bg-white/10 text-amber-100 border-white/15'
+                          ? 'bg-[#2b5668] text-[#f5f2ea] border-[#6da4bd]'
+                          : 'bg-white/[0.06] text-zinc-200 border-white/[0.12]'
                       }`}
                     >
                       Egg from {b.card.name}
@@ -1386,7 +1386,7 @@ export function WingspanBoard({
                 );
                 setTradeDraft(null);
               }}
-              className="h-9 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1b1008] font-extrabold text-xs"
+              className="h-9 px-4 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs cursor-pointer"
             >
               Activate {tradeDraft.habitat} (+1 Bonus)
             </button>
@@ -1397,11 +1397,11 @@ export function WingspanBoard({
       {/* KEEP DRAWN CARDS MODAL */}
       {isKeepModal && step.kind === 'KEEP_DRAWN_CARDS' && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-3xl bg-[#fbf6ea] text-[#281f15] border-2 border-[#b9956b] p-4 sm:p-5 space-y-3 shadow-2xl">
+          <div className="w-full max-w-2xl rounded-3xl bg-[#fbf8f1] text-[#26211b] border border-[#d5cab6] p-4 sm:p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <div className="font-display font-bold text-lg">{step.sourceLabel}</div>
-                <p className="text-xs text-[#61503c]">
+                <p className="text-xs text-[#615647]">
                   Keep <strong>{step.keepCount}</strong> of {step.drawn.length} drawn birds ({keepDrawnIds.length}/{step.keepCount} selected)
                 </p>
               </div>
@@ -1412,7 +1412,7 @@ export function WingspanBoard({
                   dispatch({ type: 'KEEP_CARDS', keepIds: keepDrawnIds }, 'draw');
                   setKeepDrawnIds([]);
                 }}
-                className="h-10 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs disabled:opacity-40"
+                className="h-10 px-4 rounded-xl bg-[#1c1b18] hover:bg-[#2c2a25] text-[#f5f1e8] font-semibold text-xs disabled:opacity-40 cursor-pointer"
               >
                 Keep Selected
               </button>

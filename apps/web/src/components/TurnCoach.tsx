@@ -24,32 +24,32 @@ export function TurnCoach({
     <div
       className={`rounded-2xl border backdrop-blur-md px-3.5 py-2.5 transition shadow-lg ${
         isYourTurn
-          ? 'bg-gradient-to-r from-amber-500/18 via-amber-500/10 to-slate-900/85 border-amber-400/60 animate-turn-pulse'
-          : 'bg-slate-900/80 border-slate-700/70'
+          ? 'bg-[#141519]/92 border-[#d4b982]/45'
+          : 'bg-[#141519]/85 border-white/[0.08]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span
-              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                isYourTurn ? 'bg-amber-400 animate-ping' : 'bg-slate-500'
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                isYourTurn ? 'bg-emerald-400' : 'bg-zinc-500'
               }`}
             />
             <span
-              className={`text-xs sm:text-sm font-bold tracking-tight ${
-                isYourTurn ? 'text-amber-300' : 'text-slate-200'
+              className={`text-xs sm:text-sm font-semibold tracking-tight ${
+                isYourTurn ? 'text-[#f2ede2]' : 'text-zinc-300'
               }`}
             >
               {headline}
             </span>
           </div>
           {!collapsed && (
-            <p className="text-xs text-slate-200/95 mt-1 leading-relaxed">{instruction}</p>
+            <p className="text-xs text-zinc-300/95 mt-1 leading-relaxed">{instruction}</p>
           )}
           {!collapsed && hintsEnabled && hint && (
-            <div className="mt-2 flex items-start gap-1.5 text-[11px] text-sky-200 bg-sky-500/12 border border-sky-400/30 rounded-xl px-2.5 py-1.5">
-              <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-sky-300" />
+            <div className="mt-2 flex items-start gap-1.5 text-[11px] text-zinc-300 bg-white/[0.04] border border-white/[0.09] rounded-xl px-2.5 py-1.5">
+              <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#d4b982]" />
               <span>{hint}</span>
             </div>
           )}
@@ -60,16 +60,16 @@ export function TurnCoach({
             <button
               type="button"
               onClick={onOpenRules}
-              className="h-7 px-2.5 rounded-lg bg-slate-950/70 border border-slate-700/80 text-[11px] font-semibold text-slate-200 hover:border-amber-400 flex items-center gap-1"
+              className="h-7 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.10] text-[11px] font-medium text-zinc-200 flex items-center gap-1 cursor-pointer transition"
             >
-              <BookOpen className="w-3 h-3 text-amber-400" />
+              <BookOpen className="w-3 h-3 text-zinc-400" />
               <span className="hidden sm:inline">Rules</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="w-7 h-7 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-white"
+            className="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer transition"
             aria-label={collapsed ? 'Expand hint' : 'Collapse hint'}
           >
             {collapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
@@ -231,7 +231,7 @@ export function RichRulesBody({
 
   if (!guide) {
     return (
-      <ul className="space-y-2 text-sm text-slate-300 list-disc pl-5">
+      <ul className="space-y-2 text-sm text-zinc-300 list-disc pl-5">
         {fallbackSummary.map((line, i) => (
           <li key={i}>{line}</li>
         ))}
@@ -241,12 +241,12 @@ export function RichRulesBody({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800">
+      <div className="grid grid-cols-3 gap-1 bg-black/35 p-1 rounded-xl border border-white/[0.08]">
         <button
           type="button"
           onClick={() => setTab('play')}
-          className={`h-9 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition ${
-            tab === 'play' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+          className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
+            tab === 'play' ? 'bg-[#f2ede2] text-[#121316]' : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <BookOpen className="w-3.5 h-3.5" /> How to Play
@@ -254,8 +254,8 @@ export function RichRulesBody({
         <button
           type="button"
           onClick={() => setTab('icons')}
-          className={`h-9 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition ${
-            tab === 'icons' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+          className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
+            tab === 'icons' ? 'bg-[#f2ede2] text-[#121316]' : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Trophy className="w-3.5 h-3.5" /> Icons & Score
@@ -263,8 +263,8 @@ export function RichRulesBody({
         <button
           type="button"
           onClick={() => setTab('tips')}
-          className={`h-9 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition ${
-            tab === 'tips' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+          className={`h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
+            tab === 'tips' ? 'bg-[#f2ede2] text-[#121316]' : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" /> Pro Tips
@@ -272,7 +272,7 @@ export function RichRulesBody({
       </div>
 
       {tab === 'play' && (
-        <ol className="space-y-2.5 text-sm text-slate-200 list-decimal pl-5 leading-relaxed">
+        <ol className="space-y-2.5 text-sm text-zinc-200 list-decimal pl-5 leading-relaxed">
           {guide.howToPlay.map((step, i) => (
             <li key={i}>{step}</li>
           ))}
@@ -284,17 +284,17 @@ export function RichRulesBody({
           {guide.iconsAndScoring.map((item, i) => (
             <div
               key={i}
-              className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3 space-y-1"
+              className="rounded-xl bg-black/30 border border-white/[0.08] p-3 space-y-1"
             >
-              <div className="text-xs font-extrabold text-amber-300">{item.badge}</div>
-              <div className="text-xs text-slate-200 leading-relaxed">{item.text}</div>
+              <div className="text-xs font-semibold text-[#d4b982]">{item.badge}</div>
+              <div className="text-xs text-zinc-300 leading-relaxed">{item.text}</div>
             </div>
           ))}
         </div>
       )}
 
       {tab === 'tips' && (
-        <ul className="space-y-2 text-sm text-sky-200 list-disc pl-5 leading-relaxed">
+        <ul className="space-y-2 text-sm text-zinc-300 list-disc pl-5 leading-relaxed">
           {guide.tips.map((tip, i) => (
             <li key={i}>{tip}</li>
           ))}

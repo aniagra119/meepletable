@@ -170,49 +170,49 @@ export function DixitBoard({
               key={p.id}
               className={`rounded-xl border px-2.5 py-2 transition backdrop-blur-sm ${
                 isWaitingOn
-                  ? 'bg-gradient-to-br from-purple-950/90 via-[#2a124a]/90 to-[#130824]/95 border-amber-300/80 shadow-[0_0_16px_rgba(192,132,252,0.3)]'
+                  ? 'bg-[#1d1f26] border-[#d4b982]/60'
                   : isSt
-                    ? 'bg-[#24103e]/88 border-purple-400/50'
+                    ? 'bg-[#1a1820]/92 border-[#9a84bd]/45'
                     : isMe
-                      ? 'bg-[#1a0d2e]/88 border-purple-300/35'
-                      : 'bg-[#120820]/82 border-white/10'
+                      ? 'bg-[#17191e]/92 border-white/[0.14]'
+                      : 'bg-[#141519]/88 border-white/[0.08]'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className="w-1 h-4 rounded-full shrink-0"
+                    className="w-1 h-4 rounded-full shrink-0 opacity-85"
                     style={{ backgroundColor: p.color }}
                   />
                   <span className="text-sm shrink-0">{p.avatar}</span>
-                  <span className="text-xs font-bold text-purple-50 truncate">
+                  <span className="text-xs font-semibold text-zinc-100 truncate">
                     {p.name}
-                    {isMe && <span className="text-amber-300/90 ml-1">(You)</span>}
+                    {isMe && <span className="text-zinc-400 ml-1">(You)</span>}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   {view.phase === 'ROUND_REVEAL' && p.lastDelta > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 font-black text-[10px]">
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#17211c] text-[#8ec3a6] font-semibold text-[10px]">
                       +{p.lastDelta}
                     </span>
                   )}
-                  <span className="text-xs font-black text-amber-300 tabular-nums">
+                  <span className="text-xs font-bold text-[#e6d2a2] tabular-nums">
                     {p.score}/{view.targetScore}
                   </span>
                 </div>
               </div>
 
-              <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+              <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-purple-400 via-fuchsia-400 to-amber-300 transition-all duration-300"
+                  className="h-full rounded-full bg-[#d4b982] transition-all duration-300"
                   style={{ width: `${pct}%` }}
                 />
               </div>
 
               <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
                 <span
-                  className={`font-bold ${
-                    isSt ? 'text-amber-300 flex items-center gap-1' : 'text-purple-200/75'
+                  className={`font-medium ${
+                    isSt ? 'text-[#d4b982] flex items-center gap-1' : 'text-zinc-400'
                   }`}
                 >
                   {isSt ? (
@@ -245,44 +245,44 @@ export function DixitBoard({
       </div>
 
       {/* 2. Dream Stage: Illuminated Clue Banner + Gallery Pool */}
-      <div className="rounded-2xl border border-purple-300/20 bg-[#110622]/84 backdrop-blur-md shadow-2xl p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-300/10 pb-2.5">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141519]/92 backdrop-blur-md shadow-xl p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-950/90 border border-purple-400/45 px-2.5 py-1 text-[11px] font-black text-purple-200">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-zinc-100">
+              <Sparkles className="w-3.5 h-3.5 text-[#d4b982]" />
               Round {view.roundNumber}
-              <span className="text-purple-200/70 font-semibold">• {view.deckCount} deck</span>
+              <span className="text-zinc-400 font-normal">• {view.deckCount} deck</span>
             </span>
-            <span className="text-xs font-bold text-amber-200/90">
+            <span className="text-xs font-medium text-zinc-300">
               Storyteller: {storyteller?.avatar} {storyteller?.name}
             </span>
           </div>
 
           {view.phase === 'SUBMIT_DECOYS' && (
-            <span className="px-2.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-300/40 text-fuchsia-200 text-[11px] font-bold">
+            <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-[#9a84bd]/40 text-[#d4c8e6] text-[11px] font-medium">
               Decoys Locked: {submittedCount}/{nonStCount} ({view.decoysRequired} each)
             </span>
           )}
           {view.phase === 'VOTE' && (
-            <span className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[11px] font-bold">
+            <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-[#d4b982]/40 text-[#e6d2a2] text-[11px] font-medium">
               Secret Votes: {votedCount}/{nonStCount}
             </span>
           )}
         </div>
 
         {/* Poetic Clue Callout */}
-        <div className="rounded-xl border border-amber-300/25 bg-gradient-to-r from-[#1d0b36]/90 via-[#2a104a]/90 to-[#1d0b36]/90 px-4 py-3 text-center">
+        <div className="rounded-xl border border-white/[0.08] bg-black/30 px-4 py-3 text-center">
           {view.clue ? (
             <div className="space-y-0.5">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300/75">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-[#d4b982]">
                 Storyteller’s Clue
               </div>
-              <div className="font-display text-lg sm:text-2xl font-black text-amber-50">
+              <div className="font-display text-lg sm:text-2xl font-bold text-[#f2ede2]">
                 “{view.clue}”
               </div>
             </div>
           ) : (
-            <div className="text-sm font-medium text-purple-200/80 py-1">
+            <div className="text-sm font-medium text-zinc-400 py-1">
               {isStoryteller
                 ? 'Choose a dreamscape below and compose a clue that some—not all—will guess.'
                 : `${storyteller?.name ?? 'Storyteller'} is dreaming up a clue…`}
@@ -292,10 +292,10 @@ export function DixitBoard({
 
         {/* Round Reveal Summary & Next Round */}
         {view.phase === 'ROUND_REVEAL' && (
-          <div className="rounded-xl bg-amber-400/15 border border-amber-300/50 p-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl bg-[#1a1820] border border-[#d4b982]/45 p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Crown className="w-5 h-5 text-amber-300 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-amber-100">
+              <Crown className="w-5 h-5 text-[#d4b982] shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-zinc-100">
                 {view.roundSummary}
               </span>
             </div>
@@ -303,12 +303,12 @@ export function DixitBoard({
               <button
                 type="button"
                 onClick={() => onAction({ type: 'NEXT_ROUND' })}
-                className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg"
+                className="px-4 py-2 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs sm:text-sm shadow cursor-pointer"
               >
                 Deal Round {view.roundNumber + 1} →
               </button>
             ) : (
-              <span className="text-xs text-amber-200/80 font-semibold">
+              <span className="text-xs text-zinc-400 font-medium">
                 Waiting for {storyteller?.name} to deal Round {view.roundNumber + 1}…
               </span>
             )}
@@ -319,8 +319,8 @@ export function DixitBoard({
         {view.pool.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold uppercase tracking-wider text-purple-200/80 flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5 text-amber-300" />
+              <span className="font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5 text-[#d4b982]" />
                 {view.phase === 'VOTE'
                   ? isStoryteller
                     ? 'Gallery Revealed — Players Are Voting Secretly'
@@ -350,10 +350,10 @@ export function DixitBoard({
                     key={entry.slotIndex}
                     className={`rounded-2xl p-2 border space-y-2 transition ${
                       isStCard
-                        ? 'bg-amber-400/15 border-amber-300/80 shadow-[0_0_22px_rgba(251,191,36,0.3)]'
+                        ? 'bg-[#1f1c18] border-[#d4b982]/65'
                         : myPickedVote
-                          ? 'bg-purple-500/20 border-purple-300'
-                          : 'bg-black/35 border-white/10'
+                          ? 'bg-[#1c1a22] border-[#9a84bd]/55'
+                          : 'bg-black/30 border-white/[0.08]'
                     }`}
                   >
                     <DixitCardArt
@@ -380,25 +380,25 @@ export function DixitBoard({
                         onClick={() =>
                           onAction({ type: 'SUBMIT_VOTE', slotIndex: entry.slotIndex })
                         }
-                        className="w-full h-9 rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow"
+                        className="w-full h-9 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs flex items-center justify-center gap-1.5 shadow cursor-pointer"
                       >
                         <Vote className="w-3.5 h-3.5" />
                         Vote #{entry.slotIndex + 1}
                       </button>
                     ) : entry.isYours && view.phase === 'VOTE' ? (
-                      <div className="h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center gap-1 text-[11px] font-semibold text-purple-200/70">
+                      <div className="h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center gap-1 text-[11px] font-medium text-zinc-400">
                         <Lock className="w-3 h-3" /> Cannot vote own card
                       </div>
                     ) : null}
 
                     {owner && (
                       <div className="px-1 space-y-1 text-[11px]">
-                        <div className="font-bold text-purple-50 flex items-center justify-between gap-1">
+                        <div className="font-semibold text-zinc-100 flex items-center justify-between gap-1">
                           <span className="truncate">
                             {owner.avatar} {owner.name}
                           </span>
                           {isStCard && (
-                            <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                            <Crown className="w-3.5 h-3.5 text-[#d4b982] shrink-0" />
                           )}
                         </div>
                         <div className="flex flex-wrap gap-1 min-h-[20px]">
@@ -408,14 +408,14 @@ export function DixitBoard({
                               return (
                                 <span
                                   key={vid}
-                                  className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-100"
+                                  className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] border border-white/[0.12] px-1.5 py-0.5 text-[10px] font-medium text-zinc-200"
                                 >
                                   {vPlayer?.avatar} {vPlayer?.name}
                                 </span>
                               );
                             })
                           ) : (
-                            <span className="text-[10px] text-purple-200/50">No votes</span>
+                            <span className="text-[10px] text-zinc-500">No votes</span>
                           )}
                         </div>
                       </div>
@@ -430,9 +430,9 @@ export function DixitBoard({
 
       {/* 3. Private Dreamer Hand Tray */}
       {me?.hand && (view.phase === 'STORYTELLER_CLUE' || view.phase === 'SUBMIT_DECOYS') && (
-        <div className="rounded-2xl border border-purple-200/15 bg-[#0f051e]/88 backdrop-blur-md p-3 sm:p-4 space-y-3 shadow-2xl">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141519]/92 backdrop-blur-md p-3 sm:p-4 space-y-3 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-purple-200">
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
               {view.phase === 'STORYTELLER_CLUE'
                 ? isStoryteller
                   ? `Select 1 Card & Write Your Clue (${me.hand.length} cards)`
@@ -448,7 +448,7 @@ export function DixitBoard({
                       } Matching “${view.clue}”`}
             </span>
             {hintsEnabled && (
-              <span className="text-[11px] text-purple-200/70">
+              <span className="text-[11px] text-zinc-500">
                 Tap ↻ for scoring rules • Tap expand icon to inspect closely
               </span>
             )}
@@ -489,7 +489,7 @@ export function DixitBoard({
             <div className="space-y-2 pt-1">
               {hintsEnabled && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase text-purple-300/75">
+                  <span className="text-[10px] font-semibold uppercase text-zinc-500">
                     Clue Sparks:
                   </span>
                   {MOOD_SUGGESTIONS.map((m) => (
@@ -497,7 +497,7 @@ export function DixitBoard({
                       key={m}
                       type="button"
                       onClick={() => setClueInput(m)}
-                      className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-purple-400/20 border border-white/15 text-[11px] text-purple-100 transition"
+                      className="px-2.5 py-0.5 rounded-full bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.10] text-[11px] text-zinc-300 transition cursor-pointer"
                     >
                       {m}
                     </button>
@@ -512,7 +512,7 @@ export function DixitBoard({
                   placeholder="Write a poetic clue, song lyric, or riddle (1–120 chars)…"
                   value={clueInput}
                   onChange={(e) => setClueInput(e.target.value)}
-                  className="flex-1 h-11 rounded-xl bg-[#090312] border border-purple-300/30 px-3 text-sm text-white placeholder:text-purple-200/40"
+                  className="flex-1 h-11 rounded-xl bg-[#0b0c0f] border border-white/[0.12] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
                 />
                 <button
                   type="button"
@@ -524,7 +524,7 @@ export function DixitBoard({
                       clue: clueInput.trim(),
                     });
                   }}
-                  className="h-11 px-5 rounded-xl bg-gradient-to-r from-amber-400 to-purple-400 hover:from-amber-300 hover:to-purple-300 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm shadow-lg transition flex items-center justify-center gap-2"
+                  className="h-11 px-5 rounded-xl bg-[#f2ede2] hover:bg-white disabled:bg-white/[0.07] disabled:text-zinc-500 text-[#121316] font-semibold text-sm shadow transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   Submit Card &amp; Clue
@@ -538,7 +538,7 @@ export function DixitBoard({
               type="button"
               disabled={selectedIds.length !== view.decoysRequired}
               onClick={() => onAction({ type: 'SUBMIT_DECOYS', cardIds: selectedIds })}
-              className="w-full h-11 rounded-xl bg-gradient-to-r from-fuchsia-500 to-purple-500 hover:from-fuchsia-400 hover:to-purple-400 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-white font-black text-sm shadow-lg transition"
+              className="w-full h-11 rounded-xl bg-[#f2ede2] hover:bg-white disabled:bg-white/[0.07] disabled:text-zinc-500 text-[#121316] font-semibold text-sm shadow transition cursor-pointer"
             >
               Submit {selectedIds.length}/{view.decoysRequired} Matching Decoy
               {view.decoysRequired === 1 ? '' : 's'}
@@ -557,7 +557,7 @@ export function DixitBoard({
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[300px] sm:max-w-[340px] space-y-3"
           >
-            <div className="flex items-center justify-between text-xs text-amber-200 font-bold">
+            <div className="flex items-center justify-between text-xs text-zinc-200 font-semibold">
               {'slotIndex' in zoomEntry ? (
                 <span>Gallery Card #{zoomEntry.slotIndex + 1}</span>
               ) : (
@@ -567,7 +567,7 @@ export function DixitBoard({
                 type="button"
                 onClick={() => setZoomEntry(null)}
                 aria-label="Close inspection"
-                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+                className="p-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-zinc-200 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -592,14 +592,14 @@ export function DixitBoard({
                     onAction({ type: 'SUBMIT_VOTE', slotIndex: zoomEntry.slotIndex });
                     setZoomEntry(null);
                   }}
-                  className="w-full h-11 rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-400 hover:to-fuchsia-400 text-white font-black text-sm shadow-xl flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-sm shadow-xl flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Vote className="w-4 h-4" />
                   Vote for Card #{zoomEntry.slotIndex + 1}
                 </button>
               )}
           </div>
-          <span className="text-xs text-purple-200/70">Tap backdrop to close</span>
+          <span className="text-xs text-zinc-500">Tap backdrop to close</span>
         </div>
       )}
     </div>

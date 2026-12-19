@@ -172,10 +172,10 @@ export function previewReverseScore(
 }
 
 const BIOME_BORDER: Record<Biome, string> = {
-  red: 'border-rose-400/75',
-  green: 'border-emerald-400/75',
-  blue: 'border-sky-400/75',
-  yellow: 'border-amber-400/75',
+  red: 'border-[#c97b84]/55',
+  green: 'border-[#6fa88b]/55',
+  blue: 'border-[#6da4bd]/55',
+  yellow: 'border-[#cfa25e]/55',
 };
 
 const BIOME_ART: Record<Biome, string> = {
@@ -253,9 +253,9 @@ export function FarawayRegionCard({
       <div className={`card-3d-inner ${flipped ? 'is-flipped' : ''}`}>
         {/* FRONT: Gouache Region Landscape + Parchment Quest */}
         <div
-          className={`card-3d-face rounded-2xl bg-[#fbf5e8] text-[#1f1710] overflow-hidden border-2 flex flex-col shadow-lg ${
+          className={`card-3d-face rounded-2xl bg-[#f5f1e8] text-[#1c1a17] overflow-hidden border flex flex-col shadow-lg ${
             highlighted && !disabled
-              ? 'border-cyan-300 ring-3 ring-cyan-400/50'
+              ? 'border-[#d4b982] ring-1 ring-[#f2ede2]/65'
               : BIOME_BORDER[card.biome]
           }`}
         >
@@ -277,14 +277,14 @@ export function FarawayRegionCard({
 
               {/* Top row: Duration seal + biome/night/clue */}
               <div className="absolute top-1.5 left-1.5 right-1.5 flex items-start justify-between gap-1">
-                <span className="w-7 h-7 rounded-full bg-[#fdf6e4] text-[#1a120a] border-2 border-amber-500 font-mono font-black text-xs flex items-center justify-center shadow-md shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#f5f1e8] text-[#1c1a17] border border-black/15 font-mono font-bold text-xs flex items-center justify-center shadow-md shrink-0">
                   {card.duration}
                 </span>
                 <div className="flex items-center gap-1">
                   {card.night && (
                     <span
                       title="Nighttime"
-                      className="w-5 h-5 rounded-full bg-indigo-950/90 border border-amber-300/60 flex items-center justify-center text-[10px]"
+                      className="w-5 h-5 rounded-full bg-[#16181d]/90 border border-white/20 flex items-center justify-center text-[10px]"
                     >
                       🌙
                     </span>
@@ -292,7 +292,7 @@ export function FarawayRegionCard({
                   {card.clue && (
                     <span
                       title="Clue (+1 Sanctuary card drawn)"
-                      className="w-5 h-5 rounded-full bg-cyan-950/90 border border-cyan-300/60 flex items-center justify-center text-[10px]"
+                      className="w-5 h-5 rounded-full bg-[#16181d]/90 border border-white/20 flex items-center justify-center text-[10px]"
                     >
                       🧭
                     </span>
@@ -307,7 +307,7 @@ export function FarawayRegionCard({
                   <WondersBadge w={card.wonders} />
                 </div>
                 {sanctuaryHint && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-300 text-[#221606] text-[9px] font-extrabold shadow shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#f2ede2] text-[#121316] text-[9px] font-bold shadow shrink-0">
                     +Sanctuary
                   </span>
                 )}
@@ -315,17 +315,17 @@ export function FarawayRegionCard({
             </div>
 
             {/* Parchment Quest Footer */}
-            <div className="flex-1 px-2 py-1.5 bg-[#f7efdc] flex flex-col justify-between min-h-0 pr-6">
+            <div className="flex-1 px-2 py-1.5 bg-[#f5f1e8] flex flex-col justify-between min-h-0 pr-6">
               <div>
                 {hasPrereq ? (
-                  <div className="text-[9.5px] text-[#5e4d39] font-bold flex items-center gap-1 flex-wrap leading-tight mb-0.5">
+                  <div className="text-[9.5px] text-stone-600 font-semibold flex items-center gap-1 flex-wrap leading-tight mb-0.5">
                     <span>Req:</span>
                     <WondersBadge w={card.prerequisites} />
                   </div>
                 ) : (
-                  <div className="text-[9px] text-emerald-800 font-bold mb-0.5">No prerequisites</div>
+                  <div className="text-[9px] text-emerald-900 font-semibold mb-0.5">No prerequisites</div>
                 )}
-                <div className="text-[11px] font-extrabold text-[#1e160f] leading-tight line-clamp-2">
+                <div className="text-[11px] font-bold text-[#1c1a17] leading-tight line-clamp-2">
                   {card.quest.label}
                 </div>
               </div>
@@ -333,20 +333,20 @@ export function FarawayRegionCard({
               <div className="flex items-center justify-between gap-1 pt-0.5">
                 {reverseStep ? (
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-extrabold ${
+                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${
                       reverseStep.metPrerequisites
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-rose-100 text-rose-800 border border-rose-300'
+                        ? 'bg-[#2a5440] text-[#f5f1e8]'
+                        : 'bg-rose-100 text-rose-900 border border-rose-300'
                     }`}
                   >
                     {reverseStep.metPrerequisites ? `+${reverseStep.points} Fame` : '0 (Prereq ✗)'}
                   </span>
                 ) : actionLabel ? (
-                  <span className="text-[9.5px] font-extrabold uppercase tracking-wide text-cyan-800">
+                  <span className="text-[9.5px] font-bold uppercase tracking-wide text-stone-800">
                     {actionLabel}
                   </span>
                 ) : (
-                  <span className="text-[9px] text-[#7c6952] font-mono capitalize">
+                  <span className="text-[9px] text-stone-500 font-mono capitalize">
                     {card.biome}
                   </span>
                 )}
@@ -360,7 +360,7 @@ export function FarawayRegionCard({
             onClick={handleFlip}
             title="Flip card to inspect reverse-scoring hint"
             aria-label={`Flip Region #${card.duration}`}
-            className="absolute bottom-1 right-1 z-10 w-5 h-5 rounded-full bg-amber-950/15 hover:bg-amber-950/30 text-[#2b2015] flex items-center justify-center text-[10px] font-bold transition"
+            className="absolute bottom-1 right-1 z-10 w-5 h-5 rounded-full bg-stone-900/10 hover:bg-stone-900/25 text-stone-700 flex items-center justify-center text-[10px] font-bold transition cursor-pointer"
           >
             ↻
           </button>
@@ -369,35 +369,35 @@ export function FarawayRegionCard({
         {/* BACK: Reverse-Scoring Field-Guide Analysis */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-2xl bg-[#102430] text-[#ecf8ff] border-2 border-cyan-400/60 p-2.5 flex flex-col justify-between shadow-xl cursor-pointer overflow-hidden"
+          className="card-3d-back rounded-2xl bg-[#16181d] text-zinc-200 border border-white/[0.16] p-2.5 flex flex-col justify-between shadow-xl cursor-pointer overflow-hidden"
         >
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between border-b border-cyan-300/20 pb-1">
-              <span className="font-mono font-extrabold text-xs text-amber-300">
+            <div className="flex items-center justify-between border-b border-white/[0.10] pb-1">
+              <span className="font-mono font-bold text-xs text-[#d4b982]">
                 Region #{card.duration}
               </span>
-              <span className="text-[10px] capitalize text-cyan-200 font-semibold">{card.biome}</span>
+              <span className="text-[10px] capitalize text-zinc-400 font-medium">{card.biome}</span>
             </div>
 
-            <div className="text-[10.5px] font-bold text-white leading-snug">{card.quest.label}</div>
+            <div className="text-[10.5px] font-semibold text-zinc-100 leading-snug">{card.quest.label}</div>
 
             {hasPrereq && (
-              <div className="text-[9.5px] text-amber-200 flex items-center gap-1 flex-wrap">
+              <div className="text-[9.5px] text-zinc-400 flex items-center gap-1 flex-wrap">
                 <span>Needs Right/Sanctuary:</span>
                 <WondersBadge w={card.prerequisites} />
               </div>
             )}
 
             {reverseHintNote && (
-              <div className="rounded-lg bg-cyan-950/80 border border-cyan-400/35 px-2 py-1 text-[9.5px] text-cyan-100 leading-snug">
+              <div className="rounded-lg bg-black/35 border border-white/[0.08] px-2 py-1 text-[9.5px] text-zinc-300 leading-snug">
                 {reverseHintNote}
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between text-[9px] text-cyan-200/75 pt-1 border-t border-cyan-300/20">
+          <div className="flex items-center justify-between text-[9px] text-zinc-500 pt-1 border-t border-white/[0.08]">
             <span>{card.night ? 'Night' : 'Day'}{card.clue ? ' · +1 Clue' : ''}</span>
-            <span className="font-bold text-amber-200">Front ↻</span>
+            <span className="font-semibold text-[#d4b982]">Front ↻</span>
           </div>
         </div>
       </div>
@@ -419,10 +419,10 @@ export function FarawaySanctuaryCard({
       type="button"
       disabled={!onClick || !selectable}
       onClick={onClick}
-      className={`min-w-[136px] shrink-0 rounded-2xl overflow-hidden border-2 text-left flex flex-col justify-between bg-[#fbf5e8] text-[#1f1710] shadow-md transition ${
+      className={`min-w-[136px] shrink-0 rounded-2xl overflow-hidden border text-left flex flex-col justify-between bg-[#f5f1e8] text-[#1c1a17] shadow-md transition ${
         selectable
-          ? 'border-amber-400 ring-2 ring-amber-300/45 hover:-translate-y-0.5 cursor-pointer'
-          : 'border-[#cbb792] cursor-default'
+          ? 'border-[#d4b982] ring-1 ring-[#f2ede2]/65 hover:-translate-y-0.5 cursor-pointer'
+          : 'border-white/[0.16] cursor-default'
       }`}
     >
       <div className="relative h-14 w-full overflow-hidden">
@@ -437,16 +437,16 @@ export function FarawaySanctuaryCard({
           {sanctuary.biome ? (
             <FarawayBiomeIcon biome={sanctuary.biome} />
           ) : (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-300/90 text-[#221606] text-[9px] font-bold">
+            <span className="px-1.5 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] text-[9px] font-bold">
               Shrine
             </span>
           )}
           <div className="flex items-center gap-0.5 text-[10px]">
             {sanctuary.night && (
-              <span className="w-4 h-4 rounded-full bg-indigo-950/90 flex items-center justify-center">🌙</span>
+              <span className="w-4 h-4 rounded-full bg-[#16181d]/90 flex items-center justify-center">🌙</span>
             )}
             {sanctuary.clue && (
-              <span className="w-4 h-4 rounded-full bg-cyan-950/90 flex items-center justify-center">🧭</span>
+              <span className="w-4 h-4 rounded-full bg-[#16181d]/90 flex items-center justify-center">🧭</span>
             )}
           </div>
         </div>
@@ -455,12 +455,12 @@ export function FarawaySanctuaryCard({
         </div>
       </div>
 
-      <div className="px-2 py-1.5 bg-[#f7efdc]">
-        <div className="text-[11px] font-extrabold text-[#1e160f] leading-tight">
+      <div className="px-2 py-1.5 bg-[#f5f1e8]">
+        <div className="text-[11px] font-bold text-[#1c1a17] leading-tight">
           {sanctuary.quest.label}
         </div>
         {selectable && (
-          <div className="text-[9.5px] font-extrabold text-amber-800 uppercase mt-0.5">
+          <div className="text-[9.5px] font-bold text-stone-700 uppercase mt-0.5">
             Claim Sanctuary
           </div>
         )}

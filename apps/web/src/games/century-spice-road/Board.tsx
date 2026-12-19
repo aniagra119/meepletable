@@ -382,15 +382,15 @@ export function CenturyBoard({
   return (
     <div className={`space-y-2.5 ${hasFloatingDock ? 'pb-20 sm:pb-16' : ''}`}>
       {/* Zone 1: Full-Width Adaptive 2-5 Player Turn Manager */}
-      <section className="rounded-2xl bg-[#160d07]/85 border border-amber-200/18 p-2 backdrop-blur-md shadow-lg">
+      <section className="rounded-2xl bg-[#141519]/92 border border-white/[0.08] p-2 backdrop-blur-md shadow-lg">
         <div className="flex items-center justify-between gap-2 px-1 mb-1.5 text-[11px] flex-wrap">
-          <div className="flex items-center gap-2 text-amber-100/75">
-            <span className="font-bold text-amber-200">Round {view.roundNumber}</span>
-            <span className="text-amber-100/35">•</span>
+          <div className="flex items-center gap-2 text-zinc-400">
+            <span className="font-semibold text-zinc-200">Round {view.roundNumber}</span>
+            <span className="text-zinc-600">•</span>
             <span>Turn Order (Clockwise)</span>
-            <span className="hidden sm:inline text-amber-100/35">•</span>
-            <span className="hidden sm:inline-flex items-center gap-1 text-amber-200/80">
-              <Sun className="w-3 h-3 text-amber-300" /> Start: {firstPlayerName}
+            <span className="hidden sm:inline text-zinc-600">•</span>
+            <span className="hidden sm:inline-flex items-center gap-1 text-zinc-400">
+              <Sun className="w-3 h-3 text-[#d4b982]" /> Start: {firstPlayerName}
             </span>
           </div>
 
@@ -398,10 +398,10 @@ export function CenturyBoard({
             <div className="flex items-center gap-1.5">
               {isYourTurn ? (
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
                     view.phase === 'DISCARD_EXCESS'
-                      ? 'bg-rose-500 text-white'
-                      : 'bg-amber-400/20 border border-amber-300/45 text-amber-200'
+                      ? 'bg-[#8f3f4a] text-zinc-100'
+                      : 'bg-[#f2ede2] text-[#121316]'
                   }`}
                 >
                   {view.phase === 'DISCARD_EXCESS'
@@ -409,8 +409,8 @@ export function CenturyBoard({
                     : 'Your turn — pick 1 action'}
                 </span>
               ) : turnsUntilMe !== null && turnsUntilMe > 0 ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-amber-100/80">
-                  <Clock className="w-2.5 h-2.5 text-amber-300" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.09] text-[10px] font-medium text-zinc-300">
+                  <Clock className="w-2.5 h-2.5 text-[#d4b982]" />
                   {turnsUntilMe === 1
                     ? 'Your turn next!'
                     : `Next up in ${turnsUntilMe} turns`}
@@ -443,33 +443,33 @@ export function CenturyBoard({
                     ? 'Click to inspect your tableau & private goals'
                     : 'Click to inspect open played cards & public counts'
                 }
-                className={`relative min-w-[184px] lg:min-w-0 rounded-xl px-2.5 py-2 border text-left transition overflow-hidden shrink-0 ${
+                className={`relative min-w-[184px] lg:min-w-0 rounded-xl px-2.5 py-2 border text-left transition overflow-hidden shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-amber-500/18 border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.22)]'
+                    ? 'bg-[#1d1f26] border-[#d4b982]/60'
                     : inspected
-                      ? 'bg-black/60 border-amber-300/60'
-                      : 'bg-[#22140c]/85 border-amber-200/12 hover:border-amber-200/35'
+                      ? 'bg-[#1b1d23] border-white/25'
+                      : 'bg-black/30 border-white/[0.07] hover:border-white/[0.16]'
                 }`}
               >
                 {/* Top Active Accent Bar */}
                 {active && (
-                  <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-300" />
+                  <span className="absolute inset-x-0 top-0 h-[2px] bg-[#d4b982]/80" />
                 )}
 
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
-                      className={`px-1.5 py-0.2 rounded-md font-mono text-[9px] font-bold shrink-0 ${
+                      className={`px-1.5 py-0.2 rounded-md font-mono text-[9px] font-semibold shrink-0 ${
                         isFirst
-                          ? 'bg-amber-400/20 text-amber-200 border border-amber-300/35'
-                          : 'bg-black/35 text-amber-100/60'
+                          ? 'bg-white/[0.08] text-[#d4b982] border border-white/[0.12]'
+                          : 'bg-black/35 text-zinc-500'
                       }`}
                     >
                       #{idx + 1}
                       {isFirst ? '☀' : ''}
                     </span>
                     <span className="text-sm leading-none shrink-0">{p.avatar}</span>
-                    <span className="text-xs font-bold text-amber-50 truncate">
+                    <span className="text-xs font-semibold text-zinc-100 truncate">
                       {p.name}
                       {isMe ? ' (You)' : ''}
                     </span>
@@ -477,18 +477,18 @@ export function CenturyBoard({
 
                   <div className="flex items-center gap-1 shrink-0">
                     {active && !isMe && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-[#1b1008] text-[8.5px] font-extrabold uppercase animate-pulse">
-                        PLAYING
+                      <span className="px-1.5 py-0.2 rounded-full bg-white/[0.10] text-zinc-200 text-[8.5px] font-semibold uppercase">
+                        Active
                       </span>
                     )}
                     {view.phase === 'GAME_OVER' ? (
-                      <span className="font-mono text-[10.5px] font-extrabold text-emerald-300">
+                      <span className="font-mono text-[10.5px] font-bold text-[#6fa88b]">
                         {getPrivateLiveScore(p) ?? 0} VP
                       </span>
                     ) : (
                       <span
                         title="Face-down claimed Point cards"
-                        className="font-mono text-[10.5px] font-bold text-amber-300"
+                        className="font-mono text-[10.5px] font-semibold text-[#d4b982]"
                       >
                         {p.claimedCount}/{view.targetPointCards}★
                       </span>
@@ -496,7 +496,7 @@ export function CenturyBoard({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5 mt-1.5 text-[10px] text-amber-100/75">
+                <div className="flex items-center justify-between gap-1.5 mt-1.5 text-[10px] text-zinc-300">
                   <div className="flex items-center gap-1.5">
                     {(['yellow', 'red', 'green', 'brown'] as SpiceType[]).map((s) => (
                       <span key={s} className="inline-flex items-center gap-0.5 font-mono">
@@ -505,13 +505,13 @@ export function CenturyBoard({
                       </span>
                     ))}
                   </div>
-                  <div className="flex items-center gap-1.5 font-mono shrink-0">
+                  <div className="flex items-center gap-1.5 font-mono shrink-0 text-zinc-400">
                     <span title="Unplayed cards in hand">{handCount}h</span>
-                    <span className="text-amber-100/55" title="Face-up played cards">
+                    <span className="text-zinc-500" title="Face-up played cards">
                       {p.discardCount}p
                     </span>
                     {(p.goldCoins > 0 || p.silverCoins > 0) && (
-                      <span className="text-amber-300 font-bold">
+                      <span className="text-[#d4b982] font-semibold">
                         {p.goldCoins > 0 ? `${p.goldCoins}G` : ''}
                         {p.silverCoins > 0 ? `${p.silverCoins}S` : ''}
                       </span>
@@ -526,10 +526,10 @@ export function CenturyBoard({
 
       {/* Final Round Equal-Turns Notice */}
       {view.endTriggeredBy && view.phase !== 'GAME_OVER' && (
-        <div className="rounded-2xl bg-amber-500/15 border border-amber-400/45 px-3.5 py-1.5 text-xs text-amber-100 flex items-center gap-2">
-          <Flag className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+        <div className="rounded-2xl bg-[#16181d]/92 border border-[#d4b982]/35 px-3.5 py-1.5 text-xs text-zinc-200 flex items-center gap-2">
+          <Flag className="w-3.5 h-3.5 text-[#d4b982] shrink-0" />
           <span>
-            <strong>Final Round!</strong> Game ends cleanly after everyone completes equal turns (right before <strong>{firstPlayerName}</strong>).
+            <strong>Final Round:</strong> Game ends after everyone completes equal turns (right before <strong>{firstPlayerName}</strong>).
           </span>
         </div>
       )}
@@ -542,13 +542,13 @@ export function CenturyBoard({
         const handCount = inspectedPlayer.handCount ?? inspectedPlayer.hand?.length ?? 0;
 
         return (
-          <div className="rounded-2xl bg-[#1a1009]/95 border border-amber-300/30 px-3.5 py-2 flex items-center justify-between gap-3 flex-wrap shadow-xl animate-card-in">
-            <div className="flex items-center gap-2 text-xs text-amber-100 flex-wrap">
-              <Eye className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="font-bold">{inspectedPlayer.name}</span>
+          <div className="rounded-2xl bg-[#141519]/96 border border-white/[0.10] px-3.5 py-2 flex items-center justify-between gap-3 flex-wrap shadow-xl animate-card-in">
+            <div className="flex items-center gap-2 text-xs text-zinc-200 flex-wrap">
+              <Eye className="w-3.5 h-3.5 text-[#d4b982] shrink-0" />
+              <span className="font-semibold">{inspectedPlayer.name}</span>
 
               {secretVisible && score !== null ? (
-                <span className="text-amber-200 font-semibold">
+                <span className="text-[#d4b982] font-medium">
                   • {score} VP ({inspectedPlayer.claimedPointsTotal} cards +{' '}
                   {inspectedPlayer.goldCoins * 3 + inspectedPlayer.silverCoins} coins +{' '}
                   {inspectedPlayer.caravan.red +
@@ -557,16 +557,16 @@ export function CenturyBoard({
                   spices)
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-amber-100/65">
-                  <Lock className="w-3 h-3 text-amber-300/70" />
+                <span className="inline-flex items-center gap-1 text-zinc-400">
+                  <Lock className="w-3 h-3 text-zinc-500" />
                   {handCount} card(s) hidden in hand • {inspectedPlayer.claimedCount} face-down Point
                   card(s)
                 </span>
               )}
 
-              <span className="text-amber-100/75">
+              <span className="text-zinc-400">
                 • Open played ({inspectedPlayer.discardCount}):{' '}
-                <strong className="text-amber-200 font-medium">
+                <strong className="text-zinc-200 font-medium">
                   {inspectedPlayer.discard.map((c) => c.label).join(', ') || 'None'}
                 </strong>
               </span>
@@ -574,7 +574,7 @@ export function CenturyBoard({
             <button
               type="button"
               onClick={() => setInspectedPlayerId(null)}
-              className="p-1 rounded-lg text-amber-200/60 hover:text-white"
+              className="p-1 rounded-lg text-zinc-500 hover:text-zinc-100 cursor-pointer"
               aria-label="Close player peek"
             >
               <X className="w-3.5 h-3.5" />
@@ -617,7 +617,7 @@ export function CenturyBoard({
 
           <div
             title="Cards slide left; new Goal cards deal from the right deck"
-            className="hidden sm:flex pt-2.5 self-center text-amber-300/45 font-bold text-lg select-none shrink-0"
+            className="hidden sm:flex pt-2.5 self-center text-zinc-600 font-bold text-lg select-none shrink-0"
             aria-hidden="true"
           >
             ‹
@@ -628,7 +628,7 @@ export function CenturyBoard({
           </div>
         </div>
 
-        <div className="h-px bg-gradient-to-r from-transparent via-amber-200/20 to-transparent" />
+        <div className="h-px bg-white/[0.07]" />
 
         <div className="flex items-start lg:justify-center gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
           {view.merchantRow.map((slot, idx) => {
@@ -667,7 +667,7 @@ export function CenturyBoard({
 
           <div
             title="Cards slide left toward Free slot; new Merchant cards deal from the right deck"
-            className="hidden sm:flex self-center text-amber-300/45 font-bold text-lg select-none shrink-0"
+            className="hidden sm:flex self-center text-zinc-600 font-bold text-lg select-none shrink-0"
             aria-hidden="true"
           >
             ‹
@@ -679,17 +679,17 @@ export function CenturyBoard({
         <SpiceSupplyBowls />
       </section>
 
-      {/* Floating Glass-Walnut Contextual Action Dock (0px layout shift) */}
+      {/* Floating Glass Contextual Action Dock */}
       {me && isYourTurn && view.phase === 'DISCARD_EXCESS' && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,700px)] rounded-2xl bg-[#340d13]/95 backdrop-blur-md border-2 border-rose-400/75 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
-          <div className="text-xs font-semibold text-rose-100">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,700px)] rounded-2xl bg-[#1a1516]/96 backdrop-blur-md border border-[#c97b84]/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
+          <div className="text-xs font-medium text-zinc-200">
             Caravan limit 10 ({myTotal}/10) — tap <strong>{excessNeeded}</strong> cube(s) to discard ({discardSlotIndices.length}/{excessNeeded})
           </div>
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={discardCheapestExcess}
-              className="h-8 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1b1008] font-extrabold text-xs flex items-center gap-1"
+              className="h-8 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-zinc-100 font-semibold text-xs flex items-center gap-1 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" /> Discard Cheapest
             </button>
@@ -704,14 +704,14 @@ export function CenturyBoard({
                 });
                 setDiscardSlotIndices([]);
               }}
-              className="h-8 px-3.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1"
+              className="h-8 px-3.5 rounded-xl bg-[#f2ede2] hover:bg-white disabled:opacity-40 text-[#121316] font-semibold text-xs flex items-center gap-1 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" /> Confirm Discard
             </button>
             <button
               type="button"
               onClick={() => setDiscardSlotIndices([])}
-              className="h-8 px-2.5 rounded-xl bg-black/35 text-rose-200 text-xs hover:text-white"
+              className="h-8 px-2.5 rounded-xl bg-white/[0.05] text-zinc-400 text-xs hover:text-zinc-100 cursor-pointer"
             >
               Reset
             </button>
@@ -720,22 +720,22 @@ export function CenturyBoard({
       )}
 
       {me && isYourTurn && acquiringIdx !== null && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,720px)] rounded-2xl bg-[#162230]/95 backdrop-blur-md border border-sky-400/55 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
-          <div className="text-xs text-sky-100">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,720px)] rounded-2xl bg-[#16181d]/96 backdrop-blur-md border border-white/[0.14] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
+          <div className="text-xs text-zinc-200">
             Tap <strong>{acquiringIdx}</strong> cube(s) in your caravan ({paymentSpices.length}/{acquiringIdx})
           </div>
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={autoPickCheapestTax}
-              className="h-8 px-2.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:text-white text-xs font-semibold flex items-center gap-1"
+              className="h-8 px-2.5 rounded-xl bg-white/[0.06] border border-white/[0.10] text-zinc-200 hover:bg-white/[0.12] text-xs font-medium flex items-center gap-1 cursor-pointer"
             >
-              <Sparkles className="w-3 h-3" /> Auto-pick cheapest
+              <Sparkles className="w-3 h-3 text-[#d4b982]" /> Auto-pick
             </button>
             <button
               type="button"
               onClick={payCheapestAndTake}
-              className="h-8 px-3 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1"
+              className="h-8 px-3 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" /> Pay Cheapest &amp; Take
             </button>
@@ -751,14 +751,14 @@ export function CenturyBoard({
                 });
                 clearModes();
               }}
-              className="h-8 px-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs flex items-center gap-1"
+              className="h-8 px-3.5 rounded-xl bg-[#2a5440] hover:bg-[#33664e] disabled:opacity-40 text-[#f5f1e8] font-semibold text-xs flex items-center gap-1 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" /> Acquire Card
             </button>
             <button
               type="button"
               onClick={clearModes}
-              className="h-8 px-2.5 rounded-xl bg-black/35 text-slate-300 text-xs hover:text-white"
+              className="h-8 px-2.5 rounded-xl bg-white/[0.05] text-zinc-400 text-xs hover:text-zinc-100 cursor-pointer"
             >
               Cancel
             </button>
@@ -767,8 +767,8 @@ export function CenturyBoard({
       )}
 
       {me && isYourTurn && upgradingCard && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,680px)] rounded-2xl bg-[#291a0a]/95 backdrop-blur-md border border-amber-400/65 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
-          <div className="text-xs text-amber-100">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,680px)] rounded-2xl bg-[#16181d]/96 backdrop-blur-md border border-[#d4b982]/45 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
+          <div className="text-xs text-zinc-200">
             <strong>{upgradingCard.label}:</strong> Tap cubes in your caravan ({upgradeSteps.length}/{upgradingCard.upgradeSteps ?? 2})
           </div>
           <div className="flex flex-wrap items-center gap-2 ml-auto">
@@ -776,7 +776,7 @@ export function CenturyBoard({
               <button
                 type="button"
                 onClick={undoLastUpgradeStep}
-                className="h-8 px-2.5 rounded-xl bg-black/35 border border-amber-300/30 text-amber-200 text-xs font-semibold hover:text-white flex items-center gap-1"
+                className="h-8 px-2.5 rounded-xl bg-white/[0.06] border border-white/[0.10] text-zinc-200 text-xs font-medium hover:bg-white/[0.12] flex items-center gap-1 cursor-pointer"
               >
                 <Undo2 className="w-3 h-3" /> Undo step
               </button>
@@ -792,10 +792,10 @@ export function CenturyBoard({
                 });
                 clearModes();
               }}
-              className={`h-8 px-3.5 rounded-xl font-extrabold text-xs flex items-center gap-1 transition ${
+              className={`h-8 px-3.5 rounded-xl font-semibold text-xs flex items-center gap-1 transition cursor-pointer ${
                 upgradeSteps.length === 0
-                  ? 'bg-amber-500/30 border border-amber-300/40 text-amber-100 hover:bg-amber-400 hover:text-[#1b1008]'
-                  : 'bg-amber-400 hover:bg-amber-300 text-[#1b1008]'
+                  ? 'bg-white/[0.08] border border-white/[0.12] text-zinc-200 hover:bg-[#f2ede2] hover:text-[#121316]'
+                  : 'bg-[#f2ede2] hover:bg-white text-[#121316]'
               }`}
             >
               <Check className="w-3.5 h-3.5" />{' '}
@@ -811,14 +811,14 @@ export function CenturyBoard({
                 setSimSlots([...baseSlots]);
                 setUpgradedSlotCounts(baseSlots.map(() => 0));
               }}
-              className="h-8 px-2.5 rounded-xl bg-black/35 text-amber-200 text-xs hover:text-white"
+              className="h-8 px-2.5 rounded-xl bg-white/[0.05] text-zinc-300 text-xs hover:text-white cursor-pointer"
             >
               Reset
             </button>
             <button
               type="button"
               onClick={clearModes}
-              className="h-8 px-2.5 rounded-xl bg-black/35 text-amber-100/75 text-xs hover:text-white"
+              className="h-8 px-2.5 rounded-xl bg-white/[0.05] text-zinc-400 text-xs hover:text-zinc-100 cursor-pointer"
             >
               Cancel
             </button>
@@ -827,8 +827,8 @@ export function CenturyBoard({
       )}
 
       {me && isYourTurn && tradingCard && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,640px)] rounded-2xl bg-[#241333]/95 backdrop-blur-md border border-violet-400/65 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
-          <div className="text-xs text-violet-100">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,640px)] rounded-2xl bg-[#16181d]/96 backdrop-blur-md border border-white/[0.14] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xl animate-card-in">
+          <div className="text-xs text-zinc-200">
             <strong>{tradingCard.label}:</strong> Repeat trade how many times?
           </div>
           <div className="flex items-center gap-1.5 ml-auto">
@@ -840,10 +840,10 @@ export function CenturyBoard({
                   playCubeClick();
                   setTradeRepeat(r);
                 }}
-                className={`h-8 px-3 rounded-xl text-xs font-bold border transition ${
+                className={`h-8 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                   tradeRepeat === r
-                    ? 'bg-violet-500 border-violet-300 text-white'
-                    : 'bg-black/35 border-violet-400/30 text-violet-200 hover:border-violet-300'
+                    ? 'bg-[#f2ede2] border-[#f2ede2] text-[#121316]'
+                    : 'bg-black/35 border-white/[0.10] text-zinc-300 hover:border-white/25'
                 }`}
               >
                 {r}×
@@ -856,14 +856,14 @@ export function CenturyBoard({
                 onAction({ type: 'PLAY_MERCHANT', cardId: tradingCard.id, repeat: tradeRepeat });
                 clearModes();
               }}
-              className="h-8 px-3.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold text-xs flex items-center gap-1 ml-1"
+              className="h-8 px-3.5 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs flex items-center gap-1 ml-1 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" /> Confirm Trade
             </button>
             <button
               type="button"
               onClick={clearModes}
-              className="h-8 px-2.5 rounded-xl bg-black/35 text-violet-200/75 text-xs hover:text-white"
+              className="h-8 px-2.5 rounded-xl bg-white/[0.05] text-zinc-400 text-xs hover:text-zinc-100 cursor-pointer"
             >
               Cancel
             </button>
@@ -878,23 +878,23 @@ export function CenturyBoard({
           <div
             className={`caravan-tray-wood self-start w-full lg:w-[304px] shrink-0 rounded-2xl p-2.5 space-y-2 transition ${
               view.phase === 'DISCARD_EXCESS' && isYourTurn
-                ? 'ring-2 ring-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.35)]'
+                ? 'ring-1 ring-[#c97b84]'
                 : isInteractingWithCaravan
-                  ? 'ring-2 ring-amber-400/80'
+                  ? 'ring-1 ring-[#d4b982]/70'
                   : ''
             }`}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-display font-bold text-xs text-amber-100 drop-shadow truncate">
+                <span className="font-display font-bold text-xs text-zinc-100 drop-shadow truncate">
                   Your Caravan ({myTotal}/10)
                 </span>
                 {me.id === firstPlayerId && (
                   <span
                     title="First Player Caravan"
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-amber-400/20 border border-amber-300/40 text-[9px] text-amber-200 font-extrabold shrink-0"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-white/[0.08] border border-white/[0.12] text-[9px] text-[#d4b982] font-semibold shrink-0"
                   >
-                    <Sun className="w-2.5 h-2.5 text-amber-300" />
+                    <Sun className="w-2.5 h-2.5 text-[#d4b982]" />
                   </span>
                 )}
               </div>
@@ -903,10 +903,10 @@ export function CenturyBoard({
                 {me.silverCoins > 0 && <MetalCoinStack type="silver" count={me.silverCoins} />}
                 {myLiveScore !== null && (
                   <div className="group relative">
-                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/55 border border-amber-300/35 text-amber-200 cursor-help inline-block">
+                    <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/55 border border-white/[0.12] text-[#e6d2a2] cursor-help inline-block">
                       {myLiveScore} VP
                     </span>
-                    <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full right-0 mb-1.5 w-52 rounded-xl bg-[#160d07]/98 border border-amber-300/35 px-2.5 py-1.5 text-[10px] text-amber-100 shadow-2xl z-40 leading-snug">
+                    <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full right-0 mb-1.5 w-52 rounded-xl bg-[#141519]/98 border border-white/[0.12] px-2.5 py-1.5 text-[10px] text-zinc-200 shadow-2xl z-40 leading-snug">
                       Private Score: {me.claimedPointsTotal} card VP +{' '}
                       {me.goldCoins * 3 + me.silverCoins} coin VP +{' '}
                       {me.caravan.red + me.caravan.green + me.caravan.brown} non-yellow cube VP
@@ -918,7 +918,7 @@ export function CenturyBoard({
             </div>
 
             {isYourTurn && view.phase === 'DISCARD_EXCESS' && (
-              <div className="rounded-xl bg-rose-950/90 border border-rose-400/70 px-2.5 py-1 text-[11px] font-bold text-rose-100 text-center">
+              <div className="rounded-xl bg-[#2a191c] border border-[#c97b84]/45 px-2.5 py-1 text-[11px] font-semibold text-rose-100 text-center">
                 Over 10 limit — tap {excessNeeded} cube(s) below ({discardSlotIndices.length}/{excessNeeded})
               </div>
             )}
@@ -948,12 +948,12 @@ export function CenturyBoard({
                     className={`h-9 rounded-xl border flex items-center justify-center relative transition ${
                       spice
                         ? canClickSocket
-                          ? 'bg-black/45 border-amber-400/75 hover:scale-105 hover:border-amber-200 cursor-pointer shadow-inner'
-                          : 'bg-black/38 border-amber-200/25 shadow-inner'
+                          ? 'bg-black/45 border-[#d4b982]/70 hover:scale-105 hover:border-[#f2ede2] cursor-pointer shadow-inner'
+                          : 'bg-black/38 border-white/[0.12] shadow-inner'
                         : isOverflow
-                          ? 'bg-rose-950/35 border-rose-500/45'
-                          : 'bg-black/28 border-dashed border-amber-200/20'
-                    } ${isPaid || isDiscarded ? 'opacity-35 ring-2 ring-rose-400/80' : ''}`}
+                          ? 'bg-[#2a191c]/70 border-[#c97b84]/45'
+                          : 'bg-black/28 border-dashed border-white/[0.12]'
+                    } ${isPaid || isDiscarded ? 'opacity-35 ring-1 ring-[#c97b84]' : ''}`}
                   >
                     {spice && (
                       <SpiceCube3D
@@ -968,25 +968,25 @@ export function CenturyBoard({
               })}
             </div>
 
-            <div className="pt-1 border-t border-amber-200/15">
+            <div className="pt-1 border-t border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => setShowMyGoals((s) => !s)}
-                className="w-full flex items-center justify-between text-[11px] text-amber-100/80 hover:text-white transition"
+                className="w-full flex items-center justify-between text-[11px] text-zinc-300 hover:text-white transition cursor-pointer"
               >
                 <span className="flex items-center gap-2">
                   <img
                     src="/art/century/back-point.webp"
                     alt=""
                     draggable={false}
-                    className="w-4 h-5 rounded object-cover border border-amber-300/40"
+                    className="w-4 h-5 rounded object-cover border border-white/20"
                    loading="lazy" decoding="async"/>
                   <span>
                     Face-Down Claimed Goals: <strong>{me.claimedCount}</strong>/{view.targetPointCards}
                   </span>
                 </span>
                 {me.claimedCount > 0 && (
-                  <span className="text-amber-300 underline underline-offset-2">
+                  <span className="text-[#d4b982] underline underline-offset-2">
                     {showMyGoals ? 'Hide' : 'Peek'}
                   </span>
                 )}
@@ -997,7 +997,7 @@ export function CenturyBoard({
                   {me.claimedPoints.map((c) => (
                     <div
                       key={c.id}
-                      className="rounded-lg bg-[#f7edd9] text-[#241003] px-2 py-1 flex items-center gap-1.5 text-[11px] font-bold shadow"
+                      className="rounded-lg bg-[#f5f1e8] text-[#1c1a17] px-2 py-1 flex items-center gap-1.5 text-[11px] font-bold shadow"
                     >
                       <span>{c.points} VP</span>
                       <SpiceCubeCluster bag={c.cost} cubeSize={11} />
@@ -1012,8 +1012,8 @@ export function CenturyBoard({
           <div className="flex-1 min-w-0 w-full flex flex-col gap-1">
             <div className="flex items-center justify-between px-1 gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-200/75 flex items-center gap-1.5">
-                  <Lock className="w-3 h-3 text-amber-300/75" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                  <Lock className="w-3 h-3 text-zinc-500" />
                   Your Hand (Private • {myHandCount})
                 </span>
                 {myHand.length >= 6 && (
@@ -1021,7 +1021,7 @@ export function CenturyBoard({
                     <button
                       type="button"
                       onClick={() => scrollHandBy(-280)}
-                      className="w-6 h-6 rounded-lg bg-white/5 border border-amber-200/20 text-amber-100 hover:border-amber-300 flex items-center justify-center"
+                      className="w-6 h-6 rounded-lg bg-white/[0.05] border border-white/[0.10] text-zinc-300 hover:border-white/25 flex items-center justify-center cursor-pointer"
                       aria-label="Scroll hand left"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -1029,7 +1029,7 @@ export function CenturyBoard({
                     <button
                       type="button"
                       onClick={() => scrollHandBy(280)}
-                      className="w-6 h-6 rounded-lg bg-white/5 border border-amber-200/20 text-amber-100 hover:border-amber-300 flex items-center justify-center"
+                      className="w-6 h-6 rounded-lg bg-white/[0.05] border border-white/[0.10] text-zinc-300 hover:border-white/25 flex items-center justify-center cursor-pointer"
                       aria-label="Scroll hand right"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -1038,12 +1038,12 @@ export function CenturyBoard({
                 )}
                 {smartHandWhisper && (
                   <span
-                    className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${
                       smartHandWhisper.tone === 'amber'
-                        ? 'bg-amber-400/20 border border-amber-300/40 text-amber-200'
+                        ? 'bg-white/[0.07] border border-[#d4b982]/40 text-[#e6d2a2]'
                         : smartHandWhisper.tone === 'emerald'
-                          ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200'
-                          : 'text-amber-100/55'
+                          ? 'bg-white/[0.07] border border-[#6fa88b]/40 text-[#a7cfb9]'
+                          : 'text-zinc-500'
                     }`}
                   >
                     {smartHandWhisper.text}
@@ -1055,7 +1055,7 @@ export function CenturyBoard({
                 <button
                   type="button"
                   onClick={() => setShowPlayedPile((s) => !s)}
-                  className="text-[11px] text-amber-200/70 hover:text-amber-100 underline underline-offset-2"
+                  className="text-[11px] text-zinc-400 hover:text-zinc-100 underline underline-offset-2 cursor-pointer"
                 >
                   {showPlayedPile ? 'Hide' : 'View all'} Played ({me.discardCount})
                 </button>
@@ -1063,10 +1063,10 @@ export function CenturyBoard({
             </div>
 
             {showPlayedPile && me.discard.length > 0 && (
-              <div className="rounded-2xl bg-[#1a1009]/90 border border-amber-200/20 px-3 py-1.5 flex flex-wrap gap-1.5 text-[11px] text-amber-100/85">
-                <span className="text-amber-300/85 font-semibold">Face-up played cards:</span>
+              <div className="rounded-2xl bg-[#141519]/92 border border-white/[0.08] px-3 py-1.5 flex flex-wrap gap-1.5 text-[11px] text-zinc-300">
+                <span className="text-[#d4b982] font-semibold">Face-up played cards:</span>
                 {me.discard.map((c) => (
-                  <span key={c.id} className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10">
+                  <span key={c.id} className="px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
                     {c.label}
                   </span>
                 ))}
@@ -1116,7 +1116,7 @@ export function CenturyBoard({
                       }}
                     />
                     <div className="pointer-events-none absolute top-1.5 left-12 right-1.5 flex justify-end">
-                      <span className="px-1.5 py-0.5 rounded-full bg-black/80 border border-amber-200/30 text-[9px] font-bold text-amber-100">
+                      <span className="px-1.5 py-0.5 rounded-full bg-black/80 border border-white/[0.16] text-[9px] font-semibold text-zinc-200">
                         Played ×{me.discardCount}
                       </span>
                     </div>
@@ -1128,7 +1128,7 @@ export function CenturyBoard({
                         playCardRest();
                         onAction({ type: 'REST' });
                       }}
-                      className="absolute bottom-2 right-2 left-[52px] h-7 rounded-xl bg-emerald-500/95 hover:bg-emerald-400 disabled:opacity-55 text-slate-950 font-extrabold text-[10px] flex items-center justify-center gap-1 shadow-lg transition cursor-pointer"
+                      className="absolute bottom-2 right-2 left-[52px] h-7 rounded-xl bg-[#f2ede2] hover:bg-white disabled:opacity-50 text-[#121316] font-bold text-[10px] flex items-center justify-center gap-1 shadow-lg transition cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Rest (+{me.discardCount})</span>
@@ -1137,13 +1137,13 @@ export function CenturyBoard({
                 ) : (
                   <div
                     title="Played cards appear face-up here until you Rest"
-                    className="w-[104px] sm:w-[116px] h-[156px] sm:h-[164px] rounded-2xl border-2 border-dashed border-amber-200/18 bg-[#17111d]/55 flex flex-col items-center justify-center gap-1.5 p-2 opacity-60 select-none"
+                    className="w-[104px] sm:w-[116px] h-[156px] sm:h-[164px] rounded-2xl border border-dashed border-white/[0.12] bg-black/25 flex flex-col items-center justify-center gap-1.5 p-2 opacity-65 select-none"
                   >
-                    <RotateCcw className="w-5 h-5 text-amber-200/50" />
-                    <div className="font-display font-bold text-xs text-amber-100/80 text-center">
+                    <RotateCcw className="w-5 h-5 text-zinc-500" />
+                    <div className="font-display font-bold text-xs text-zinc-300 text-center">
                       Played Pile
                     </div>
-                    <div className="text-[10px] text-amber-100/55 text-center leading-tight">
+                    <div className="text-[10px] text-zinc-500 text-center leading-tight">
                       Face-up until Rest
                     </div>
                   </div>
@@ -1153,8 +1153,8 @@ export function CenturyBoard({
           </div>
         </section>
       ) : (
-        <section className="rounded-2xl bg-[#1a1009]/85 border border-amber-200/20 px-4 py-3 text-center text-xs text-amber-100/80 flex items-center justify-center gap-2">
-          <Lock className="w-3.5 h-3.5 text-amber-300" />
+        <section className="rounded-2xl bg-[#141519]/90 border border-white/[0.08] px-4 py-3 text-center text-xs text-zinc-400 flex items-center justify-center gap-2">
+          <Lock className="w-3.5 h-3.5 text-[#d4b982]" />
           <span>Spectator view — unplayed player hands and face-down Point cards are hidden.</span>
         </section>
       )}

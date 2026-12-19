@@ -110,8 +110,8 @@ export function SpiceCube3D({
       title={title ?? c.label}
       className={`inline-flex items-center justify-center shrink-0 transition-transform duration-150 ${
         dimmed ? 'opacity-65' : ''
-      } ${selected ? 'scale-110 ring-2 ring-amber-300 rounded-md' : ''} ${
-        upgraded ? 'scale-105 animate-cube-pop drop-shadow-[0_0_8px_rgba(251,191,36,0.75)]' : ''
+      } ${selected ? 'scale-110 ring-2 ring-[#f2ede2] rounded-md' : ''} ${
+        upgraded ? 'scale-105 animate-cube-pop drop-shadow-[0_0_6px_rgba(212,185,130,0.5)]' : ''
       } ${className}`}
     >
       <svg
@@ -207,11 +207,11 @@ export function MetalCoinStack({
   return (
     <div className="group relative inline-flex">
       <div
-        className="inline-flex items-center gap-1 rounded-full pl-0.5 pr-2 py-0.5 bg-[#1b1008]/95 border border-amber-200/35 shadow-lg cursor-help"
+        className="inline-flex items-center gap-1 rounded-full pl-0.5 pr-2 py-0.5 bg-[#16181d]/95 border border-white/[0.14] shadow-md cursor-help"
       >
         <div
           className={`w-6 h-6 rounded-full overflow-hidden border shrink-0 relative ${
-            isGold ? 'border-amber-300/80' : 'border-slate-300/80'
+            isGold ? 'border-[#d4b982]/70' : 'border-zinc-400/60'
           }`}
         >
           <img
@@ -223,17 +223,17 @@ export function MetalCoinStack({
            decoding="async"/>
         </div>
         <span
-          className={`font-mono text-[10px] font-extrabold leading-none ${
-            isGold ? 'text-amber-300' : 'text-slate-200'
+          className={`font-mono text-[10px] font-bold leading-none ${
+            isGold ? 'text-[#e6d2a2]' : 'text-zinc-200'
           }`}
         >
           +{isGold ? '3' : '1'}
         </span>
-        <span className="font-mono text-[9px] text-amber-100/70 leading-none">×{count}</span>
+        <span className="font-mono text-[9px] text-zinc-400 leading-none">×{count}</span>
       </div>
 
       {/* Hover Tooltip */}
-      <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full right-0 mt-1.5 w-48 rounded-xl bg-[#160d07]/98 border border-amber-300/35 px-2.5 py-1.5 text-[10px] text-amber-100 shadow-2xl z-40 leading-snug">
+      <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full right-0 mt-1.5 w-48 rounded-xl bg-[#141519]/98 border border-white/[0.12] px-2.5 py-1.5 text-[10px] text-zinc-200 shadow-2xl z-40 leading-snug">
         {isGold
           ? `Gold Coin (+3 VP): Free bonus when claiming the 1st Point card (${count} left).`
           : `Silver Coin (+1 VP): Free bonus on slot #2 — shifts to slot #1 once Gold runs out (${count} left).`}
@@ -259,8 +259,8 @@ export function DeckStack({
       }
       className={`relative shrink-0 rounded-2xl overflow-hidden border select-none ${
         isPoint
-          ? 'w-[72px] sm:w-[80px] h-[164px] sm:h-[172px] border-amber-400/40 shadow-[4px_4px_0_rgba(67,20,7,0.9),7px_7px_14px_rgba(0,0,0,0.58)]'
-          : 'w-[72px] sm:w-[80px] h-[156px] sm:h-[164px] border-violet-300/35 shadow-[4px_4px_0_rgba(30,13,51,0.9),7px_7px_14px_rgba(0,0,0,0.58)]'
+          ? 'w-[72px] sm:w-[80px] h-[164px] sm:h-[172px] border-white/[0.14] shadow-[4px_4px_0_rgba(12,12,15,0.9),7px_7px_14px_rgba(0,0,0,0.58)]'
+          : 'w-[72px] sm:w-[80px] h-[156px] sm:h-[164px] border-white/[0.14] shadow-[4px_4px_0_rgba(12,12,15,0.9),7px_7px_14px_rgba(0,0,0,0.58)]'
       }`}
     >
       <img
@@ -270,12 +270,12 @@ export function DeckStack({
         draggable={false}
         className="w-full h-full object-cover"
        decoding="async"/>
-      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/25" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />
       <div className="absolute inset-x-0 bottom-2.5 flex flex-col items-center">
-        <div className="px-2 py-0.5 rounded-full bg-black/70 border border-amber-200/30 font-mono text-sm font-extrabold text-amber-50 leading-none shadow">
+        <div className="px-2 py-0.5 rounded-full bg-black/75 border border-white/[0.16] font-mono text-sm font-bold text-[#f2ede2] leading-none shadow">
           {count}
         </div>
-        <div className="text-[9px] uppercase tracking-wider text-amber-100/80 font-semibold mt-1 drop-shadow">
+        <div className="text-[9px] uppercase tracking-wider text-zinc-300 font-semibold mt-1 drop-shadow">
           {isPoint ? 'Goals' : 'Deck'}
         </div>
       </div>
@@ -328,13 +328,13 @@ export function PointCardTile({
                   ? `Claim ${card.points} VP card (click ↻ to inspect breakdown)`
                   : `Requires ${formatBagPhrase(card.cost)} (click ↻ to inspect what you're missing)`
               }
-              className={`group relative w-full h-full rounded-2xl overflow-hidden flex flex-col text-left border-2 transition-all duration-150 ${
+              className={`group relative w-full h-full rounded-2xl overflow-hidden flex flex-col text-left border transition-all duration-150 ${
                 affordable
-                  ? 'border-amber-400 ring-2 ring-amber-400/55 shadow-[0_0_24px_rgba(251,191,36,0.34)] hover:-translate-y-1 cursor-pointer'
-                  : 'border-[#d2ba92]/80 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.68)] cursor-default'
+                  ? 'border-[#d4b982] ring-1 ring-[#f2ede2]/55 shadow-xl hover:-translate-y-1 cursor-pointer'
+                  : 'border-white/[0.14] shadow-[0_8px_20px_-6px_rgba(0,0,0,0.68)] cursor-default'
               }`}
             >
-              <div className="relative flex-1 w-full overflow-hidden bg-[#2b180c]">
+              <div className="relative flex-1 w-full overflow-hidden bg-[#1a1816]">
                 <img
                   src={`/art/century/point-${artIdx}.webp`}
                   alt=""
@@ -342,22 +342,22 @@ export function PointCardTile({
                   draggable={false}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                  decoding="async"/>
-                <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/15" />
 
-                <div className="absolute top-2 left-2 w-9 h-9 rounded-full bg-gradient-to-br from-amber-200 via-amber-500 to-amber-800 border-2 border-[#fff7ed] shadow-lg flex items-center justify-center">
-                  <span className="font-display font-black text-sm text-[#241003] leading-none">
+                <div className="absolute top-2 left-2 w-9 h-9 rounded-full bg-[#f5f1e8] border border-[#1c1a17]/15 shadow-lg flex items-center justify-center">
+                  <span className="font-display font-bold text-sm text-[#1c1a17] leading-none">
                     {card.points}
                   </span>
                 </div>
 
                 {affordable && (
-                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-amber-400 text-[#1d1006] text-[10px] font-extrabold uppercase tracking-wider shadow-lg group-hover:scale-105 transition">
+                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] text-[10px] font-bold uppercase tracking-wider shadow-lg group-hover:scale-105 transition">
                     Claim
                   </div>
                 )}
               </div>
 
-              <div className="bg-[#f7edd9] border-t-2 border-amber-900/30 px-2 py-1.5 min-h-[42px] flex items-center justify-center">
+              <div className="bg-[#f5f1e8] border-t border-black/10 px-2 py-1.5 min-h-[42px] flex items-center justify-center">
                 <SpiceCubeCluster bag={card.cost} cubeSize={15} ownedCaravan={ownedCaravan} />
               </div>
             </button>
@@ -371,7 +371,7 @@ export function PointCardTile({
                 e.stopPropagation();
                 setFlipped(true);
               }}
-              className="absolute bottom-[46px] right-1.5 z-20 w-6 h-6 rounded-full bg-black/65 hover:bg-amber-400 hover:text-[#1b1008] text-amber-100 border border-amber-200/35 flex items-center justify-center shadow transition cursor-pointer"
+              className="absolute bottom-[46px] right-1.5 z-20 w-6 h-6 rounded-full bg-black/70 hover:bg-[#f2ede2] hover:text-[#121316] text-zinc-200 border border-white/20 flex items-center justify-center shadow transition cursor-pointer"
             >
               <RotateCw className="w-3 h-3" />
             </button>
@@ -383,31 +383,31 @@ export function PointCardTile({
               type="button"
               aria-label={`Flip ${card.points} VP card back`}
               onClick={() => setFlipped(false)}
-              className="w-full h-full rounded-2xl bg-gradient-to-b from-[#fbf2e2] to-[#ead8b8] border-2 border-amber-700/65 text-[#261407] p-2.5 flex flex-col justify-between text-left shadow-xl cursor-pointer"
+              className="w-full h-full rounded-2xl bg-[#f5f1e8] border border-black/15 text-[#1c1a17] p-2.5 flex flex-col justify-between text-left shadow-xl cursor-pointer"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="font-display font-black text-base text-amber-900 leading-none">
+                <span className="font-display font-bold text-base text-[#1c1a17] leading-none">
                   {card.points} VP
                 </span>
-                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-amber-800/80">
+                <span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-stone-500">
                   <RotateCw className="w-2.5 h-2.5" /> Back
                 </span>
               </div>
 
               {bonusCoin && (
-                <div className="text-[10px] font-bold text-amber-900 bg-amber-500/20 border border-amber-700/25 rounded-lg px-1.5 py-0.5">
+                <div className="text-[10px] font-semibold text-stone-800 bg-stone-200/80 border border-stone-300 rounded-lg px-1.5 py-0.5">
                   +{bonusCoin.type === 'gold' ? '3 Gold' : '1 Silver'} VP Bonus
                 </div>
               )}
 
               <div className="space-y-1 my-auto">
                 {missingTotal === 0 ? (
-                  <div className="rounded-lg bg-emerald-600/15 border border-emerald-700/30 px-2 py-1 text-[11px] font-extrabold text-emerald-900">
-                    ✓ Ready to claim!
+                  <div className="rounded-lg bg-emerald-700/12 border border-emerald-700/25 px-2 py-1 text-[11px] font-bold text-emerald-900">
+                    ✓ Ready to claim
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900/75">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
                       Missing {missingTotal}:
                     </div>
                     <SpiceCubeCluster bag={missing} cubeSize={14} className="justify-start" />
@@ -415,7 +415,7 @@ export function PointCardTile({
                 )}
               </div>
 
-              <div className="text-[9px] text-amber-900/60 font-medium text-center border-t border-amber-900/15 pt-1">
+              <div className="text-[9px] text-stone-500 font-medium text-center border-t border-black/10 pt-1">
                 Tap to flip front
               </div>
             </button>
@@ -513,20 +513,20 @@ export function MerchantCardTile({
             disabled={!enabled}
             onClick={onClick}
             title={`${card.label} (click ↻ to flip & read effect)`}
-            className={`group relative w-full h-full rounded-2xl overflow-hidden flex text-left border-2 select-none bg-[#23140b] transition-all duration-150 ${
+            className={`group relative w-full h-full rounded-2xl overflow-hidden flex text-left border select-none bg-[#181715] transition-all duration-150 ${
               isTaxPreviewTarget
-                ? 'border-sky-300 ring-2 ring-sky-400/75 shadow-[0_0_20px_rgba(56,189,248,0.45)]'
+                ? 'border-[#6da4bd] ring-1 ring-[#6da4bd]/70'
                 : selected
-                  ? 'border-amber-400 ring-2 ring-amber-400/75 -translate-y-1.5 shadow-[0_12px_28px_rgba(251,191,36,0.35)]'
+                  ? 'border-[#d4b982] ring-1 ring-[#f2ede2]/65 -translate-y-1.5 shadow-xl'
                   : card.isStarter
-                    ? 'border-violet-400/85 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.68)]'
-                    : 'border-[#d3bd98] shadow-[0_8px_20px_-6px_rgba(0,0,0,0.68)]'
+                    ? 'border-[#9a84bd]/55 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.68)]'
+                    : 'border-white/[0.15] shadow-[0_8px_20px_-6px_rgba(0,0,0,0.68)]'
             } ${
               !enabled
                 ? mode === 'hand'
                   ? 'opacity-45 cursor-not-allowed'
                   : 'opacity-80 cursor-default'
-                : 'cursor-pointer hover:border-amber-400'
+                : 'cursor-pointer hover:border-[#d4b982]/80'
             }`}
           >
             <img
@@ -539,7 +539,7 @@ export function MerchantCardTile({
             <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
 
             {/* Left Vertical Action Icon Banner */}
-            <div className="relative z-10 w-[44px] sm:w-[48px] bg-[#fbf3e4]/92 backdrop-blur-[2px] border-r border-amber-900/20 py-1.5 px-1 flex flex-col items-center justify-center gap-1 shrink-0">
+            <div className="relative z-10 w-[44px] sm:w-[48px] bg-[#f5f1e8]/95 backdrop-blur-[2px] border-r border-black/10 py-1.5 px-1 flex flex-col items-center justify-center gap-1 shrink-0">
               {card.kind === 'produce' && card.produce && (
                 <div className="flex flex-col items-center gap-1">
                   {SPICE_DISPLAY_ORDER.flatMap((s) =>
@@ -555,10 +555,10 @@ export function MerchantCardTile({
                   {Array.from({ length: card.upgradeSteps ?? 2 }, (_, idx) => (
                     <div
                       key={idx}
-                      className="w-6 h-4.5 rounded-md bg-gradient-to-b from-amber-200 to-amber-400 border border-amber-700/45 flex items-center justify-center shadow-xs"
+                      className="w-6 h-4.5 rounded-md bg-stone-200 border border-stone-400/70 flex items-center justify-center"
                     >
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-                        <path d="M8 2.5 L13 8 H9.8 V13.5 H6.2 V8 H3 Z" fill="#78350f" />
+                        <path d="M8 2.5 L13 8 H9.8 V13.5 H6.2 V8 H3 Z" fill="#3a332a" />
                       </svg>
                     </div>
                   ))}
@@ -627,7 +627,7 @@ export function MerchantCardTile({
               {card.isStarter && (
                 <span
                   title="Starter Card"
-                  className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-violet-600/95 border border-violet-200 text-white text-[9px] font-bold flex items-center justify-center shadow"
+                  className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#16181d]/90 border border-[#9a84bd]/70 text-[#d8cce8] text-[9px] font-bold flex items-center justify-center shadow"
                 >
                   ★
                 </span>
@@ -635,10 +635,10 @@ export function MerchantCardTile({
 
               {mode === 'market' && (
                 <span
-                  className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold shadow ${
+                  className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold shadow ${
                     marketCostIndex === 0
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-[#1e1209]/88 text-amber-200 border border-amber-300/35'
+                      ? 'bg-[#2a5440] text-[#f5f1e8] border border-emerald-400/30'
+                      : 'bg-[#141519]/90 text-zinc-200 border border-white/[0.16]'
                   }`}
                 >
                   {marketCostIndex === 0 ? 'FREE' : `Pay ${marketCostIndex}`}
@@ -646,19 +646,19 @@ export function MerchantCardTile({
               )}
 
               {isTaxPreviewTarget && (
-                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-sky-500 text-slate-950 text-[9px] font-extrabold shadow animate-pulse">
+                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-[#6da4bd] text-[#0e1417] text-[9px] font-bold shadow">
                   +1 tax
                 </span>
               )}
 
               {enabled && !hasResting && (
-                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-amber-400 text-[#1d1006] text-[9px] font-extrabold uppercase tracking-wider shadow">
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] text-[9px] font-bold uppercase tracking-wider shadow">
                   {hoverLabel}
                 </span>
               )}
 
               {hasResting && (
-                <div className="absolute bottom-1.5 right-1.5 max-w-[calc(100%-8px)] rounded-lg bg-[#1b1008]/85 backdrop-blur-xs border border-amber-200/25 px-1.5 py-1 flex flex-wrap items-center justify-end gap-0.5 shadow-lg">
+                <div className="absolute bottom-1.5 right-1.5 max-w-[calc(100%-8px)] rounded-lg bg-[#141519]/90 backdrop-blur-xs border border-white/[0.16] px-1.5 py-1 flex flex-wrap items-center justify-end gap-0.5 shadow-lg">
                   {restingList.map((s, idx) => (
                     <SpiceCube3D key={`rest-${s}-${idx}`} spice={s} size={12} />
                   ))}
@@ -679,7 +679,7 @@ export function MerchantCardTile({
               e.stopPropagation();
               setFlipped(true);
             }}
-            className="absolute bottom-1.5 left-[50px] sm:left-[54px] z-20 w-5 h-5 rounded-full bg-black/65 hover:bg-amber-400 hover:text-[#1b1008] text-amber-100 border border-amber-200/35 flex items-center justify-center shadow transition cursor-pointer"
+            className="absolute bottom-1.5 left-[50px] sm:left-[54px] z-20 w-5 h-5 rounded-full bg-black/70 hover:bg-[#f2ede2] hover:text-[#121316] text-zinc-200 border border-white/20 flex items-center justify-center shadow transition cursor-pointer"
           >
             <RotateCw className="w-2.5 h-2.5" />
           </button>
@@ -691,13 +691,13 @@ export function MerchantCardTile({
             type="button"
             aria-label={`Flip ${card.label} card back`}
             onClick={() => setFlipped(false)}
-            className="w-full h-full rounded-2xl bg-gradient-to-b from-[#fbf2e2] to-[#ead8b8] border-2 border-amber-700/65 text-[#261407] p-2.5 flex flex-col justify-between text-left shadow-xl cursor-pointer"
+            className="w-full h-full rounded-2xl bg-[#f5f1e8] border border-black/15 text-[#1c1a17] p-2.5 flex flex-col justify-between text-left shadow-xl cursor-pointer"
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-800/15 text-amber-900">
+              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-200 text-stone-700">
                 {card.kind}
               </span>
-              <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800/80">
+              <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-stone-500">
                 <RotateCw className="w-2.5 h-2.5" /> Back
               </span>
             </div>
@@ -705,10 +705,10 @@ export function MerchantCardTile({
             <div className="space-y-1 my-auto text-[11px] leading-snug">
               {card.kind === 'produce' && card.produce && (
                 <>
-                  <div className="font-bold text-emerald-950">
+                  <div className="font-bold text-stone-900">
                     Gain {formatBagPhrase(card.produce)}
                   </div>
-                  <div className="text-[10px] text-amber-900/75">
+                  <div className="text-[10px] text-stone-600">
                     Max 10 cubes in caravan.
                   </div>
                 </>
@@ -716,7 +716,7 @@ export function MerchantCardTile({
 
               {card.kind === 'upgrade' && (
                 <>
-                  <div className="font-bold text-amber-950">
+                  <div className="font-bold text-stone-900">
                     Upgrade {card.upgradeSteps ?? 2} steps
                   </div>
                   <div className="flex items-center gap-0.5 py-0.5">
@@ -728,7 +728,7 @@ export function MerchantCardTile({
                     <span className="text-[9px]">›</span>
                     <SpiceCube3D spice="brown" size={11} />
                   </div>
-                  <div className="text-[10px] text-amber-900/75">
+                  <div className="text-[10px] text-stone-600">
                     Same cube can advance multiple tiers.
                   </div>
                 </>
@@ -736,11 +736,11 @@ export function MerchantCardTile({
 
               {card.kind === 'trade' && card.give && card.receive && (
                 <>
-                  <div className="font-bold text-slate-900">
+                  <div className="font-bold text-stone-900">
                     Give {formatBagPhrase(card.give)} → Get {formatBagPhrase(card.receive)}
                   </div>
                   {tradeNote && (
-                    <div className="text-[10px] font-semibold text-violet-900">
+                    <div className="text-[10px] font-semibold text-stone-700">
                       {tradeNote}
                     </div>
                   )}
@@ -748,7 +748,7 @@ export function MerchantCardTile({
               )}
 
               {mode === 'market' && (
-                <div className="text-[9.5px] font-semibold text-sky-900 bg-sky-500/12 border border-sky-700/20 rounded-md px-1.5 py-0.5 mt-1">
+                <div className="text-[9.5px] font-medium text-stone-700 bg-stone-200/80 border border-stone-300 rounded-md px-1.5 py-0.5 mt-1">
                   {marketCostIndex === 0
                     ? 'Slot #1: Free to take!'
                     : `Place 1 cube on each of ${marketCostIndex} skipped card(s)`}
@@ -757,7 +757,7 @@ export function MerchantCardTile({
               )}
             </div>
 
-            <div className="text-[9px] text-amber-900/60 font-medium text-center border-t border-amber-900/15 pt-1">
+            <div className="text-[9px] text-stone-500 font-medium text-center border-t border-black/10 pt-1">
               Tap to flip front
             </div>
           </button>
@@ -781,29 +781,29 @@ const BOWL_ORDER: Array<{ spice: SpiceType; name: string; tip: string }> = [
 export function SpiceSupplyBowls() {
   return (
     <div className="flex items-center justify-center gap-2 sm:gap-3 pt-0.5 flex-wrap">
-      <span className="text-[10px] uppercase tracking-wider text-amber-200/55 font-bold hidden sm:inline">
+      <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold hidden sm:inline">
         Spice Supply
       </span>
       <div className="flex items-center gap-1.5 sm:gap-2">
         {BOWL_ORDER.map((item, idx) => (
           <React.Fragment key={item.spice}>
             <div className="group relative">
-              <div className="flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#3c180f] to-[#230c07] border border-amber-300/25 px-2.5 py-1 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6),0_3px_8px_rgba(0,0,0,0.4)] cursor-help">
+              <div className="flex items-center gap-1.5 rounded-full bg-[#1a1816] border border-white/[0.10] px-2.5 py-1 cursor-help">
                 <div className="flex items-center -space-x-1">
                   <SpiceCube3D spice={item.spice} size={13} />
                   <SpiceCube3D spice={item.spice} size={13} />
                 </div>
-                <span className="text-[10px] font-semibold text-amber-100/85 hidden xs:inline sm:inline">
+                <span className="text-[10px] font-medium text-zinc-300 hidden xs:inline sm:inline">
                   {item.name}
                 </span>
               </div>
 
-              <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-44 rounded-xl bg-[#160d07]/98 border border-amber-300/35 px-2.5 py-1.5 text-[10px] text-amber-100 shadow-2xl z-40 leading-snug text-center">
+              <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-44 rounded-xl bg-[#141519]/98 border border-white/[0.12] px-2.5 py-1.5 text-[10px] text-zinc-200 shadow-2xl z-40 leading-snug text-center">
                 {item.tip}
               </div>
             </div>
             {idx < BOWL_ORDER.length - 1 && (
-              <span className="text-[11px] text-amber-300/45 font-bold" aria-hidden="true">
+              <span className="text-[11px] text-zinc-600 font-semibold" aria-hidden="true">
                 ›
               </span>
             )}

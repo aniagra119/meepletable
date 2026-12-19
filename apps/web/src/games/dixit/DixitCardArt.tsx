@@ -54,14 +54,14 @@ export function DixitCardArt({
     : `/art/dixit/motif-${card.motif}.webp`;
 
   const ringClass = storytellerHalo
-    ? 'border-amber-300 ring-2 ring-amber-300/85 shadow-[0_0_24px_rgba(251,191,36,0.5)]'
+    ? 'border-[#d4b982] ring-1 ring-[#f2ede2]/75 shadow-xl'
     : selected
-      ? 'border-amber-300 ring-2 ring-amber-400 -translate-y-1.5 scale-[1.02] shadow-[0_14px_26px_rgba(168,85,247,0.45)]'
-      : 'border-[#e8cc8c]/45 hover:border-[#f6dca0]/80';
+      ? 'border-[#f2ede2] ring-1 ring-[#d4b982]/80 -translate-y-1.5 scale-[1.02] shadow-xl'
+      : 'border-white/[0.16] hover:border-white/40';
 
   const cardFront = (
     <div
-      className={`card-3d-face rounded-2xl overflow-hidden border-2 bg-[#120822] ${ringClass} transition-all duration-200 shadow-xl`}
+      className={`card-3d-face rounded-2xl overflow-hidden border bg-[#141519] ${ringClass} transition-all duration-200 shadow-lg`}
     >
       <button
         type="button"
@@ -77,17 +77,17 @@ export function DixitCardArt({
           className="w-full h-full object-cover object-center pointer-events-none"
          loading="lazy" decoding="async"/>
         <div className={`absolute inset-0 bg-gradient-to-b ${skyOverlay} pointer-events-none`} />
-        {/* Delicate Art Nouveau inner gold border */}
-        <div className="absolute inset-[5px] rounded-xl border border-[#f5d88f]/35 pointer-events-none" />
+        {/* Delicate archival inner frame */}
+        <div className="absolute inset-[5px] rounded-xl border border-white/15 pointer-events-none" />
 
         {slotBadge && (
-          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-sm border border-amber-300/45 text-[10px] font-black text-amber-200 shadow">
+          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-sm border border-white/20 text-[10px] font-semibold text-[#f2ede2] shadow">
             {slotBadge}
           </span>
         )}
 
         {statusTag && (
-          <span className="absolute bottom-2 left-2 right-2 text-center px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-sm border border-amber-300/50 text-[10px] font-black text-amber-200 shadow truncate">
+          <span className="absolute bottom-2 left-2 right-2 text-center px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-sm border border-white/20 text-[10px] font-semibold text-[#f2ede2] shadow truncate">
             {statusTag}
           </span>
         )}
@@ -104,7 +104,7 @@ export function DixitCardArt({
             }}
             aria-label={`Inspect card ${card.num}`}
             title="Inspect full artwork"
-            className="w-6 h-6 rounded-full bg-black/70 hover:bg-purple-400 hover:text-slate-950 text-amber-100 border border-white/20 flex items-center justify-center transition"
+            className="w-6 h-6 rounded-full bg-black/70 hover:bg-[#f2ede2] hover:text-[#121316] text-zinc-200 border border-white/20 flex items-center justify-center transition cursor-pointer"
           >
             <Maximize2 className="w-3 h-3" />
           </button>
@@ -118,7 +118,7 @@ export function DixitCardArt({
             }}
             aria-label={`Flip Dixit card ${card.num} scoring guide`}
             title="Flip for scoring & clue sweet-spot tips"
-            className="w-6 h-6 rounded-full bg-black/70 hover:bg-amber-400 hover:text-slate-950 text-amber-200 border border-white/20 flex items-center justify-center transition"
+            className="w-6 h-6 rounded-full bg-black/70 hover:bg-[#f2ede2] hover:text-[#121316] text-zinc-200 border border-white/20 flex items-center justify-center transition cursor-pointer"
           >
             <RotateCw className="w-3 h-3" />
           </button>
@@ -143,32 +143,32 @@ export function DixitCardArt({
         {/* BACK FACE: Storyteller & Voting Scoring Guide */}
         <div
           onClick={() => setFlipped(false)}
-          className="card-3d-face card-3d-back rounded-2xl border-2 border-amber-300/75 bg-gradient-to-b from-[#23103c] via-[#150826] to-[#0a0414] p-2.5 flex flex-col justify-between overflow-hidden shadow-xl cursor-pointer"
+          className="card-3d-face card-3d-back rounded-2xl border border-white/[0.16] bg-[#16181d] p-2.5 flex flex-col justify-between overflow-hidden shadow-xl cursor-pointer"
         >
           <div className="min-h-0">
-            <div className="flex items-center justify-between gap-1 border-b border-amber-200/20 pb-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1 truncate">
+            <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4b982] flex items-center gap-1 truncate">
                 <Sparkles className="w-3 h-3 shrink-0" />
                 Dixit Rules
               </span>
-              <RotateCw className="w-3 h-3 text-amber-300/80 shrink-0" />
+              <RotateCw className="w-3 h-3 text-zinc-400 shrink-0" />
             </div>
-            <ul className="mt-1.5 space-y-1 text-[9.5px] leading-snug text-purple-100/90">
+            <ul className="mt-1.5 space-y-1 text-[9.5px] leading-snug text-zinc-300">
               <li>
-                • <strong className="text-amber-200">Sweet Spot (+3):</strong> Storyteller &amp;
+                • <strong className="text-[#e6d2a2]">Sweet Spot (+3):</strong> Storyteller &amp;
                 right guessers score +3 when SOME find it.
               </li>
               <li>
-                • <strong className="text-rose-200">All / None (0):</strong> Too easy or vague gives
+                • <strong className="text-[#e8c6ca]">All / None (0):</strong> Too easy or vague gives
                 Storyteller 0 &amp; others +2.
               </li>
               <li>
-                • <strong className="text-cyan-200">Decoy (+1):</strong> Earn +1 per vote your decoy
+                • <strong className="text-[#c2dce8]">Decoy (+1):</strong> Earn +1 per vote your decoy
                 lures!
               </li>
             </ul>
           </div>
-          <div className="text-[8.5px] text-center uppercase tracking-widest text-amber-300/70 border-t border-white/10 pt-1 shrink-0">
+          <div className="text-[8.5px] text-center uppercase tracking-widest text-zinc-500 border-t border-white/[0.08] pt-1 shrink-0">
             Tap to return
           </div>
         </div>

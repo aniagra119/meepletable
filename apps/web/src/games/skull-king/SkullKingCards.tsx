@@ -82,38 +82,38 @@ export const SUIT_META: Record<
   parrot: {
     name: 'Parrot',
     short: 'Green',
-    textColor: 'text-emerald-200',
-    badgeBg: 'bg-emerald-950/90 border-emerald-400/50 text-emerald-200',
-    border: 'border-emerald-400/60',
-    frameGradient: 'from-[#0d3b2b] via-[#134e38] to-[#08251a]',
-    accentGlow: 'shadow-emerald-500/20',
+    textColor: 'text-[#8ec3a6]',
+    badgeBg: 'bg-[#17211c] border-[#6fa88b]/45 text-[#b7dac7]',
+    border: 'border-[#6fa88b]/55',
+    frameGradient: 'from-[#181f1b] via-[#1b221e] to-[#121614]',
+    accentGlow: '',
   },
   chest: {
     name: 'Treasure',
     short: 'Gold',
-    textColor: 'text-amber-200',
-    badgeBg: 'bg-amber-950/90 border-amber-400/55 text-amber-200',
-    border: 'border-amber-400/65',
-    frameGradient: 'from-[#422808] via-[#693f0b] to-[#261604]',
-    accentGlow: 'shadow-amber-500/25',
+    textColor: 'text-[#dfc08d]',
+    badgeBg: 'bg-[#211d15] border-[#cfa25e]/45 text-[#ebd8b7]',
+    border: 'border-[#cfa25e]/55',
+    frameGradient: 'from-[#1f1c16] via-[#241f18] to-[#14120e]',
+    accentGlow: '',
   },
   map: {
     name: 'Sea Map',
     short: 'Purple',
-    textColor: 'text-violet-200',
-    badgeBg: 'bg-violet-950/90 border-violet-400/50 text-violet-200',
-    border: 'border-violet-400/60',
-    frameGradient: 'from-[#281548] via-[#3c1e6e] to-[#170b2b]',
-    accentGlow: 'shadow-violet-500/25',
+    textColor: 'text-[#b9a7d6]',
+    badgeBg: 'bg-[#1c1924] border-[#9a84bd]/45 text-[#d4c8e6]',
+    border: 'border-[#9a84bd]/55',
+    frameGradient: 'from-[#1a1820] via-[#1f1c26] to-[#121116]',
+    accentGlow: '',
   },
   jolly_roger: {
     name: 'Jolly Roger',
     short: 'Trump',
-    textColor: 'text-rose-200',
-    badgeBg: 'bg-zinc-950/95 border-rose-400/60 text-rose-200',
-    border: 'border-rose-400/60',
-    frameGradient: 'from-[#18181b] via-[#271015] to-[#09090b]',
-    accentGlow: 'shadow-rose-500/30',
+    textColor: 'text-[#d9a0a8]',
+    badgeBg: 'bg-[#1e1718] border-[#c97b84]/50 text-[#e8c6ca]',
+    border: 'border-[#c97b84]/55',
+    frameGradient: 'from-[#181617] via-[#201719] to-[#100f10]',
+    accentGlow: '',
   },
 };
 
@@ -352,60 +352,60 @@ export function SkullCardTile({
 
   const specialPalette: Record<SpecialCardKind, { ring: string; bg: string; badge: string; text: string }> = {
     skull_king: {
-      ring: 'border-amber-400/80',
-      bg: 'from-zinc-950 via-red-950/85 to-zinc-950',
-      badge: 'bg-amber-400 text-zinc-950',
-      text: 'text-amber-200',
+      ring: 'border-[#d4b982]/70',
+      bg: 'from-[#181715] via-[#1f1c18] to-[#100f0e]',
+      badge: 'bg-[#f2ede2] text-[#121316]',
+      text: 'text-[#e6d2a2]',
     },
     pirate: {
-      ring: 'border-rose-400/75',
-      bg: 'from-[#2a0c10] via-[#4a121a] to-[#1a0709]',
-      badge: 'bg-rose-500 text-white',
-      text: 'text-rose-100',
+      ring: 'border-[#c97b84]/60',
+      bg: 'from-[#1a1516] via-[#22191a] to-[#110e0f]',
+      badge: 'bg-[#c97b84] text-[#171213]',
+      text: 'text-[#e8c6ca]',
     },
     mermaid: {
-      ring: 'border-cyan-300/75',
-      bg: 'from-[#072631] via-[#0d4a5a] to-[#04171f]',
-      badge: 'bg-cyan-300 text-slate-950',
-      text: 'text-cyan-100',
+      ring: 'border-[#6da4bd]/60',
+      bg: 'from-[#141a1d] via-[#182125] to-[#0f1315]',
+      badge: 'bg-[#6da4bd] text-[#0e1417]',
+      text: 'text-[#c2dce8]',
     },
     tigress: {
-      ring: 'border-orange-400/80',
-      bg: 'from-[#2c1208] via-[#5c2510] to-[#1b0a04]',
-      badge: 'bg-orange-400 text-slate-950',
-      text: 'text-orange-100',
+      ring: 'border-[#cfa25e]/60',
+      bg: 'from-[#1b1813] via-[#241f17] to-[#110f0c]',
+      badge: 'bg-[#cfa25e] text-[#17140f]',
+      text: 'text-[#ead8b7]',
     },
     escape: {
-      ring: 'border-slate-300/55',
-      bg: 'from-slate-800 via-slate-900 to-slate-950',
-      badge: 'bg-slate-200 text-slate-900',
-      text: 'text-slate-100',
+      ring: 'border-white/25',
+      bg: 'from-[#181a1f] via-[#1e2128] to-[#111216]',
+      badge: 'bg-zinc-200 text-zinc-900',
+      text: 'text-zinc-200',
     },
   };
 
   const borderClass = winningGlow
-    ? 'border-amber-300 ring-2 ring-amber-300/80 shadow-[0_0_24px_rgba(251,191,36,0.45)]'
+    ? 'border-[#d4b982] ring-1 ring-[#f2ede2]/65 shadow-xl'
     : selected
-      ? 'border-amber-300 ring-2 ring-amber-400 shadow-[0_0_22px_rgba(245,158,11,0.5)]'
+      ? 'border-[#f2ede2] ring-1 ring-[#d4b982]/80 shadow-xl'
       : playable
-        ? `${suitMeta ? suitMeta.border : specialPalette[card.kind as SpecialCardKind].ring} hover:-translate-y-1.5 hover:border-amber-300 hover:shadow-[0_14px_26px_rgba(0,0,0,0.65)]`
+        ? `${suitMeta ? suitMeta.border : specialPalette[card.kind as SpecialCardKind].ring} hover:-translate-y-1.5 hover:border-[#f2ede2]/75`
         : muted
-          ? 'border-white/10 opacity-45 saturate-50'
+          ? 'border-white/[0.08] opacity-40 saturate-50'
           : suitMeta
             ? suitMeta.border
             : specialPalette[card.kind as SpecialCardKind].ring;
 
   const frontIcon =
     card.kind === 'skull_king' ? (
-      <Crown className="w-4 h-4 text-amber-300" />
+      <Crown className="w-4 h-4 text-[#d4b982]" />
     ) : card.kind === 'pirate' ? (
-      <Swords className="w-4 h-4 text-rose-300" />
+      <Swords className="w-4 h-4 text-[#c97b84]" />
     ) : card.kind === 'mermaid' ? (
-      <Sparkles className="w-4 h-4 text-cyan-300" />
+      <Sparkles className="w-4 h-4 text-[#6da4bd]" />
     ) : card.kind === 'tigress' ? (
-      <Skull className="w-4 h-4 text-orange-300" />
+      <Skull className="w-4 h-4 text-[#cfa25e]" />
     ) : card.kind === 'escape' ? (
-      <Anchor className="w-4 h-4 text-slate-300" />
+      <Anchor className="w-4 h-4 text-zinc-300" />
     ) : card.kind === 'number' ? (
       <SuitIcon suit={card.suit} className={`w-4 h-4 ${suitMeta?.textColor}`} />
     ) : null;
@@ -415,11 +415,11 @@ export function SkullCardTile({
       <div className={`card-3d-inner ${flipped ? 'is-flipped' : ''}`}>
         {/* FRONT FACE */}
         <div
-          className={`card-3d-face rounded-xl overflow-hidden border-2 bg-gradient-to-b ${
+          className={`card-3d-face rounded-xl overflow-hidden border bg-gradient-to-b ${
             suitMeta
               ? suitMeta.frameGradient
               : specialPalette[card.kind as SpecialCardKind].bg
-          } ${borderClass} transition-all duration-200 shadow-xl`}
+          } ${borderClass} transition-all duration-200 shadow-lg`}
         >
           {/* Clickable action area */}
           <button
@@ -480,7 +480,7 @@ export function SkullCardTile({
               )}
 
               {isBonus14 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 font-black text-[9px] shadow">
+                <span className="px-1.5 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] font-bold text-[9px] shadow">
                   +{card.suit === 'jolly_roger' ? '20' : '10'}
                 </span>
               )}
@@ -492,22 +492,22 @@ export function SkullCardTile({
                 <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-black/35 border border-white/15 flex items-center justify-center shadow-inner">
                   <SuitIcon suit={card.suit} className={`w-6 h-6 sm:w-7 sm:h-7 ${suitMeta?.textColor}`} />
                 </div>
-                <span className="mt-1 font-display font-black text-xl sm:text-2xl text-white/95 drop-shadow">
+                <span className="mt-1 font-display font-bold text-xl sm:text-2xl text-zinc-100 drop-shadow">
                   {card.value}
                 </span>
               </div>
             )}
 
             {/* Bottom Title Plate */}
-            <div className="relative z-10 mt-auto rounded-lg bg-black/65 backdrop-blur-sm border border-white/10 px-1.5 py-1 flex items-center justify-between gap-1">
+            <div className="relative z-10 mt-auto rounded-lg bg-black/72 backdrop-blur-sm border border-white/[0.10] px-1.5 py-1 flex items-center justify-between gap-1">
               <div className="min-w-0">
-                <div className="text-[10px] sm:text-[11px] font-bold text-amber-50 truncate leading-tight">
+                <div className="text-[10px] sm:text-[11px] font-semibold text-zinc-100 truncate leading-tight">
                   {card.kind === 'number'
                     ? `${SUIT_META[card.suit].name} ${card.value}`
                     : card.label}
                 </div>
                 {footerTag && (
-                  <div className="text-[9px] text-amber-300/90 font-semibold truncate">
+                  <div className="text-[9px] text-[#d4b982] font-medium truncate">
                     {footerTag}
                   </div>
                 )}
@@ -526,7 +526,7 @@ export function SkullCardTile({
               }}
               aria-label={`Flip ${card.label} rules`}
               title="Flip for hierarchy & bonus rules"
-              className="absolute top-1.5 right-1.5 z-20 w-5 h-5 rounded-full bg-black/70 hover:bg-amber-400 hover:text-slate-950 text-amber-200/90 border border-white/20 flex items-center justify-center transition"
+              className="absolute top-1.5 right-1.5 z-20 w-5 h-5 rounded-full bg-black/70 hover:bg-[#f2ede2] hover:text-[#121316] text-zinc-200 border border-white/20 flex items-center justify-center transition cursor-pointer"
             >
               <RotateCw className="w-2.5 h-2.5" />
             </button>
@@ -536,26 +536,26 @@ export function SkullCardTile({
         {/* BACK FACE (Tactical Hierarchy & Bonus Cheat Sheet) */}
         <div
           onClick={() => setFlipped(false)}
-          className="card-3d-face card-3d-back rounded-xl border-2 border-amber-400/70 bg-gradient-to-b from-[#1f130d] via-[#150c08] to-[#0b0604] p-2 flex flex-col justify-between shadow-xl cursor-pointer"
+          className="card-3d-face card-3d-back rounded-xl border border-white/[0.16] bg-[#16181d] p-2 flex flex-col justify-between shadow-xl cursor-pointer"
         >
           <div>
-            <div className="flex items-center justify-between gap-1 border-b border-amber-200/15 pb-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 truncate">
+            <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4b982] truncate">
                 {summary.title}
               </span>
-              <RotateCw className="w-3 h-3 text-amber-300/80 shrink-0" />
+              <RotateCw className="w-3 h-3 text-zinc-400 shrink-0" />
             </div>
-            <div className="mt-1 text-[9px] font-bold text-rose-300">{summary.tier}</div>
-            <ul className="mt-1.5 space-y-1 text-[9px] leading-snug text-amber-100/90">
+            <div className="mt-1 text-[9px] font-semibold text-[#c97b84]">{summary.tier}</div>
+            <ul className="mt-1.5 space-y-1 text-[9px] leading-snug text-zinc-300">
               {summary.rules.map((r, i) => (
                 <li key={i} className="flex gap-1">
-                  <span className="text-amber-400 shrink-0">•</span>
+                  <span className="text-[#d4b982] shrink-0">•</span>
                   <span>{r}</span>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="text-[8px] text-center uppercase tracking-widest text-amber-300/60 border-t border-white/10 pt-1">
+          <div className="text-[8px] text-center uppercase tracking-widest text-zinc-500 border-t border-white/[0.08] pt-1">
             Tap to return
           </div>
         </div>

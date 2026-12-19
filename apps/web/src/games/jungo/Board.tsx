@@ -248,22 +248,22 @@ export function JungoBoard({
               key={p.id}
               className={`rounded-xl border px-2.5 py-2 transition backdrop-blur-sm ${
                 isActive
-                  ? 'bg-gradient-to-br from-emerald-950/90 via-[#0d2b1f]/90 to-[#06150e]/95 border-emerald-400/80 shadow-[0_0_16px_rgba(16,185,129,0.28)]'
+                  ? 'bg-[#1d1f26] border-[#d4b982]/60'
                   : isMe
-                    ? 'bg-[#0b1f17]/88 border-emerald-300/35'
-                    : 'bg-[#07140e]/82 border-white/10'
+                    ? 'bg-[#17191e]/92 border-white/[0.14]'
+                    : 'bg-[#141519]/88 border-white/[0.08]'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className="w-1 h-4 rounded-full shrink-0"
+                    className="w-1 h-4 rounded-full shrink-0 opacity-85"
                     style={{ backgroundColor: p.color }}
                   />
                   <span className="text-sm shrink-0">{p.avatar}</span>
-                  <span className="text-xs font-bold text-emerald-50 truncate">
+                  <span className="text-xs font-semibold text-zinc-100 truncate">
                     {p.name}
-                    {isMe && <span className="text-emerald-300/90 ml-1">(You)</span>}
+                    {isMe && <span className="text-zinc-400 ml-1">(You)</span>}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -272,8 +272,8 @@ export function JungoBoard({
                       key={i}
                       className={`w-3.5 h-3.5 ${
                         i < p.roundWins
-                          ? 'text-amber-300 fill-amber-300/80'
-                          : 'text-emerald-100/20'
+                          ? 'text-[#d4b982] fill-[#d4b982]/70'
+                          : 'text-white/15'
                       }`}
                     />
                   ))}
@@ -281,11 +281,11 @@ export function JungoBoard({
               </div>
 
               <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
-                <span className="font-bold text-emerald-200/85">
+                <span className="font-medium text-zinc-400">
                   {p.handCount} {p.handCount === 1 ? 'card' : 'cards'}
                 </span>
                 {isTableOwner && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/40 text-amber-200 font-bold">
+                  <span className="px-1.5 py-0.5 rounded bg-white/[0.07] border border-[#d4b982]/35 text-[#e6d2a2] font-semibold">
                     Holds Table
                   </span>
                 )}
@@ -296,25 +296,25 @@ export function JungoBoard({
       </div>
 
       {/* 2. Center Rainforest Clearing Arena */}
-      <div className="rounded-2xl border border-emerald-300/15 bg-[#07140e]/82 backdrop-blur-md shadow-2xl p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-300/10 pb-2">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141519]/92 backdrop-blur-md shadow-xl p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/90 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-black text-emerald-200">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-zinc-100">
+              <Sparkles className="w-3.5 h-3.5 text-[#6fa88b]" />
               Round {view.roundNumber}
-              <span className="text-emerald-200/70 font-semibold">
+              <span className="text-zinc-400 font-normal">
                 • First to {view.targetWins}
               </span>
             </span>
 
             {view.lastEvent && (
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border ${
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
                   view.lastEvent.kind === 'jungo'
-                    ? 'bg-amber-400 text-slate-950 border-amber-200 animate-pulse'
+                    ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
                     : view.lastEvent.kind === 'clear'
-                      ? 'bg-sky-400/20 text-sky-200 border-sky-300/40'
-                      : 'bg-white/5 text-emerald-100/85 border-white/10'
+                      ? 'bg-white/[0.07] text-[#c2dce8] border-[#6da4bd]/40'
+                      : 'bg-white/[0.05] text-zinc-300 border-white/[0.10]'
                 }`}
               >
                 {view.lastEvent.kind === 'jungo' && <Zap className="w-3.5 h-3.5" />}
@@ -324,12 +324,12 @@ export function JungoBoard({
           </div>
 
           {view.table ? (
-            <span className="text-xs font-bold text-amber-200 bg-amber-500/15 border border-amber-300/35 px-2.5 py-1 rounded-full">
+            <span className="text-xs font-medium text-[#e6d2a2] bg-white/[0.05] border border-[#d4b982]/30 px-2.5 py-1 rounded-full">
               Beat with {view.table.cards.length + 1}+ cards OR {view.table.cards.length}× &gt;{' '}
               {view.table.declaredValue}
             </span>
           ) : (
-            <span className="text-xs font-semibold text-emerald-200/75">
+            <span className="text-xs font-medium text-zinc-400">
               Clearing Open — Lead Any Adjacent Set
             </span>
           )}
@@ -345,14 +345,14 @@ export function JungoBoard({
             onPass={() => onAction({ type: 'PASS_EMPTY_DECK' })}
           />
 
-          <div className="flex-1 w-full rounded-xl border border-emerald-200/10 bg-black/30 p-3 sm:p-4 min-h-[146px] flex flex-col items-center justify-center gap-2">
+          <div className="flex-1 w-full rounded-xl border border-white/[0.08] bg-black/30 p-3 sm:p-4 min-h-[146px] flex flex-col items-center justify-center gap-2">
             {view.table ? (
               <>
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="font-bold text-emerald-200/80">
-                    Led by <strong className="text-white">{tableOwner?.name}</strong>:
+                  <span className="font-medium text-zinc-400">
+                    Led by <strong className="text-zinc-100">{tableOwner?.name}</strong>:
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] font-bold">
                     {view.table.cards.length}× Value {view.table.declaredValue}
                   </span>
                 </div>
@@ -369,13 +369,13 @@ export function JungoBoard({
               </>
             ) : (
               <div className="text-center space-y-1 py-4">
-                <div className="text-sm font-bold text-emerald-100">
+                <div className="text-sm font-semibold text-zinc-100">
                   {isYourTurn
                     ? 'Table is clear! Select any adjacent matching card(s) below to lead.'
                     : `Waiting for ${activeSeat?.name ?? 'Leader'} to open with a set…`}
                 </div>
                 {hintsEnabled && (
-                  <div className="text-[11px] text-emerald-200/70">
+                  <div className="text-[11px] text-zinc-400">
                     Tip: Lead weak low sets or long multi-card combos to empty your fixed hand faster!
                   </div>
                 )}
@@ -387,14 +387,14 @@ export function JungoBoard({
 
       {/* 3. Contextual Action Docks (Resolve Beaten / Resolve Drawn / Round End) */}
       {view.phase === 'ROUND_END' && (
-        <div className="rounded-2xl border-2 border-amber-400/70 bg-[#1f1606]/95 p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xl">
+        <div className="rounded-2xl border border-[#d4b982]/45 bg-[#16181d]/96 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xl">
           <div className="flex items-center gap-2.5">
-            <Trophy className="w-6 h-6 text-amber-300 shrink-0" />
+            <Trophy className="w-6 h-6 text-[#d4b982] shrink-0" />
             <div>
-              <div className="font-display font-black text-base text-amber-100">
+              <div className="font-display font-bold text-base text-zinc-100">
                 {view.players.find((p) => p.id === view.roundWinnerId)?.name} Emptied Their Hand!
               </div>
-              <div className="text-xs text-amber-200/80">
+              <div className="text-xs text-zinc-400">
                 Round {view.roundNumber} complete — first to {view.targetWins} wins takes the match.
               </div>
             </div>
@@ -403,12 +403,12 @@ export function JungoBoard({
             <button
               type="button"
               onClick={() => onAction({ type: 'START_NEXT_ROUND' })}
-              className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow-lg"
+              className="px-5 py-2.5 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-sm shadow cursor-pointer"
             >
               Deal Round {view.roundNumber + 1} →
             </button>
           ) : (
-            <span className="text-xs text-amber-200/75 font-semibold">
+            <span className="text-xs text-zinc-400 font-medium">
               Waiting for {activeSeat?.name} to deal next round…
             </span>
           )}
@@ -416,14 +416,14 @@ export function JungoBoard({
       )}
 
       {view.phase === 'RESOLVE_BEATEN' && isYourTurn && view.pendingBeaten && (
-        <div className="rounded-2xl border-2 border-sky-400/70 bg-[#081d26]/95 p-3.5 sm:p-4 space-y-3 shadow-2xl">
+        <div className="rounded-2xl border border-[#6da4bd]/45 bg-[#16181d]/96 p-3.5 sm:p-4 space-y-3 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-sm font-black text-sky-100 flex items-center gap-1.5">
-                <Flame className="w-4 h-4 text-sky-300" />
+              <div className="text-sm font-semibold text-zinc-100 flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-[#6da4bd]" />
                 You Overplayed the Table! What Should Happen to the Beaten Cards?
               </div>
-              <div className="text-xs text-sky-200/80">
+              <div className="text-xs text-zinc-400">
                 Discard them cleanly, or click <strong>+</strong> slots in your hand below to tuck
                 them next to matching numbers.
               </div>
@@ -432,7 +432,7 @@ export function JungoBoard({
               <button
                 type="button"
                 onClick={() => onAction({ type: 'DISCARD_BEATEN' })}
-                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center gap-1.5 border border-white/15"
+                className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-100 font-semibold text-xs flex items-center gap-1.5 border border-white/[0.12] cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Discard Beaten
@@ -441,7 +441,7 @@ export function JungoBoard({
                 <button
                   type="button"
                   onClick={() => onAction({ type: 'TAKE_BEATEN', insertPositions: beatenInsertPos })}
-                  className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow"
+                  className="px-4 py-2 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs flex items-center gap-1.5 shadow cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Confirm {beatenInsertPos.length} Insertions
@@ -451,7 +451,7 @@ export function JungoBoard({
                 <button
                   type="button"
                   onClick={() => setBeatenInsertPos([])}
-                  className="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sky-100 text-xs font-bold flex items-center gap-1"
+                  className="px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 text-xs font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" /> Reset
                 </button>
@@ -470,7 +470,7 @@ export function JungoBoard({
               />
             ))}
             {beatenRemaining.length === 0 && (
-              <span className="text-xs font-bold text-emerald-300">
+              <span className="text-xs font-semibold text-[#8ec3a6]">
                 All beaten cards staged — press &ldquo;Confirm Insertions&rdquo; above!
               </span>
             )}
@@ -479,15 +479,15 @@ export function JungoBoard({
       )}
 
       {view.phase === 'RESOLVE_DRAWN' && isYourTurn && view.drawnCard && (
-        <div className="rounded-2xl border-2 border-amber-400/75 bg-[#1e1506]/95 p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xl">
+        <div className="rounded-2xl border border-[#d4b982]/45 bg-[#16181d]/96 p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xl">
           <div className="flex items-center gap-3">
             <JungoCardTile card={view.drawnCard} size="compact" badge="DRAWN" hintsEnabled={hintsEnabled} />
             <div className="space-y-1">
-              <div className="text-sm font-black text-amber-100">
+              <div className="text-sm font-semibold text-zinc-100">
                 Drawn Card — Keep, Discard, or Call JUNGO!
               </div>
-              <div className="text-xs text-amber-200/80">
-                Tap a glowing <strong>+</strong> slot in your hand below to preview inserting it, or
+              <div className="text-xs text-zinc-400">
+                Tap a highlighted <strong>+</strong> slot in your hand below to preview inserting it, or
                 discard straight away.
               </div>
             </div>
@@ -497,7 +497,7 @@ export function JungoBoard({
             <button
               type="button"
               onClick={() => onAction({ type: 'DISCARD_DRAWN' })}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center gap-1.5 border border-white/15"
+              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-100 font-semibold text-xs flex items-center gap-1.5 border border-white/[0.12] cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Discard Drawn
@@ -516,7 +516,7 @@ export function JungoBoard({
                     declaredValue: v,
                   })
                 }
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg"
+                className="px-4 py-2 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs flex items-center gap-1.5 shadow cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
                 JUNGO! Solo {v}
@@ -528,7 +528,7 @@ export function JungoBoard({
                 <button
                   type="button"
                   onClick={() => onAction({ type: 'INSERT_DRAWN', index: jungoInsertIdx })}
-                  className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow"
+                  className="px-4 py-2 rounded-xl bg-[#2a5440] hover:bg-[#33664e] text-[#f5f1e8] font-semibold text-xs flex items-center gap-1.5 shadow cursor-pointer"
                 >
                   <Hand className="w-3.5 h-3.5" />
                   Keep at Slot #{jungoInsertIdx + 1}
@@ -546,7 +546,7 @@ export function JungoBoard({
                         declaredValue: j.declaredValue,
                       })
                     }
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg"
+                    className="px-4 py-2 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs flex items-center gap-1.5 shadow cursor-pointer"
                   >
                     <Zap className="w-3.5 h-3.5" />
                     JUNGO! {j.len}× {j.declaredValue}
@@ -555,7 +555,7 @@ export function JungoBoard({
                 <button
                   type="button"
                   onClick={() => setJungoInsertIdx(null)}
-                  className="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 text-xs font-bold"
+                  className="px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 text-xs font-medium cursor-pointer"
                 >
                   Pick Another Slot
                 </button>
@@ -567,10 +567,10 @@ export function JungoBoard({
 
       {/* 4. Fixed-Order Hand Dock */}
       {me && (
-        <div className="rounded-2xl border border-emerald-200/15 bg-[#06130d]/90 backdrop-blur-md p-3 sm:p-4 space-y-2.5 shadow-2xl">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141519]/92 backdrop-blur-md p-3 sm:p-4 space-y-2.5 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
                 Your Hand ({hand.length}) — Order Locked
               </span>
               {sIdx !== null && eIdx !== null && (
@@ -581,7 +581,7 @@ export function JungoBoard({
                     setRangeEnd(null);
                     setChosenDualVal(null);
                   }}
-                  className="text-[11px] font-bold text-emerald-200/80 hover:text-white underline"
+                  className="text-[11px] font-medium text-zinc-400 hover:text-zinc-100 underline cursor-pointer"
                 >
                   Clear Selection
                 </button>
@@ -597,13 +597,13 @@ export function JungoBoard({
                     setRangeEnd(playableHint.end);
                     setChosenDualVal(playableHint.val);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25 transition"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/[0.12] text-[11px] font-medium text-zinc-200 hover:bg-white/[0.12] transition cursor-pointer"
                 >
-                  <Lightbulb className="w-3.5 h-3.5 text-amber-300" />
+                  <Lightbulb className="w-3.5 h-3.5 text-[#d4b982]" />
                   Spot {playableHint.len}× {playableHint.val}
                 </button>
               )}
-              <span className="text-[11px] text-emerald-100/65">
+              <span className="text-[11px] text-zinc-500">
                 {hintsEnabled ? 'Tap adjacent matching cards or ↻ for tips' : ''}
               </span>
             </div>
@@ -651,12 +651,12 @@ export function JungoBoard({
                         }
                       }}
                       title={`Insert at position #${idx + 1}`}
-                      className={`w-8 h-[106px] sm:h-[120px] rounded-xl border-2 border-dashed flex flex-col items-center justify-center shrink-0 transition ${
+                      className={`w-8 h-[106px] sm:h-[120px] rounded-xl border border-dashed flex flex-col items-center justify-center shrink-0 transition cursor-pointer ${
                         slotHint === 'JUNGO'
-                          ? 'border-amber-300 bg-amber-400/20 text-amber-200 hover:bg-amber-400/35'
+                          ? 'border-[#d4b982] bg-white/[0.08] text-[#e6d2a2] hover:bg-white/[0.14]'
                           : slotHint === 'MATCH'
-                            ? 'border-emerald-300 bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/35'
-                            : 'border-white/25 bg-white/5 text-emerald-100 hover:border-amber-300/70 hover:text-amber-200'
+                            ? 'border-[#6fa88b] bg-white/[0.06] text-[#8ec3a6] hover:bg-white/[0.12]'
+                            : 'border-white/[0.18] bg-white/[0.03] text-zinc-400 hover:border-white/35 hover:text-zinc-200'
                       }`}
                     >
                       <span className="font-black text-base leading-none">+</span>
@@ -702,12 +702,12 @@ export function JungoBoard({
                     }
                   }}
                   title="Insert at end of hand"
-                  className={`w-8 h-[106px] sm:h-[120px] rounded-xl border-2 border-dashed flex flex-col items-center justify-center shrink-0 transition ${
+                  className={`w-8 h-[106px] sm:h-[120px] rounded-xl border border-dashed flex flex-col items-center justify-center shrink-0 transition cursor-pointer ${
                     drawnSlotBadges[hand.length] === 'JUNGO'
-                      ? 'border-amber-300 bg-amber-400/20 text-amber-200'
+                      ? 'border-[#d4b982] bg-white/[0.08] text-[#e6d2a2]'
                       : drawnSlotBadges[hand.length] === 'MATCH'
-                        ? 'border-emerald-300 bg-emerald-400/20 text-emerald-200'
-                        : 'border-white/25 bg-white/5 text-emerald-100 hover:border-amber-300/70'
+                        ? 'border-[#6fa88b] bg-white/[0.06] text-[#8ec3a6]'
+                        : 'border-white/[0.18] bg-white/[0.03] text-zinc-400 hover:border-white/35 hover:text-zinc-200'
                   }`}
                 >
                   <span className="font-black text-base leading-none">+</span>
@@ -725,16 +725,16 @@ export function JungoBoard({
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {commonValues.length > 1 && (
                 <div className="flex items-center gap-1.5 mr-1">
-                  <span className="text-xs font-bold text-emerald-200/80">Declare Value:</span>
+                  <span className="text-xs font-medium text-zinc-400">Declare Value:</span>
                   {commonValues.map((v) => (
                     <button
                       key={v}
                       type="button"
                       onClick={() => setChosenDualVal(v)}
-                      className={`h-9 px-3 rounded-xl font-display font-black text-sm transition ${
+                      className={`h-9 px-3 rounded-xl font-display font-bold text-sm transition cursor-pointer ${
                         activeDeclared === v
-                          ? 'bg-amber-400 text-slate-950 shadow'
-                          : 'bg-white/10 text-emerald-100 hover:bg-white/20'
+                          ? 'bg-[#f2ede2] text-[#121316] shadow'
+                          : 'bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12]'
                       }`}
                     >
                       {v}
@@ -756,7 +756,7 @@ export function JungoBoard({
                     });
                   }
                 }}
-                className="flex-1 min-w-[180px] h-11 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm shadow-lg transition"
+                className="flex-1 min-w-[180px] h-11 px-4 rounded-xl bg-[#f2ede2] hover:bg-white disabled:bg-white/[0.07] disabled:text-zinc-500 text-[#121316] font-semibold text-sm shadow transition cursor-pointer"
               >
                 {canBeat && activeDeclared !== null
                   ? `Play ${slice.length}× Value ${activeDeclared}`
@@ -770,7 +770,7 @@ export function JungoBoard({
                   <button
                     type="button"
                     onClick={() => onAction({ type: 'DRAW_CARD' })}
-                    className="h-11 px-4 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/50 text-amber-200 font-bold text-sm transition"
+                    className="h-11 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-200 font-semibold text-sm transition cursor-pointer"
                   >
                     Pass &amp; Draw
                   </button>
@@ -778,7 +778,7 @@ export function JungoBoard({
                   <button
                     type="button"
                     onClick={() => onAction({ type: 'PASS_EMPTY_DECK' })}
-                    className="h-11 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 font-bold text-sm"
+                    className="h-11 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-200 font-semibold text-sm cursor-pointer"
                   >
                     Pass (Empty Deck)
                   </button>

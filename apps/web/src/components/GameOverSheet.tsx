@@ -21,22 +21,22 @@ export function GameOverSheet({
   const winnerSeat = winnerScore ? players.find((p) => p.id === winnerScore.playerId) : null;
 
   return (
-    <div className="rounded-3xl bg-gradient-to-b from-[#2a1a0a]/95 via-[#160e09]/95 to-[#120b07]/95 border border-amber-400/45 p-5 sm:p-6 shadow-2xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/15 pb-3.5">
+    <div className="rounded-3xl bg-[#141519]/96 border border-white/[0.10] p-5 sm:p-6 shadow-2xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400/30 to-amber-600/20 border border-amber-300/50 flex items-center justify-center text-amber-300 shadow">
+          <div className="w-11 h-11 rounded-2xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-[#d4b982]">
             <Trophy className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="font-display font-black text-lg sm:text-xl text-amber-50">
-              Game Complete!
+            <h2 className="font-display font-bold text-lg sm:text-xl text-zinc-100">
+              Game Complete
             </h2>
             {winnerSeat && winnerScore ? (
-              <p className="text-xs text-amber-200/80">
-                Champion: <strong className="text-amber-300">{winnerSeat.avatar} {winnerSeat.name}</strong> ({winnerScore.score} pts)
+              <p className="text-xs text-zinc-400">
+                Champion: <strong className="text-[#d4b982]">{winnerSeat.avatar} {winnerSeat.name}</strong> ({winnerScore.score} pts)
               </p>
             ) : (
-              <p className="text-xs text-amber-200/75">Final Standings &amp; Breakdown</p>
+              <p className="text-xs text-zinc-400">Final Standings &amp; Breakdown</p>
             )}
           </div>
         </div>
@@ -48,13 +48,13 @@ export function GameOverSheet({
           const isFirst = s.rank === 1;
           const rankIcon =
             s.rank === 1 ? (
-              <Crown className="w-4 h-4 text-amber-300" />
+              <Crown className="w-4 h-4 text-[#d4b982]" />
             ) : s.rank === 2 ? (
-              <Medal className="w-4 h-4 text-slate-300" />
+              <Medal className="w-4 h-4 text-zinc-300" />
             ) : s.rank === 3 ? (
-              <Award className="w-4 h-4 text-amber-600" />
+              <Award className="w-4 h-4 text-[#b38f62]" />
             ) : (
-              <span className="font-mono font-bold text-xs text-amber-200/60">#{s.rank}</span>
+              <span className="font-mono font-semibold text-xs text-zinc-500">#{s.rank}</span>
             );
 
           return (
@@ -62,19 +62,19 @@ export function GameOverSheet({
               key={s.playerId}
               className={`rounded-2xl p-3 border transition ${
                 isFirst
-                  ? 'bg-amber-400/12 border-amber-300/60 shadow-[0_0_20px_rgba(251,191,36,0.18)]'
-                  : 'bg-black/35 border-white/10'
+                  ? 'bg-[#1c1e24] border-[#d4b982]/45'
+                  : 'bg-black/30 border-white/[0.07]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-6 flex items-center justify-center shrink-0">{rankIcon}</span>
                   <span className="text-lg shrink-0">{seat?.avatar ?? '🎲'}</span>
-                  <span className="font-bold text-sm text-amber-50 truncate">
+                  <span className="font-semibold text-sm text-zinc-100 truncate">
                     {seat?.name ?? s.playerId}
                   </span>
                 </div>
-                <span className="font-mono font-black text-base text-amber-300 tabular-nums shrink-0">
+                <span className="font-mono font-bold text-base text-[#f2ede2] tabular-nums shrink-0">
                   {s.score} pts
                 </span>
               </div>
@@ -83,9 +83,9 @@ export function GameOverSheet({
                   {Object.entries(s.breakdown).map(([k, v]) => (
                     <span
                       key={k}
-                      className="text-[11px] px-2 py-0.5 rounded-lg bg-black/40 border border-white/10 text-amber-100/80"
+                      className="text-[11px] px-2 py-0.5 rounded-lg bg-black/35 border border-white/[0.08] text-zinc-400"
                     >
-                      {k}: <strong className="text-amber-200">{v}</strong>
+                      {k}: <strong className="text-zinc-200">{v}</strong>
                     </span>
                   ))}
                 </div>
@@ -100,7 +100,7 @@ export function GameOverSheet({
           <button
             type="button"
             onClick={onRematch}
-            className="flex-1 h-11 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg transition"
+            className="flex-1 h-11 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-sm flex items-center justify-center gap-2 shadow transition cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" /> Rematch
           </button>
@@ -108,7 +108,7 @@ export function GameOverSheet({
         <button
           type="button"
           onClick={onBackHome}
-          className="flex-1 h-11 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-amber-50 font-bold text-sm transition"
+          className="flex-1 h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.10] text-zinc-200 font-semibold text-sm transition cursor-pointer"
         >
           Back to Shelf
         </button>

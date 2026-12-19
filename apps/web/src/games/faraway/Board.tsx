@@ -112,26 +112,26 @@ export function FarawayBoard({
                 key={p.id}
                 type="button"
                 onClick={() => setInspectPlayerId(p.id)}
-                className={`min-w-[172px] lg:min-w-0 shrink-0 rounded-2xl px-2.5 py-2 text-left border-2 transition cursor-pointer ${
+                className={`min-w-[172px] lg:min-w-0 shrink-0 rounded-2xl px-2.5 py-2 text-left border transition cursor-pointer ${
                   isActive
-                    ? 'bg-[#0e2a38]/95 border-cyan-300 ring-2 ring-cyan-400/45 shadow-lg animate-turn-pulse'
+                    ? 'bg-[#1d1f26] border-[#d4b982]/60'
                     : isViewed
-                      ? 'bg-[#122e3e]/95 border-amber-300/80 shadow'
-                      : 'bg-[#091c26]/90 border-cyan-200/20 hover:border-cyan-200/45'
+                      ? 'bg-[#17191e]/92 border-white/25'
+                      : 'bg-[#141519]/88 border-white/[0.08] hover:border-white/[0.16]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-sm shrink-0">{p.avatar}</span>
-                    <span className="font-bold text-xs text-white truncate">
+                    <span className="font-semibold text-xs text-zinc-100 truncate">
                       {p.name}
-                      {p.id === viewerId && <span className="text-cyan-300 ml-0.5">(You)</span>}
+                      {p.id === viewerId && <span className="text-zinc-400 ml-0.5">(You)</span>}
                     </span>
                   </div>
                   {view.phase === 'SANCTUARY_AND_DRAFT' && resRank >= 0 && (
                     <span
                       title="Ascending Duration resolution order"
-                      className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/50 text-amber-200 font-mono text-[9.5px] font-bold shrink-0"
+                      className="px-1.5 py-0.5 rounded bg-white/[0.07] border border-[#d4b982]/35 text-[#e6d2a2] font-mono text-[9.5px] font-semibold shrink-0"
                     >
                       Order #{resRank + 1}
                     </span>
@@ -140,13 +140,13 @@ export function FarawayBoard({
 
                 <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
                   <span
-                    className={`font-semibold truncate ${
-                      isActive ? 'text-cyan-200' : p.hasSelected ? 'text-emerald-300' : 'text-slate-300'
+                    className={`font-medium truncate ${
+                      isActive ? 'text-[#e6d2a2]' : p.hasSelected ? 'text-[#8ec3a6]' : 'text-zinc-400'
                     }`}
                   >
                     {statusText}
                   </span>
-                  <span className="font-mono text-amber-200/90 shrink-0">
+                  <span className="font-mono text-zinc-400 shrink-0">
                     🗺️{p.tableau.length}/{view.totalRounds} · ⛩️{p.sanctuaries.length} · 🧭{pTally.clues}
                   </span>
                 </div>
@@ -158,13 +158,13 @@ export function FarawayBoard({
 
       {/* 2. SANCTUARY PICKER (WHEN ACTIVE EXPLORER EARNED SANCTUARY) */}
       {canPickSanctuary && me?.sanctuaryChoices && (
-        <section className="rounded-2xl bg-[#241b0b]/95 border-2 border-amber-400 p-3.5 space-y-2.5 shadow-2xl">
+        <section className="rounded-2xl bg-[#16181d]/96 border border-[#d4b982]/45 p-3.5 space-y-2.5 shadow-xl">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <div className="font-display font-bold text-sm sm:text-base text-amber-200">
-                Duration Climbed — Choose 1 Sanctuary to Keep!
+              <div className="font-display font-bold text-sm sm:text-base text-zinc-100">
+                Duration Climbed — Choose 1 Sanctuary to Keep
               </div>
-              <p className="text-xs text-amber-100/80">
+              <p className="text-xs text-zinc-400">
                 Drew {me.sanctuaryChoices.length} card(s) (1 base + your visible Clues). Sanctuaries boost ALL reverse-scoring checks!
               </p>
             </div>
@@ -185,15 +185,15 @@ export function FarawayBoard({
       {/* 3. CENTER REGION MARKET & DECKS */}
       {(view.roundNumber < view.totalRounds || view.centerMarket.length > 0) && (
         <section
-          className={`rounded-2xl bg-[#091c26]/90 border-2 p-3 space-y-2 shadow-xl transition ${
-            canDraft ? 'border-cyan-300 ring-2 ring-cyan-400/35' : 'border-cyan-200/20'
+          className={`rounded-2xl bg-[#141519]/92 border p-3 space-y-2 shadow-xl transition ${
+            canDraft ? 'border-[#d4b982]/60' : 'border-white/[0.08]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold uppercase tracking-wider text-cyan-200">
+            <span className="font-semibold uppercase tracking-wider text-zinc-300">
               Center Region Market
             </span>
-            <span className="text-[11px] text-cyan-100/80">
+            <span className="text-[11px] text-zinc-400">
               {canDraft
                 ? 'Your turn in ascending order — Tap 1 Region to draft into your hand!'
                 : view.roundNumber < view.totalRounds
@@ -204,18 +204,18 @@ export function FarawayBoard({
 
           <div className="flex gap-2.5 overflow-x-auto pb-1 items-stretch">
             {/* Face-down Region + Sanctuary deck status */}
-            <div className="w-[106px] shrink-0 h-[164px] rounded-2xl overflow-hidden border-2 border-cyan-300/35 relative flex flex-col items-center justify-end p-2 shadow-md">
+            <div className="w-[106px] shrink-0 h-[164px] rounded-2xl overflow-hidden border border-white/[0.14] relative flex flex-col items-center justify-end p-2 shadow-md">
               <img
                 src="/art/faraway/back-region.webp"
                 alt="Region Deck"
                 className="absolute inset-0 w-full h-full object-cover"
                loading="lazy" decoding="async"/>
-              <div className="relative z-10 w-full rounded-lg bg-[#08151d]/88 border border-cyan-200/25 px-1.5 py-1 text-center">
-                <div className="font-mono font-extrabold text-xs text-amber-200">
+              <div className="relative z-10 w-full rounded-lg bg-[#141519]/90 border border-white/[0.12] px-1.5 py-1 text-center">
+                <div className="font-mono font-bold text-xs text-[#f2ede2]">
                   {view.regionDeckCount}
                 </div>
-                <div className="text-[9px] text-cyan-100">Regions Left</div>
-                <div className="text-[8.5px] text-amber-200/80 mt-0.5">
+                <div className="text-[9px] text-zinc-300">Regions Left</div>
+                <div className="text-[8.5px] text-zinc-400 mt-0.5">
                   ⛩️ {view.sanctuaryDeckCount} Sanc.
                 </div>
               </div>
@@ -239,20 +239,20 @@ export function FarawayBoard({
       )}
 
       {/* 4. JOURNEY TIMELINE (PLAYED L->R, SCORED R->L) */}
-      <section className="rounded-2xl bg-[#091c26]/92 border-2 border-cyan-200/25 p-3 space-y-2.5 shadow-xl">
+      <section className="rounded-2xl bg-[#141519]/92 border border-white/[0.08] p-3 space-y-2.5 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold uppercase tracking-wider text-cyan-200">
+            <span className="font-semibold uppercase tracking-wider text-zinc-200">
               {isViewingOwn ? 'Your Expedition Journey' : `${matOwner.avatar} ${matOwner.name}’s Journey`}
             </span>
-            <span className="text-[10px] font-mono text-amber-200/90 bg-black/30 px-2 py-0.5 rounded-full border border-white/10">
+            <span className="text-[10px] font-mono text-zinc-400 bg-black/30 px-2 py-0.5 rounded-full border border-white/[0.08]">
               Played L → R · Scored R ← L
             </span>
             {!isViewingOwn && viewerId && (
               <button
                 type="button"
                 onClick={() => setInspectPlayerId(viewerId)}
-                className="px-2.5 py-0.5 rounded-full bg-cyan-500 hover:bg-cyan-400 text-[#051d26] text-[11px] font-extrabold"
+                className="px-2.5 py-0.5 rounded-full bg-[#f2ede2] hover:bg-white text-[#121316] text-[11px] font-semibold cursor-pointer"
               >
                 ← Return to Yours
               </button>
@@ -265,11 +265,11 @@ export function FarawayBoard({
               <FarawayWonderIcon wonder="chimera" count={matTotals.wonders.chimera} />
               <FarawayWonderIcon wonder="thistle" count={matTotals.wonders.thistle} />
             </span>
-            <span className="text-slate-200 font-mono">
+            <span className="text-zinc-300 font-mono">
               🌙{matTotals.nights} · 🧭{matTotals.clues}
             </span>
             {hintsEnabled && matOwner.tableau.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-mono font-bold">
+              <span className="px-2 py-0.5 rounded-full bg-[#17211c] border border-[#6fa88b]/40 text-[#b7dac7] font-mono font-semibold">
                 {view.phase === 'GAME_OVER'
                   ? `Final: ${matOwner.totalScore} Fame`
                   : `R←L Preview: ${matPreview.totalScore} Fame`}
@@ -290,10 +290,10 @@ export function FarawayBoard({
               return (
                 <div
                   key={idx}
-                  className="min-w-[134px] xl:min-w-0 shrink-0 h-[186px] rounded-2xl border-2 border-dashed border-cyan-200/20 bg-black/20 flex flex-col items-center justify-center gap-1 text-slate-400"
+                  className="min-w-[134px] xl:min-w-0 shrink-0 h-[186px] rounded-2xl border border-dashed border-white/[0.12] bg-black/20 flex flex-col items-center justify-center gap-1 text-zinc-500"
                 >
-                  <span className="font-mono font-bold text-xs text-cyan-200/60">Slot #{idx + 1}</span>
-                  <span className="text-[10px] opacity-65">Unexplored</span>
+                  <span className="font-mono font-semibold text-xs text-zinc-400">Slot #{idx + 1}</span>
+                  <span className="text-[10px] opacity-70">Unexplored</span>
                 </div>
               );
             }
@@ -309,7 +309,7 @@ export function FarawayBoard({
 
             return (
               <div key={card.id} className="min-w-[138px] xl:min-w-0 shrink-0 space-y-1">
-                <div className="text-[10px] font-mono text-center text-cyan-200/75 font-bold">
+                <div className="text-[10px] font-mono text-center text-zinc-400 font-semibold">
                   Step #{idx + 1}
                 </div>
                 <FarawayRegionCard
@@ -324,8 +324,8 @@ export function FarawayBoard({
 
         {/* Sanctuaries Row */}
         {matOwner.sanctuaries.length > 0 && (
-          <div className="pt-1 border-t border-white/10 space-y-1.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+          <div className="pt-1 border-t border-white/[0.08] space-y-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#d4b982]">
               Sanctuaries ({matOwner.sanctuaries.length} — Permanent Symbols Active for ALL Cards)
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -339,12 +339,12 @@ export function FarawayBoard({
 
       {/* 5. YOUR PRIVATE HAND */}
       {me?.hand && (
-        <section className="rounded-2xl bg-[#091c26]/92 border-2 border-cyan-200/25 p-3 space-y-2 shadow-xl">
+        <section className="rounded-2xl bg-[#141519]/92 border border-white/[0.08] p-3 space-y-2 shadow-xl">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold uppercase tracking-wider text-cyan-200">
+            <span className="font-semibold uppercase tracking-wider text-zinc-200">
               Your Hand ({me.hand.length})
             </span>
-            <span className="text-[11px] text-amber-200">
+            <span className="text-[11px] text-zinc-400">
               {view.phase === 'SELECT_REGION'
                 ? me.hasSelected
                   ? `Locked Region #${me.pendingPlayDuration ?? '?'} — awaiting remaining explorers`
@@ -357,7 +357,7 @@ export function FarawayBoard({
 
           <div className="flex gap-2.5 overflow-x-auto pb-1.5 pt-1.5 px-0.5">
             {me.hand.length === 0 ? (
-              <div className="w-full py-6 text-center text-xs text-slate-400">
+              <div className="w-full py-6 text-center text-xs text-zinc-500">
                 Hand empty — {view.roundNumber < view.totalRounds ? 'draft a Region from the Market!' : 'journey complete!'}
               </div>
             ) : (
@@ -393,12 +393,12 @@ export function FarawayBoard({
 
       {/* 6. GAME OVER REVERSE-SCORING STEPPER */}
       {view.phase === 'GAME_OVER' && matOwner.reverseSteps && (
-        <section className="rounded-2xl bg-[#091c26]/95 border-2 border-amber-400/60 p-3.5 space-y-2 shadow-2xl">
+        <section className="rounded-2xl bg-[#141519]/96 border border-[#d4b982]/45 p-3.5 space-y-2 shadow-xl">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <span className="font-display font-bold text-sm text-amber-200">
+            <span className="font-display font-bold text-sm text-zinc-100">
               {matOwner.name}’s Reverse Scoring Breakdown (Right → Left)
             </span>
-            <span className="font-mono text-xs font-bold text-emerald-300">
+            <span className="font-mono text-xs font-semibold text-[#8ec3a6]">
               Total: {matOwner.totalScore} Fame (Lowest Duration:{' '}
               {matOwner.tableau.length > 0 ? Math.min(...matOwner.tableau.map((c) => c.duration)) : '—'})
             </span>
@@ -409,8 +409,8 @@ export function FarawayBoard({
                 key={st.regionId}
                 className={`rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 ${
                   st.metPrerequisites
-                    ? 'bg-emerald-950/50 border-emerald-400/40 text-emerald-100'
-                    : 'bg-rose-950/40 border-rose-400/40 text-rose-200'
+                    ? 'bg-[#17211c] border-[#6fa88b]/40 text-[#b7dac7]'
+                    : 'bg-[#26181a] border-[#c97b84]/40 text-[#e8c6ca]'
                 }`}
               >
                 <span className="truncate">
@@ -421,7 +421,7 @@ export function FarawayBoard({
                 </span>
               </div>
             ))}
-            <div className="rounded-xl border border-amber-400/50 bg-amber-950/40 px-2.5 py-2 flex items-center justify-between gap-2 text-amber-200">
+            <div className="rounded-xl border border-[#d4b982]/40 bg-[#211d15] px-2.5 py-2 flex items-center justify-between gap-2 text-[#e6d2a2]">
               <span>Sanctuaries</span>
               <span className="font-mono font-bold">+{matOwner.sanctuaryPoints}</span>
             </div>
