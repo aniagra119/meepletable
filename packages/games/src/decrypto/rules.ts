@@ -1,12 +1,14 @@
 import {
   drawFromDeck,
   rankScores,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
   type SeededRNG,
 } from '@meepletable/engine';
 import { DECRYPTO_WORDS, generateAll24Codes } from './data.js';
+import { getCluesForWord, scoreClueAgainstHistory, scoreClueForKeyword } from './clues.js';
 import type {
   CodeTriple,
   DecryptoAction,
@@ -514,45 +516,92 @@ export const decryptoGame: GameDefinition<
     );
   },
 
-  botAction(state: DecryptoState, playerId: string, rng: SeededRNG): DecryptoAction | null {
+  botAction(
+    state: DecryptoState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): DecryptoAction | null {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
     if (state.phase === 'ROUND_RESULT') return { type: 'NEXT_ROUND' };
 
     const team = state.teams[player.team];
+    const oppTeam = state.teams[player.team === 'white' ? 'black' : 'white'];
     const encId = currentEncryptor(team);
+
+    const buildColumns = (t: typeof team): [string[], string[], string[], string[]] => {
+      const cols: [string[], string[], string[], string[]] = [[], [], [], []];
+      for (const rec of t.history) {
+        rec.code.forEach((digit, pos) => {
+          cols[digit - 1]!.push(rec.clues[pos]!);
+        });
+      }
+      return cols;
+    };
 
     if (state.phase === 'ENCRYPT' && encId === playerId && team.pendingClues === null) {
       const code = team.currentCode!;
-      const clues: [string, string, string] = [
-        `Cue-A-${team.keywords[code[0] - 1]!.slice(0, 2)}-R${state.roundNumber}`,
-        `Cue-B-${team.keywords[code[1] - 1]!.slice(0, 2)}-R${state.roundNumber}`,
-        `Cue-C-${team.keywords[code[2] - 1]!.slice(0, 2)}-R${state.roundNumber}`,
-      ];
-      return { type: 'SUBMIT_CLUES', clues };
+      const usedSet = new Set(
+        team.history.flatMap((h) => h.clues.map((c) => c.toLowerCase())),
+      );
+      const pickedClues: string[] = [];
+      for (let pos = 0; pos < 3; pos++) {
+        const kw = team.keywords[code[pos]! - 1]!;
+        const bank = getCluesForWord(kw);
+        const fresh = bank.filter(
+          (c) => !usedSet.has(c.toLowerCase()) && !pickedClues.some((p) => p.toLowerCase() === c.toLowerCase()),
+        );
+        const pool = fresh.length > 0 ? fresh : bank;
+        const clue = rng.pick(pool);
+        usedSet.add(clue.toLowerCase());
+        pickedClues.push(clue);
+      }
+      return { type: 'SUBMIT_CLUES', clues: pickedClues as [string, string, string] };
     }
 
     if (state.phase === 'GUESS') {
-      if (playerId !== encId && team.pendingDecrypt === null) {
-        // If clues match bot cue pattern, decode own keywords ~80% accurately
-        const clues = team.pendingClues;
-        if (clues && clues.every((c) => /^Cue-[A-C]-[A-Z]{2}-R\d+$/.test(c)) && rng.next() < 0.85) {
-          const matched: number[] = [];
-          for (const c of clues) {
-            const pref = c.split('-')[2]!;
-            const idx = team.keywords.findIndex((kw, kIdx) => !matched.includes(kIdx + 1) && kw.slice(0, 2) === pref);
-            if (idx >= 0) matched.push(idx + 1);
+      const allCodes = generateAll24Codes();
+
+      if (playerId !== encId && team.pendingDecrypt === null && team.pendingClues) {
+        const ownCols = buildColumns(team);
+        const scored = allCodes.map((guess) => {
+          let score = 0;
+          for (let pos = 0; pos < 3; pos++) {
+            const digit = guess[pos]!;
+            score += scoreClueForKeyword(
+              team.pendingClues![pos]!,
+              team.keywords[digit - 1]!,
+              ownCols[digit - 1]!,
+            );
           }
-          if (matched.length === 3) {
-            return { type: 'SUBMIT_DECRYPT', guess: matched as CodeTriple };
-          }
-        }
-        const guess = rng.pick(generateAll24Codes());
-        return { type: 'SUBMIT_DECRYPT', guess };
+          return { guess, score: score + rng.next() * 0.25 };
+        });
+        scored.sort((a, b) => b.score - a.score);
+        const pick =
+          difficulty === 'chill' && scored.length >= 2 && rng.next() < 0.3
+            ? rng.pick(scored.slice(0, 3)).guess
+            : scored[0]!.guess;
+        return { type: 'SUBMIT_DECRYPT', guess: pick };
       }
-      if (state.roundNumber >= 2 && team.pendingIntercept === null) {
-        const guess = rng.pick(generateAll24Codes());
-        return { type: 'SUBMIT_INTERCEPT', guess };
+
+      if (state.roundNumber >= 2 && team.pendingIntercept === null && oppTeam.pendingClues) {
+        // Strictly zero-cheat: uses ONLY opponent's revealed clue history, NEVER oppTeam.keywords!
+        const oppCols = buildColumns(oppTeam);
+        const scored = allCodes.map((guess) => {
+          let score = 0;
+          for (let pos = 0; pos < 3; pos++) {
+            const digit = guess[pos]!;
+            score += scoreClueAgainstHistory(oppTeam.pendingClues![pos]!, oppCols[digit - 1]!);
+          }
+          return { guess, score: score + rng.next() * 0.25 };
+        });
+        scored.sort((a, b) => b.score - a.score);
+        const pick =
+          difficulty === 'chill' && scored.length >= 2 && rng.next() < 0.35
+            ? rng.pick(scored.slice(0, 4)).guess
+            : scored[0]!.guess;
+        return { type: 'SUBMIT_INTERCEPT', guess: pick };
       }
     }
     return null;

@@ -202,6 +202,6 @@ export class GameRunner<
     const botRng = new SeededRNG(
       (snapshot.rngState ^ (seedOffset * 2654435761) ^ difficultyMask) >>> 0,
     );
-    return this.game.botAction(snapshot.state, botId, botRng);
+    return this.game.botAction(snapshot.state, botId, botRng, difficulty);
   }
 }

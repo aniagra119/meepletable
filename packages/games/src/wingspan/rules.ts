@@ -1,6 +1,7 @@
 import {
   drawFromDeck,
   findPlayer,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
@@ -807,7 +808,12 @@ export const wingspanGame: GameDefinition<
     return computeWingspanScores(state);
   },
 
-  botAction(state: WingspanState, playerId: string, rng: SeededRNG): WingspanAction | null {
-    return wingspanBotAction(state, playerId, rng);
+  botAction(
+    state: WingspanState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): WingspanAction | null {
+    return wingspanBotAction(state, playerId, rng, difficulty);
   },
 };

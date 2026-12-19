@@ -8,7 +8,7 @@ This guide documents the live **AWS EC2 + DuckDNS + Caddy 2 (Auto-TLS) + GitHub 
 
 ```mermaid
 flowchart LR
-    DEV["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 97 tests)"]
+    DEV["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 106 tests)"]
     DEV --> MOBILE["GitHub Actions: mobile-ui<br/>(Playwright 375x812 Chromium)"]
     VERIFY -->|"main push or<br/>workflow_dispatch"| BACKUP["SSH (Strict Host Key)<br/>Hot sqlite3 .backup +<br/>docker tag :previous"]
     MOBILE -->|"main push or<br/>workflow_dispatch"| BACKUP
@@ -98,7 +98,7 @@ Every pull request and push to `main` runs two parallel jobs:
   - `pnpm build`
   - `pnpm typecheck`
   - `pnpm lint` (Biome)
-  - `pnpm test` (**97** Vitest tests: `4` engine + `70` games + `23` server/WS E2E)
+  - `pnpm test` (**106** Vitest tests: `4` engine + `79` games/bot AI + `23` server/WS E2E)
 - **`mobile-ui`:**
   - `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm exec playwright install --with-deps chromium`, and `pnpm test:mobile` (`375×812` mobile Chromium smoke & 3D card containment checks)
 

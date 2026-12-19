@@ -2,6 +2,7 @@ import {
   drawFromDeck,
   nextIndex,
   rankScores,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
@@ -436,9 +437,68 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
     );
   },
 
-  botAction(state: DixitState, playerId: string, rng: SeededRNG): DixitAction | null {
+  botAction(
+    state: DixitState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): DixitAction | null {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
+
+    const SKY_SYNONYMS: Record<string, readonly string[]> = {
+      twilight: ['dusk', 'evening', 'shadow', 'purple', 'silent', 'silver', 'night', 'midnight'],
+      aurora: ['glow', 'ribbon', 'mist', 'shimmer', 'north', 'air', 'clouds', 'sky'],
+      solar: ['sun', 'warmth', 'gold', 'light', 'bright', 'amber', 'harvest', 'suns'],
+      storm: ['dark', 'rain', 'thunder', 'wave', 'fragile', 'waters', 'wind', 'salt'],
+      starfield: ['star', 'starlight', 'night', 'heavens', 'constellation', 'orion', 'midnight', 'cosmos'],
+      dawn: ['morning', 'rise', 'horizon', 'hope', 'light', 'first', 'meadow', 'drift'],
+    };
+
+    const tokenize = (text: string): string[] =>
+      text
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3);
+
+    const scoreDixitAffinity = (
+      card: { motif: DixitMotif; sky: string; title: string },
+      clue: string,
+    ): number => {
+      const clueLower = clue.toLowerCase().trim();
+      const bank = POETIC_CLUES[card.motif];
+      // Strong match if clue came directly from this motif's poetic clues
+      if (bank.some((b) => b.toLowerCase() === clueLower)) return 100;
+
+      const clueTokens = new Set(tokenize(clue));
+      if (clueTokens.size === 0) return 0;
+
+      let score = 0;
+      const motifTokens = tokenize(card.motif.replace(/_/g, ' '));
+      for (const mt of motifTokens) {
+        if (clueTokens.has(mt)) score += 18;
+      }
+
+      // Overlap with motif's poetic descriptions
+      const bankTokens = new Set(bank.flatMap((b) => tokenize(b)));
+      for (const tok of clueTokens) {
+        if (bankTokens.has(tok)) score += 10;
+      }
+
+      // Sky mood affinity
+      const skyWords = SKY_SYNONYMS[card.sky] ?? [];
+      for (const sw of skyWords) {
+        if (clueTokens.has(sw)) score += 6;
+      }
+
+      // Title token overlap
+      for (const tt of tokenize(card.title)) {
+        if (clueTokens.has(tt)) score += 7;
+      }
+
+      return score;
+    };
 
     if (state.phase === 'STORYTELLER_CLUE') {
       const card = rng.pick(player.hand);
@@ -452,14 +512,31 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
 
     if (state.phase === 'SUBMIT_DECOYS') {
       const needed = decoysForCount(state.players.length);
-      const picked = rng.shuffle(player.hand).slice(0, needed).map((c) => c.id);
+      const ranked = player.hand.map((c) => ({
+        card: c,
+        score: scoreDixitAffinity(c, state.clue ?? '') + rng.next() * 0.5,
+      }));
+      ranked.sort((a, b) => b.score - a.score);
+      const picked =
+        difficulty === 'chill' && ranked.length > needed && rng.next() < 0.35
+          ? rng.shuffle(ranked.slice(0, Math.min(ranked.length, needed + 2))).slice(0, needed).map((r) => r.card.id)
+          : ranked.slice(0, needed).map((r) => r.card.id);
       return { type: 'SUBMIT_DECOYS', cardIds: picked };
     }
 
     if (state.phase === 'VOTE') {
-      const candidates = state.pool.filter((e) => e.ownerId !== playerId);
-      const pick = rng.pick(candidates);
-      return { type: 'SUBMIT_VOTE', slotIndex: pick.slotIndex };
+      const candidates = state.pool
+        .filter((e) => e.ownerId !== playerId)
+        .map((e) => ({
+          entry: e,
+          score: scoreDixitAffinity(e.card, state.clue ?? '') + rng.next() * 0.5,
+        }));
+      candidates.sort((a, b) => b.score - a.score);
+      const pick =
+        difficulty === 'chill' && candidates.length >= 2 && rng.next() < 0.35
+          ? rng.pick(candidates.slice(0, Math.min(3, candidates.length)))
+          : candidates[0]!;
+      return { type: 'SUBMIT_VOTE', slotIndex: pick.entry.slotIndex };
     }
 
     if (state.phase === 'ROUND_REVEAL') {

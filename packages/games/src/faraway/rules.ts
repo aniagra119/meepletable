@@ -1,6 +1,7 @@
 import {
   drawFromDeck,
   rankScores,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
@@ -519,26 +520,111 @@ export const farawayGame: GameDefinition<
     );
   },
 
-  botAction(state: FarawayState, playerId: string, rng: SeededRNG): FarawayAction | null {
+  botAction(
+    state: FarawayState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): FarawayAction | null {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
 
-    if (state.phase === 'SELECT_REGION') {
-      const prevDur = player.tableau[player.tableau.length - 1]?.duration;
-      if (prevDur !== undefined && rng.next() < 0.65) {
-        const ascending = player.hand.filter((c) => c.duration > prevDur);
-        if (ascending.length > 0) {
-          return { type: 'PLAY_REGION', cardId: rng.pick(ascending).id };
-        }
+    const unmetPrereqs = (tableau: readonly RegionCard[], sanctuaries: readonly SanctuaryCard[]): WonderCount => {
+      const need: WonderCount = { stone: 0, chimera: 0, thistle: 0 };
+      for (let i = 0; i < tableau.length; i++) {
+        const card = tableau[i]!;
+        const tally = tallyCards(tableau.slice(i), sanctuaries);
+        need.stone = Math.max(need.stone, Math.max(0, (card.prerequisites.stone ?? 0) - tally.wonders.stone));
+        need.chimera = Math.max(need.chimera, Math.max(0, (card.prerequisites.chimera ?? 0) - tally.wonders.chimera));
+        need.thistle = Math.max(need.thistle, Math.max(0, (card.prerequisites.thistle ?? 0) - tally.wonders.thistle));
       }
-      const card = rng.pick(player.hand);
-      return { type: 'PLAY_REGION', cardId: card.id };
+      return need;
+    };
+
+    const scoreRegion = (c: RegionCard): number => {
+      const simScore = scoreFarawayPlayer([...player.tableau, c], player.sanctuaries).totalScore;
+      const curScore = scoreFarawayPlayer(player.tableau, player.sanctuaries).totalScore;
+      const exactDelta = simScore - curScore;
+      const prevDur = player.tableau[player.tableau.length - 1]?.duration;
+      const need = unmetPrereqs(player.tableau, player.sanctuaries);
+      const prereqFit =
+        Math.min(c.wonders.stone, need.stone) * 4.5 +
+        Math.min(c.wonders.chimera, need.chimera) * 4.5 +
+        Math.min(c.wonders.thistle, need.thistle) * 4.5;
+      const wonderSum = c.wonders.stone + c.wonders.chimera + c.wonders.thistle;
+      const isLate = player.tableau.length >= 5;
+
+      let score = exactDelta * (isLate ? 2.4 : 1.3) + prereqFit * (isLate ? 2.0 : 1.1);
+      if (!isLate) {
+        if (c.quest.type !== 'none') score += 2.2;
+        if (c.clue) score += 2.8;
+        if (c.night) score += 1.2;
+        score += wonderSum * 1.4;
+        if (prevDur !== undefined) {
+          if (c.duration > prevDur) {
+            // Favor ascending with a smaller jump to leave room for future sanctuaries
+            const jump = c.duration - prevDur;
+            score += Math.max(2.5, 7 - jump * 0.14);
+          } else {
+            score -= 2.5;
+          }
+        } else {
+          // Turn 1: prefer low-to-mid duration high-quest/wonder anchors so later turns ascend
+          score += c.duration <= 28 ? 3.5 : c.duration >= 50 ? -2.5 : 1.0;
+        }
+      } else {
+        // Late turns: score raw guaranteed points + fulfill earlier prerequisites
+        if (prevDur !== undefined && c.duration > prevDur) score += 2.0;
+        score += (c.quest.type === 'flat' ? c.quest.points * 0.6 : 0) + wonderSum * 0.8;
+      }
+      return score;
+    };
+
+    if (state.phase === 'SELECT_REGION') {
+      const scored = player.hand.map((c) => ({ card: c, score: scoreRegion(c) }));
+      scored.sort((a, b) => b.score - a.score);
+      const chosen =
+        difficulty === 'chill' && scored.length >= 2 && rng.next() < 0.28
+          ? scored[1]!
+          : scored[0]!;
+      return { type: 'PLAY_REGION', cardId: chosen.card.id };
     }
+
     if (player.needsDraftPick && state.centerMarket.length > 0) {
-      return { type: 'DRAFT_REGION', cardId: state.centerMarket[0]!.id };
+      const scored = state.centerMarket.map((c) => ({
+        card: c,
+        score:
+          scoreRegion(c) +
+          (c.clue ? 1.5 : 0) +
+          (c.wonders.stone + c.wonders.chimera + c.wonders.thistle) * 1.2,
+      }));
+      scored.sort((a, b) => b.score - a.score);
+      const chosen =
+        difficulty === 'chill' && scored.length >= 2 && rng.next() < 0.25
+          ? scored[1]!
+          : scored[0]!;
+      return { type: 'DRAFT_REGION', cardId: chosen.card.id };
     }
+
     if (player.needsSanctuaryPick && player.sanctuaryChoices && player.sanctuaryChoices.length > 0) {
-      return { type: 'PICK_SANCTUARY', sanctuaryId: player.sanctuaryChoices[0]!.id };
+      const curScore = scoreFarawayPlayer(player.tableau, player.sanctuaries).totalScore;
+      const need = unmetPrereqs(player.tableau, player.sanctuaries);
+      const scored = player.sanctuaryChoices.map((s) => {
+        const delta =
+          scoreFarawayPlayer(player.tableau, [...player.sanctuaries, s]).totalScore - curScore;
+        const prereqHelp =
+          Math.min(s.wonders.stone, need.stone) * 6 +
+          Math.min(s.wonders.chimera, need.chimera) * 6 +
+          Math.min(s.wonders.thistle, need.thistle) * 6;
+        const extras = (s.clue ? 2.5 : 0) + (s.night ? 1.2 : 0) + (s.biome ? 1.0 : 0);
+        return { sanctuary: s, score: delta * 2 + prereqHelp + extras };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      const chosen =
+        difficulty === 'chill' && scored.length >= 2 && rng.next() < 0.25
+          ? scored[1]!
+          : scored[0]!;
+      return { type: 'PICK_SANCTUARY', sanctuaryId: chosen.sanctuary.id };
     }
     return null;
   },

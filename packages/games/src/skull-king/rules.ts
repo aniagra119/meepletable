@@ -2,6 +2,7 @@ import {
   drawFromDeck,
   nextIndex,
   rankScores,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
@@ -548,19 +549,61 @@ export const skullKingGame: GameDefinition<
     );
   },
 
-  botAction(state: SkullKingState, playerId: string, rng: SeededRNG): SkullKingAction | null {
+  botAction(
+    state: SkullKingState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): SkullKingAction | null {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
 
     if (state.phase === 'BIDDING') {
-      const strongCards = player.hand.filter(
-        (c) =>
-          c.kind === 'skull_king' ||
-          c.kind === 'pirate' ||
-          c.kind === 'mermaid' ||
-          (c.kind === 'number' && (c.suit === 'jolly_roger' || c.value >= 12)),
-      ).length;
-      const bid = Math.min(player.hand.length, strongCards);
+      const n = Math.max(2, state.players.length);
+      let expectedWins = 0;
+      let hasAnchor = false;
+      for (const c of player.hand) {
+        if (c.kind === 'skull_king') {
+          expectedWins += 0.92;
+          hasAnchor = true;
+        } else if (c.kind === 'pirate') {
+          expectedWins += 0.82;
+          hasAnchor = true;
+        } else if (c.kind === 'tigress') {
+          expectedWins += 0.68;
+          hasAnchor = true;
+        } else if (c.kind === 'mermaid') {
+          expectedWins += 0.48;
+        } else if (c.kind === 'number') {
+          if (c.suit === 'jolly_roger') {
+            if (c.value >= 12) {
+              expectedWins += 0.72;
+              hasAnchor = true;
+            } else if (c.value >= 9) {
+              expectedWins += 0.45;
+            } else if (c.value >= 6) {
+              expectedWins += 0.2;
+            } else {
+              expectedWins += 0.05;
+            }
+          } else if (c.value === 14) {
+            expectedWins += Math.max(0.12, 0.55 - 0.04 * n);
+          } else if (c.value === 13) {
+            expectedWins += Math.max(0.08, 0.35 - 0.03 * n);
+          } else if (c.value === 12) {
+            expectedWins += 0.15;
+          }
+        }
+      }
+
+      let bid =
+        expectedWins < 0.55 && !hasAnchor
+          ? 0
+          : Math.round(expectedWins);
+      if (difficulty === 'chill' && rng.next() < 0.3) {
+        bid += rng.next() < 0.5 ? 1 : -1;
+      }
+      bid = Math.max(0, Math.min(player.hand.length, bid));
       return { type: 'SUBMIT_BID', bid };
     }
 
@@ -571,26 +614,131 @@ export const skullKingGame: GameDefinition<
     if (state.phase === 'TRICK_PLAY') {
       const legal = getLegalCardIds(player.hand, state.ledSuit, state.suitLockedNone);
       const wantWin = player.tricksWon < (player.bid ?? 0);
-      const powerScore = (card: SkullCard): number => {
+      const isLastToAct = state.trick.length === state.players.length - 1;
+      const isLeading = state.trick.length === 0;
+
+      const effectiveTrickRole = (card: SkullCard, tigressAs?: 'pirate' | 'escape') =>
+        card.kind === 'tigress' ? (tigressAs === 'escape' ? 'escape' : 'pirate') : card.kind;
+
+      const hasMermaidInTrick = state.trick.some(
+        (t) => effectiveTrickRole(t.card, t.tigressAs) === 'mermaid',
+      );
+      const hasSkullKingInTrick = state.trick.some(
+        (t) => effectiveTrickRole(t.card, t.tigressAs) === 'skull_king',
+      );
+      const pirateCountInTrick = state.trick.filter(
+        (t) => effectiveTrickRole(t.card, t.tigressAs) === 'pirate',
+      ).length;
+
+      const powerScore = (card: SkullCard, tigressAs?: 'pirate' | 'escape'): number => {
         if (card.kind === 'escape') return 0;
+        if (card.kind === 'tigress') return tigressAs === 'escape' ? 0 : 68;
         if (card.kind === 'number') {
           return card.suit === 'jolly_roger' ? 30 + card.value : card.value;
         }
         if (card.kind === 'mermaid') return 55;
         if (card.kind === 'pirate') return 70;
-        if (card.kind === 'tigress') return wantWin ? 68 : 1;
         return 85; // skull_king
       };
-      const legalCards = player.hand.filter((c) => legal.includes(c.id));
-      legalCards.sort((a, b) =>
-        wantWin ? powerScore(b) - powerScore(a) : powerScore(a) - powerScore(b),
-      );
-      const pickPool = legalCards.slice(0, Math.min(2, legalCards.length));
-      const card = rng.pick(pickPool);
-      if (card.kind === 'tigress') {
-        return { type: 'PLAY_CARD', cardId: card.id, tigressAs: wantWin ? 'pirate' : 'escape' };
+
+      type Candidate = {
+        card: SkullCard;
+        tigressAs?: 'pirate' | 'escape';
+        winsNow: boolean;
+        power: number;
+        score: number;
+      };
+
+      const candidates: Candidate[] = [];
+      for (const card of player.hand) {
+        if (!legal.includes(card.id)) continue;
+        const modes: Array<'pirate' | 'escape' | undefined> =
+          card.kind === 'tigress' ? ['pirate', 'escape'] : [undefined];
+        for (const tigressAs of modes) {
+          const simPlay: PlayedTrickCard = {
+            playerId,
+            card,
+            ...(tigressAs ? { tigressAs } : {}),
+          };
+          const simTrick = [...state.trick, simPlay];
+          let simLedSuit = state.ledSuit;
+          if (!simLedSuit && !state.suitLockedNone && card.kind === 'number') {
+            simLedSuit = card.suit;
+          }
+          const winsNow = resolveTrick(simTrick, simLedSuit).winnerId === playerId;
+          const power = powerScore(card, tigressAs);
+          const role = effectiveTrickRole(card, tigressAs);
+
+          let score = 0;
+          if (wantWin) {
+            if (winsNow) {
+              score += 100;
+              // Huge tactical bonuses/penalties around Mermaid/SK/Pirate triangle
+              if (role === 'skull_king' && hasMermaidInTrick) {
+                score -= 140; // Never walk SK into a Mermaid
+              }
+              if (role === 'mermaid' && hasSkullKingInTrick) {
+                score += 60; // Capture SK for +40 bonus!
+              }
+              if (role === 'skull_king' && pirateCountInTrick > 0 && !hasMermaidInTrick) {
+                score += 30 * pirateCountInTrick; // Capture Pirates for +30 each
+              }
+              if (isLastToAct) {
+                // Save strongest cards when a cheaper card already wins
+                score -= power * 0.6;
+              } else if (isLeading) {
+                // Lead medium-strong winners without recklessly burning SK
+                if (role === 'skull_king') score -= 18;
+                else if (role === 'pirate') score += 6;
+                else score += power * 0.12;
+              } else {
+                // Mid-trick: strong enough to hold, but conserve SK when safe
+                score -= role === 'skull_king' && pirateCountInTrick === 0 ? 15 : power * 0.2;
+              }
+            } else {
+              // Cannot win right now -> dump weakest loser, preserve high cards
+              score -= power * 1.1;
+              if (role === 'skull_king' && hasMermaidInTrick) score -= 50;
+            }
+          } else {
+            // Want to LOSE (already met bid or bid 0)
+            if (isLeading) {
+              // Lead escapes first, else lowest non-trump number
+              if (role === 'escape') score += 100;
+              else score -= power * 1.5;
+            } else if (!winsNow) {
+              score += 100;
+              // Sluff dangerous high cards safely while saving escapes for later
+              if (role === 'escape') {
+                score -= 25;
+              } else {
+                // Prefer shedding high numbers & medium trumps safely, keep SK only if safe to avoid huge losses
+                score += role === 'skull_king' && hasMermaidInTrick ? 10 : Math.min(power, 65) * 0.8;
+              }
+            } else {
+              // Forced to win -> minimize power & bonus collateral
+              score -= power * 1.2;
+              if (role === 'skull_king' && pirateCountInTrick > 0) score -= 20;
+            }
+          }
+
+          candidates.push({ card, tigressAs, winsNow, power, score });
+        }
       }
-      return { type: 'PLAY_CARD', cardId: card.id };
+
+      candidates.sort((a, b) => b.score - a.score);
+      const best =
+        difficulty === 'chill' && candidates.length >= 2 && rng.next() < 0.28
+          ? candidates[1]!
+          : candidates[0]!;
+      if (best.card.kind === 'tigress') {
+        return {
+          type: 'PLAY_CARD',
+          cardId: best.card.id,
+          tigressAs: best.tigressAs ?? (wantWin ? 'pirate' : 'escape'),
+        };
+      }
+      return { type: 'PLAY_CARD', cardId: best.card.id };
     }
 
     return null;

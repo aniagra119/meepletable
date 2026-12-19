@@ -71,7 +71,7 @@ Because `RoomManager` guards every action through `withLock(roomCode, ...)`, sim
   - `NotFoundError` → `404 NOT_FOUND`
   - `ConflictError` → `409 CONFLICT` (e.g., duplicate avatar/color in a room, game already started, table full, stale optimistic version)
 - **`services/roomManager.ts`**: Lobby/seat CRUD (including per-room unique avatar & color enforcement), action dispatch, undo, rematch, switch-game keep-crew (retaining non-kicked humans + Tonight's Crown standings), vote-out to bot (`castKickVote`/`cancelKickVote`), self step-out, host bot stand-in, seat reclaim, and host transfer / offline host claim.
-- **`services/botScheduler.ts`**: Manages per-room bot timers, sync bot stepping for deterministic tests (`botDelayMs: 0`), `chill` (≥1100ms paced, softer picks) vs `tactical` bot difficulty, Tonight's Crown `sessionStandings` updates on game completion, cancellation on undo/rematch/switch-game, and clean shutdown via `clearAll()`.
+- **`services/botScheduler.ts`**: Manages per-room bot timers, sync bot stepping for deterministic tests (`botDelayMs: 0`), `chill` (≥1100ms paced, lighter exploration) vs `tactical` (default, zero-cheat domain-specific heuristics passed into `GameDefinition.botAction(..., difficulty)`) bot difficulty, Tonight's Crown `sessionStandings` updates on game completion, cancellation on undo/rematch/switch-game, and clean shutdown via `clearAll()`.
 - **`services/webhookNotifier.ts`**: Opt-in async turn notification hook (`ALLOW_WEBHOOKS=1`) with strict SSRF validation (HTTPS-only, blocks credentials, localhost, `.local`/`.internal`, IPv6 literals, and RFC1918/link-local/loopback IPv4 ranges).
 
 ---

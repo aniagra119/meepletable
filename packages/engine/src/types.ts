@@ -134,5 +134,10 @@ export interface GameDefinition<
   maskState(state: TState, viewerId: string | null): TView;
   isGameOver(state: TState): boolean;
   getScores(state: TState): GameScore[];
-  botAction(state: TState, playerId: string, rng: SeededRNG): TAction | null;
+  botAction(
+    state: TState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty?: BotDifficulty,
+  ): TAction | null;
 }

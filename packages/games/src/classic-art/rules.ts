@@ -2,6 +2,7 @@ import {
   drawFromDeck,
   nextIndex,
   rankScores,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
@@ -601,25 +602,70 @@ export const classicArtGame: GameDefinition<
     );
   },
 
-  botAction(state: ClassicArtState, playerId: string, rng: SeededRNG): ClassicArtAction | null {
+  botAction(
+    state: ClassicArtState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): ClassicArtAction | null {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
 
+    const myBets = state.bets.filter((b) => b.playerId === playerId);
+    const otherBets = state.bets.filter((b) => b.playerId !== playerId);
+
+    const slotDef = (slotId: (typeof BET_SLOTS)[number]['id']) =>
+      BET_SLOTS.find((s) => s.id === slotId)!;
+
+    const betMultiplier = (b: { isHighRisk: boolean; multiplier?: 1 | 2 | 3 }) =>
+      b.multiplier ?? (b.isHighRisk ? 3 : 1);
+
+    const estimateProjectedNet = (ex: ExhibitionId, extraDelta: number, remainingCardsInHand: ArtCard[]): number => {
+      const cur = netForCards(state.gallery[ex]).net;
+      const myRemainingInEx = remainingCardsInHand.filter((c) => c.exhibition === ex);
+      const myPos = myRemainingInEx.filter((c) => c.value > 0).length;
+      const myNeg = myRemainingInEx.filter((c) => c.value < 0).length;
+      // Modest expected opponent drift: roughly proportional to remaining hand size
+      const oppDrift = remainingCardsInHand.length >= 6 ? 1 : remainingCardsInHand.length >= 3 ? 0.5 : 0;
+      const projected = cur + extraDelta + Math.max(0, myPos - myNeg) * 0.5 + oppDrift;
+      return Math.max(0, Math.min(9, Math.round(projected)));
+    };
+
     if (state.phase === 'HIGH_RISK_BET') {
-      if (player.tokensRemaining > 0 && rng.next() < 0.4) {
-        const openSlots: Array<{ exhibition: ExhibitionId; slotId: (typeof BET_SLOTS)[number]['id'] }> = [];
+      if (player.tokensRemaining > 0) {
+        // Only place a 3x opening bet on an exhibition we strongly control in hand
+        let bestChoice: {
+          exhibition: ExhibitionId;
+          slotId: (typeof BET_SLOTS)[number]['id'];
+          confidence: number;
+        } | null = null;
+
         for (const ex of EXHIBITIONS) {
-          for (const sl of BET_SLOTS) {
-            if (!state.bets.some((b) => b.exhibition === ex.id && b.slotId === sl.id)) {
-              openSlots.push({ exhibition: ex.id, slotId: sl.id });
-            }
+          const inHand = player.hand.filter((c) => c.exhibition === ex.id);
+          const pos = inHand.filter((c) => c.value > 0).length;
+          const neg = inHand.filter((c) => c.value < 0).length;
+          const control = inHand.length * 1.5 + Math.abs(pos - neg) * 1.2;
+          if (inHand.length < 3 && Math.abs(pos - neg) < 3) continue;
+
+          const proj = estimateProjectedNet(ex.id, 0, player.hand);
+          const openMatch = BET_SLOTS.find(
+            (s) =>
+              s.matches(proj) &&
+              !state.bets.some((b) => b.exhibition === ex.id && b.slotId === s.id),
+          );
+          if (!openMatch) continue;
+          const conf = control + openMatch.points * 0.3;
+          if (!bestChoice || conf > bestChoice.confidence) {
+            bestChoice = { exhibition: ex.id, slotId: openMatch.id, confidence: conf };
           }
         }
-        if (openSlots.length > 0) {
-          const pick = rng.pick(openSlots);
-          const useDouble =
-            (player.doubleChipAvailable ?? player.hasDoubleChip ?? true) && rng.next() < 0.45;
-          return { type: 'PLACE_HIGH_RISK', ...pick, ...(useDouble ? { useDoubleChip: true } : {}) };
+
+        if (bestChoice && !(difficulty === 'chill' && rng.next() < 0.35)) {
+          return {
+            type: 'PLACE_HIGH_RISK',
+            exhibition: bestChoice.exhibition,
+            slotId: bestChoice.slotId,
+          };
         }
       }
       return { type: 'SKIP_HIGH_RISK' };
@@ -630,45 +676,165 @@ export const classicArtGame: GameDefinition<
     }
 
     if (state.phase === 'SEASON_PLAY') {
-      const count = Math.min(2, player.hand.length);
-      const played = player.hand.slice(0, count);
-      const cardIds = played.map((c) => c.id);
-      const discardCardId = player.hand.length === 3 ? player.hand[2]?.id : undefined;
-      const isFinalTurn = player.hand.length <= 3;
+      const hand = player.hand;
+      const playCount = Math.min(2, hand.length);
+      const isFinalTurn = hand.length <= 3;
 
+      type TurnCand = {
+        cardIds: string[];
+        discardCardId?: string;
+        score: number;
+      };
+      const candidates: TurnCand[] = [];
+
+      const evalPlay = (played: ArtCard[], remaining: ArtCard[]) => {
+        const deltaByEx = new Map<ExhibitionId, number>();
+        for (const c of played) {
+          deltaByEx.set(c.exhibition, (deltaByEx.get(c.exhibition) ?? 0) + c.value);
+        }
+
+        let score = 0;
+
+        // Protect our own active bets heavily
+        for (const b of myBets) {
+          const def = slotDef(b.slotId);
+          const mult = betMultiplier(b);
+          const curNet = netForCards(state.gallery[b.exhibition]).net;
+          const delta = deltaByEx.get(b.exhibition) ?? 0;
+          const nextNet = Math.max(0, curNet + delta);
+          const projNet = isFinalTurn
+            ? nextNet
+            : estimateProjectedNet(b.exhibition, delta, remaining);
+          const wasMatch = def.matches(curNet);
+          const nextMatch = def.matches(projNet);
+
+          if (nextMatch) {
+            score += 24 * mult;
+          } else if (wasMatch && !nextMatch) {
+            score -= 30 * mult;
+          } else {
+            // Distance reduction toward target slot center
+            const targetCenter =
+              b.slotId === 'le2' ? 1.5 : b.slotId === 'ge8' ? 8.5 : Number(b.slotId.slice(2));
+            score += (Math.abs(curNet - targetCenter) - Math.abs(nextNet - targetCenter)) * 6 * mult;
+          }
+        }
+
+        // Disrupt opponent bets when affordable
+        for (const b of otherBets) {
+          const delta = deltaByEx.get(b.exhibition) ?? 0;
+          if (delta === 0) continue;
+          const def = slotDef(b.slotId);
+          const mult = betMultiplier(b);
+          const curNet = netForCards(state.gallery[b.exhibition]).net;
+          const nextNet = Math.max(0, curNet + delta);
+          if (def.matches(curNet) && !def.matches(nextNet)) {
+            score += 6 * mult;
+          } else if (!def.matches(curNet) && def.matches(nextNet)) {
+            score -= 4 * mult;
+          }
+        }
+
+        // Preserve flexibility in exhibitions we bet on until late turns
+        if (!isFinalTurn) {
+          for (const c of remaining) {
+            if (myBets.some((b) => b.exhibition === c.exhibition)) {
+              score += 1.5;
+            }
+          }
+        }
+
+        return score;
+      };
+
+      if (playCount === 1) {
+        candidates.push({
+          cardIds: [hand[0]!.id],
+          score: evalPlay([hand[0]!], []),
+        });
+      } else {
+        for (let i = 0; i < hand.length; i++) {
+          for (let j = i + 1; j < hand.length; j++) {
+            const played = [hand[i]!, hand[j]!];
+            const remaining = hand.filter((_, idx) => idx !== i && idx !== j);
+            if (isFinalTurn && remaining.length === 1) {
+              candidates.push({
+                cardIds: [hand[i]!.id, hand[j]!.id],
+                discardCardId: remaining[0]!.id,
+                score: evalPlay(played, []),
+              });
+            } else {
+              candidates.push({
+                cardIds: [hand[i]!.id, hand[j]!.id],
+                score: evalPlay(played, remaining),
+              });
+            }
+          }
+        }
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      const chosen =
+        difficulty === 'chill' && candidates.length >= 2 && rng.next() < 0.25
+          ? candidates[1]!
+          : candidates[0]!;
+
+      const playedCards = hand.filter((c) => chosen.cardIds.includes(c.id));
+      const remainingCards = hand.filter(
+        (c) => !chosen.cardIds.includes(c.id) && c.id !== chosen.discardCardId,
+      );
+
+      // Select best confident open bet (if allowed)
       let bet:
         | { exhibition: ExhibitionId; slotId: (typeof BET_SLOTS)[number]['id']; useDoubleChip?: boolean }
         | undefined;
-      if (!isFinalTurn && player.tokensRemaining > 0 && rng.next() < 0.65) {
-        const targetExId = played[0]?.exhibition ?? rng.pick(EXHIBITIONS).id;
-        const delta = played
-          .filter((c) => c.exhibition === targetExId)
-          .reduce((s, c) => s + c.value, 0);
-        const curNet = netForCards(state.gallery[targetExId]).net;
-        const projected = Math.max(0, Math.min(8, curNet + delta + 1));
-        const preferred =
-          BET_SLOTS.find(
+      if (!isFinalTurn && player.tokensRemaining > 0) {
+        let bestBet: {
+          exhibition: ExhibitionId;
+          slotId: (typeof BET_SLOTS)[number]['id'];
+          score: number;
+          confident: boolean;
+        } | null = null;
+
+        for (const ex of EXHIBITIONS) {
+          const delta = playedCards
+            .filter((c) => c.exhibition === ex.id)
+            .reduce((s, c) => s + c.value, 0);
+          const proj = estimateProjectedNet(ex.id, delta, remainingCards);
+          const alreadyMyBet = myBets.some((b) => b.exhibition === ex.id);
+          const matchSlot = BET_SLOTS.find(
             (s) =>
-              s.matches(projected) &&
-              !state.bets.some((b) => b.exhibition === targetExId && b.slotId === s.id),
-          ) ??
-          BET_SLOTS.find(
-            (s) => !state.bets.some((b) => b.exhibition === targetExId && b.slotId === s.id),
+              s.matches(proj) &&
+              !state.bets.some((b) => b.exhibition === ex.id && b.slotId === s.id),
           );
-        if (preferred) {
+          if (!matchSlot) continue;
+          const handControl = remainingCards.filter((c) => c.exhibition === ex.id).length;
+          const confident = handControl >= 1 || hand.length <= 5 || delta !== 0;
+          const betScore =
+            matchSlot.points + (delta !== 0 ? 1.8 : 0) + handControl * 1.1 - (alreadyMyBet ? 2 : 0);
+          if (!bestBet || betScore > bestBet.score) {
+            bestBet = { exhibition: ex.id, slotId: matchSlot.id, score: betScore, confident };
+          }
+        }
+
+        if (bestBet && (bestBet.confident || player.tokensRemaining >= 2)) {
           const useDouble =
-            (player.doubleChipAvailable ?? false) && rng.next() < 0.35;
+            (player.doubleChipAvailable ?? false) &&
+            hand.length <= 5 &&
+            bestBet.score >= 5 &&
+            !(difficulty === 'chill' && rng.next() < 0.5);
           bet = {
-            exhibition: targetExId,
-            slotId: preferred.id,
+            exhibition: bestBet.exhibition,
+            slotId: bestBet.slotId,
             ...(useDouble ? { useDoubleChip: true } : {}),
           };
         }
       }
+
       return {
         type: 'PLAY_TURN',
-        cardIds,
-        ...(discardCardId ? { discardCardId } : {}),
+        cardIds: chosen.cardIds,
+        ...(chosen.discardCardId ? { discardCardId: chosen.discardCardId } : {}),
         ...(bet ? { bet } : {}),
       };
     }

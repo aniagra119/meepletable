@@ -2,6 +2,7 @@ import {
   drawFromDeck,
   nextIndex,
   rankScores,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
@@ -512,14 +513,51 @@ export const centurySpiceRoadGame: GameDefinition<
     );
   },
 
-  botAction(state: CenturyState, playerId: string, rng: SeededRNG): CenturyAction | null {
+  botAction(
+    state: CenturyState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): CenturyAction | null {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
+
+    const WEIGHT: Record<SpiceType, number> = { yellow: 1, red: 2, green: 3, brown: 4 };
+    const bagValue = (b: Partial<SpiceBag>): number =>
+      (b.yellow ?? 0) * 1 + (b.red ?? 0) * 2 + (b.green ?? 0) * 3 + (b.brown ?? 0) * 4;
+    const weightedDeficit = (have: SpiceBag, cost: SpiceBag): number =>
+      SPICE_ORDER.reduce((sum, s) => sum + Math.max(0, cost[s] - have[s]) * WEIGHT[s], 0);
+    const effectivePoints = (idx: number, basePts: number): number =>
+      basePts +
+      (idx === 0 && state.goldCoinsRemaining > 0
+        ? 3
+        : idx === 1 && state.silverCoinsRemaining > 0
+          ? 1
+          : 0);
+
+    // Pick best target point card
+    let targetCost: SpiceBag = { yellow: 0, red: 0, green: 1, brown: 1 };
+    let bestTargetRatio = -1;
+    state.pointRow.forEach((c, idx) => {
+      const ratio = effectivePoints(idx, c.points) / (1 + weightedDeficit(player.caravan, c.cost));
+      if (ratio > bestTargetRatio) {
+        bestTargetRatio = ratio;
+        targetCost = c.cost;
+      }
+    });
 
     if (state.phase === 'DISCARD_EXCESS') {
       const need = totalSpices(player.caravan) - 10;
       const toDiscard: SpiceType[] = [];
       const temp = { ...player.caravan };
+      // First discard surplus spices beyond target point card cost (lowest tier first)
+      for (const s of SPICE_ORDER) {
+        while (temp[s] > targetCost[s] && toDiscard.length < need) {
+          temp[s] -= 1;
+          toDiscard.push(s);
+        }
+      }
+      // Fallback: discard lowest tier remaining
       for (const s of SPICE_ORDER) {
         while (temp[s] > 0 && toDiscard.length < need) {
           temp[s] -= 1;
@@ -529,12 +567,13 @@ export const centurySpiceRoadGame: GameDefinition<
       return { type: 'DISCARD_EXCESS', spices: toDiscard };
     }
 
-    // 1. Claim highest-value affordable point card
+    // 1. Immediate Claim: highest effective value (base + Gold/Silver coin bonus)
     let bestPointIdx = -1;
     let bestPointVal = -1;
     state.pointRow.forEach((c, idx) => {
-      if (canAfford(player.caravan, c.cost) && c.points > bestPointVal) {
-        bestPointVal = c.points;
+      const eff = effectivePoints(idx, c.points);
+      if (canAfford(player.caravan, c.cost) && eff > bestPointVal) {
+        bestPointVal = eff;
         bestPointIdx = idx;
       }
     });
@@ -542,55 +581,140 @@ export const centurySpiceRoadGame: GameDefinition<
       return { type: 'CLAIM_POINT', rowIndex: bestPointIdx };
     }
 
-    // 2. Acquire affordable cheap market card if hand is small
-    if (player.hand.length < 5 && state.merchantRow.length > 0 && rng.next() < 0.35) {
+    const curDeficit = weightedDeficit(player.caravan, targetCost);
+    const curVal = bagValue(player.caravan);
+    const makesAnyPointAffordable = (bag: SpiceBag) =>
+      totalSpices(bag) <= 10 && state.pointRow.some((pc) => canAfford(bag, pc.cost));
+
+    type ScoredMove = { action: CenturyAction; score: number };
+    const moves: ScoredMove[] = [];
+
+    const evalResultBag = (nextBag: SpiceBag): number => {
+      const nextDeficit = weightedDeficit(nextBag, targetCost);
+      const deficitGain = (curDeficit - nextDeficit) * 5;
+      const rawGain = (bagValue(nextBag) - curVal) * 1.4;
+      const affordBonus = makesAnyPointAffordable(nextBag) ? 30 : 0;
+      const overflowPenalty = Math.max(0, totalSpices(nextBag) - 10) * 3.5;
+      return deficitGain + rawGain + affordBonus - overflowPenalty;
+    };
+
+    // 2. Score every playable merchant card (with multi-repeat trades and smart upgrades)
+    for (const card of player.hand) {
+      if (card.kind === 'produce' && card.produce) {
+        const nextBag = addBags(player.caravan, card.produce);
+        moves.push({
+          action: { type: 'PLAY_MERCHANT', cardId: card.id },
+          score: evalResultBag(nextBag) + 1.5,
+        });
+      } else if (card.kind === 'trade' && card.give && card.receive) {
+        for (let repeat = 1; repeat <= 4; repeat++) {
+          if (!canAfford(player.caravan, card.give, repeat)) break;
+          const afterGive = subtractBag(player.caravan, card.give, repeat);
+          const nextBag = addBags(afterGive, card.receive, repeat);
+          if (repeat > 1 && totalSpices(nextBag) > 12) break;
+          moves.push({
+            action: { type: 'PLAY_MERCHANT', cardId: card.id, repeat },
+            score: evalResultBag(nextBag) + 2,
+          });
+        }
+      } else if (card.kind === 'upgrade') {
+        const maxSteps = card.upgradeSteps ?? 2;
+        const steps: SpiceType[] = [];
+        const copy = { ...player.caravan };
+        for (let i = 0; i < maxSteps; i++) {
+          let bestS: SpiceType | null = null;
+          let bestGain = -Infinity;
+          for (const s of ['yellow', 'red', 'green'] as SpiceType[]) {
+            if (copy[s] <= 0) continue;
+            const next = nextSpiceTier(s)!;
+            const sim = { ...copy, [s]: copy[s] - 1, [next]: copy[next] + 1 };
+            const gain = (weightedDeficit(copy, targetCost) - weightedDeficit(sim, targetCost)) * 5 + 1;
+            if (gain > bestGain) {
+              bestGain = gain;
+              bestS = s;
+            }
+          }
+          if (!bestS) break;
+          copy[bestS] -= 1;
+          copy[nextSpiceTier(bestS)!] += 1;
+          steps.push(bestS);
+        }
+        if (steps.length > 0) {
+          moves.push({
+            action: { type: 'PLAY_MERCHANT', cardId: card.id, upgradeSteps: steps },
+            score: evalResultBag(copy) + 1.8,
+          });
+        }
+      }
+    }
+
+    // 3. Score acquiring affordable merchant cards (especially free slot 0 with bonus cubes)
+    const deckCount = player.hand.length + player.discard.length;
+    if (deckCount < 7 && state.merchantRow.length > 0) {
       const total = totalSpices(player.caravan);
-      const maxIdx = Math.min(2, total, state.merchantRow.length - 1);
-      if (maxIdx >= 0) {
+      for (let idx = 0; idx < Math.min(3, state.merchantRow.length); idx++) {
+        if (total < idx) break;
         const pay: SpiceType[] = [];
         const temp = { ...player.caravan };
         for (const s of SPICE_ORDER) {
-          while (temp[s] > 0 && pay.length < maxIdx) {
+          while (temp[s] > targetCost[s] && pay.length < idx) {
             temp[s] -= 1;
             pay.push(s);
           }
         }
-        if (pay.length === maxIdx) {
-          return { type: 'ACQUIRE_MERCHANT', rowIndex: maxIdx, paymentSpices: pay };
+        for (const s of SPICE_ORDER) {
+          while (temp[s] > 0 && pay.length < idx) {
+            temp[s] -= 1;
+            pay.push(s);
+          }
         }
+        if (pay.length !== idx) continue;
+        const slot = state.merchantRow[idx]!;
+        const bonusVal = bagValue(slot.spices);
+        const cardQuality =
+          slot.card.kind === 'trade'
+            ? (slot.card.receive ? bagValue(slot.card.receive) : 0) -
+              (slot.card.give ? bagValue(slot.card.give) : 0) +
+              2
+            : slot.card.kind === 'upgrade'
+              ? (slot.card.upgradeSteps ?? 2) * 1.4
+              : slot.card.produce
+                ? bagValue(slot.card.produce) * 1.1
+                : 1;
+        const acquireScore =
+          cardQuality + bonusVal * 1.8 + (idx === 0 ? 3.5 : 0) - idx * 2.4 - (deckCount >= 5 ? 3 : 0);
+        moves.push({
+          action: { type: 'ACQUIRE_MERCHANT', rowIndex: idx, paymentSpices: pay },
+          score: acquireScore,
+        });
       }
     }
 
-    // 3. Play an affordable card from hand
-    for (const card of player.hand) {
-      if (card.kind === 'produce') {
-        return { type: 'PLAY_MERCHANT', cardId: card.id };
-      }
-      if (card.kind === 'trade' && card.give && canAfford(player.caravan, card.give, 1)) {
-        return { type: 'PLAY_MERCHANT', cardId: card.id, repeat: 1 };
-      }
-      if (card.kind === 'upgrade') {
-        const steps: SpiceType[] = [];
-        const copy = { ...player.caravan };
-        const maxSteps = card.upgradeSteps ?? 2;
-        for (let i = 0; i < maxSteps; i++) {
-          const candidate = (['yellow', 'red', 'green'] as SpiceType[]).find((s) => copy[s] > 0);
-          if (!candidate) break;
-          copy[candidate] -= 1;
-          const next = nextSpiceTier(candidate)!;
-          copy[next] += 1;
-          steps.push(candidate);
-        }
-        if (steps.length > 0) {
-          return { type: 'PLAY_MERCHANT', cardId: card.id, upgradeSteps: steps };
-        }
-      }
-    }
-
-    // 4. Rest if discard non-empty, else acquire slot 0
+    // 4. Score REST when discard is meaningful
     if (player.discard.length > 0) {
-      return { type: 'REST' };
+      const bestHandScore = moves.length > 0 ? Math.max(...moves.map((m) => m.score)) : -Infinity;
+      const discardHasGood = player.discard.some((c) => {
+        if (c.kind === 'produce') return true;
+        if (c.kind === 'trade' && c.give) return canAfford(player.caravan, c.give, 1);
+        return c.kind === 'upgrade' && player.caravan.yellow + player.caravan.red + player.caravan.green > 0;
+      });
+      const restScore =
+        player.discard.length * 1.8 +
+        (player.hand.length <= 1 ? 6 : 0) +
+        (discardHasGood && bestHandScore < 4 ? 5 : 0) -
+        (player.hand.length >= 4 ? 4 : 0);
+      moves.push({ action: { type: 'REST' }, score: restScore });
     }
+
+    if (moves.length > 0) {
+      moves.sort((a, b) => b.score - a.score);
+      if (difficulty === 'chill' && moves.length >= 2 && rng.next() < 0.3) {
+        return moves[1]!.action;
+      }
+      return moves[0]!.action;
+    }
+
+    if (player.discard.length > 0) return { type: 'REST' };
     if (state.merchantRow.length > 0) {
       return { type: 'ACQUIRE_MERCHANT', rowIndex: 0, paymentSpices: [] };
     }

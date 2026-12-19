@@ -2,6 +2,7 @@ import {
   drawFromDeck,
   nextIndex,
   rankScores,
+  type BotDifficulty,
   type GameDefinition,
   type GameScore,
   type PlayerSeat,
@@ -589,40 +590,81 @@ export const jungoGame: GameDefinition<JungoState, JungoAction, JungoView, Jungo
     );
   },
 
-  botAction(state: JungoState, playerId: string): JungoAction | null {
+  botAction(
+    state: JungoState,
+    playerId: string,
+    rng: SeededRNG,
+    difficulty: BotDifficulty = 'tactical',
+  ): JungoAction | null {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
+
+    const maxContiguousRun = (cards: readonly JungoCard[]): number => {
+      let best = 0;
+      for (let i = 0; i < cards.length; i++) {
+        for (const v of cards[i]!.values) {
+          let j = i;
+          while (j + 1 < cards.length && cards[j + 1]!.values.includes(v)) j++;
+          best = Math.max(best, j - i + 1);
+        }
+      }
+      return best;
+    };
 
     if (state.phase === 'ROUND_END') {
       return { type: 'START_NEXT_ROUND' };
     }
     if (state.phase === 'RESOLVE_BEATEN') {
       const beaten = state.pendingBeaten ?? [];
-      if (beaten.length === 1 && player.hand.length >= 4) {
+      if (beaten.length === 1 && player.hand.length >= 3) {
         const card = beaten[0]!;
-        const matchIdx = player.hand.findIndex((c) =>
-          c.values.some((v) => card.values.includes(v)),
-        );
-        if (matchIdx >= 0) {
-          return { type: 'TAKE_BEATEN', insertPositions: [matchIdx] };
+        const baseRun = maxContiguousRun(player.hand);
+        let bestPos = -1;
+        let bestRun = baseRun;
+        let bestVal = 0;
+        for (let i = 0; i <= player.hand.length; i++) {
+          const temp = player.hand.slice();
+          temp.splice(i, 0, card);
+          for (const val of card.values) {
+            let s = i;
+            while (s > 0 && temp[s - 1]!.values.includes(val)) s--;
+            let e = i;
+            while (e + 1 < temp.length && temp[e + 1]!.values.includes(val)) e++;
+            const run = e - s + 1;
+            if (run > bestRun || (run === bestRun && val > bestVal && run >= 2)) {
+              bestRun = run;
+              bestPos = i;
+              bestVal = val;
+            }
+          }
+        }
+        if (bestPos >= 0 && (bestRun >= 3 || (bestRun >= 2 && bestVal >= 6))) {
+          return { type: 'TAKE_BEATEN', insertPositions: [bestPos] };
         }
       }
       return { type: 'DISCARD_BEATEN' };
     }
     if (state.phase === 'RESOLVE_DRAWN') {
       const drawn = state.drawnCard!;
+      type JungoMove = { action: JungoAction; score: number };
+      const jungoMoves: JungoMove[] = [];
+
+      // Direct single-card play from draw
       for (const val of drawn.values) {
         if (canBeatTable(1, val, state.table)) {
-          return {
-            type: 'PLAY_JUNGO',
-            insertDrawnAt: -1,
-            startIndex: 0,
-            endIndex: 0,
-            declaredValue: val,
-          };
+          jungoMoves.push({
+            action: {
+              type: 'PLAY_JUNGO',
+              insertDrawnAt: -1,
+              startIndex: 0,
+              endIndex: 0,
+              declaredValue: val,
+            },
+            score: 10 - val * 0.5,
+          });
         }
       }
-      // Try inserting drawn adjacent to matching card for an immediate JUNGO!
+      // Inserting drawn card to complete an immediate contiguous combo!
       for (let i = 0; i <= player.hand.length; i++) {
         const temp = player.hand.slice();
         temp.splice(i, 0, drawn);
@@ -631,31 +673,49 @@ export const jungoGame: GameDefinition<JungoState, JungoAction, JungoView, Jungo
           while (s > 0 && temp[s - 1]!.values.includes(val)) s--;
           let e = i;
           while (e + 1 < temp.length && temp[e + 1]!.values.includes(val)) e++;
-          if (canBeatTable(e - s + 1, val, state.table)) {
-            return {
-              type: 'PLAY_JUNGO',
-              insertDrawnAt: i,
-              startIndex: s,
-              endIndex: e,
-              declaredValue: val,
-            };
+          const len = e - s + 1;
+          if (canBeatTable(len, val, state.table)) {
+            jungoMoves.push({
+              action: {
+                type: 'PLAY_JUNGO',
+                insertDrawnAt: i,
+                startIndex: s,
+                endIndex: e,
+                declaredValue: val,
+              },
+              score: len * 12 - val * 0.5 + (len === temp.length ? 1000 : 0),
+            });
           }
         }
       }
-      // Insert next to a matching card when hand still has room to build sets
-      if (player.hand.length >= 3) {
-        const matchIdx = player.hand.findIndex((c) =>
-          c.values.some((v) => drawn.values.includes(v)),
-        );
-        if (matchIdx >= 0) {
-          return { type: 'INSERT_DRAWN', index: matchIdx };
+      if (jungoMoves.length > 0) {
+        jungoMoves.sort((a, b) => b.score - a.score);
+        return jungoMoves[0]!.action;
+      }
+
+      // Otherwise insert if it improves our max contiguous run & hand has room
+      if (player.hand.length >= 2) {
+        const baseRun = maxContiguousRun(player.hand);
+        let bestIdx = -1;
+        let bestRun = baseRun;
+        for (let i = 0; i <= player.hand.length; i++) {
+          const temp = player.hand.slice();
+          temp.splice(i, 0, drawn);
+          const run = maxContiguousRun(temp);
+          if (run > bestRun) {
+            bestRun = run;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx >= 0) {
+          return { type: 'INSERT_DRAWN', index: bestIdx };
         }
       }
       return { type: 'DISCARD_DRAWN' };
     }
 
-    // Find best legal contiguous combo (winning move first, else larger count, lower value)
-    let best: { startIndex: number; endIndex: number; declaredValue: number } | null = null;
+    // Score every legal contiguous combo (winning move first, else merges + shedding + low values)
+    const combos: Array<{ action: JungoAction; score: number }> = [];
     for (let s = 0; s < player.hand.length; s++) {
       for (const val of player.hand[s]!.values) {
         let e = s;
@@ -663,23 +723,42 @@ export const jungoGame: GameDefinition<JungoState, JungoAction, JungoView, Jungo
           e++;
         }
         const len = e - s + 1;
-        if (canBeatTable(len, val, state.table)) {
-          if (len === player.hand.length) {
-            return { type: 'PLAY_COMBO', startIndex: s, endIndex: e, declaredValue: val };
-          }
-          if (
-            !best ||
-            len > best.endIndex - best.startIndex + 1 ||
-            (len === best.endIndex - best.startIndex + 1 && val < best.declaredValue)
-          ) {
-            best = { startIndex: s, endIndex: e, declaredValue: val };
+        if (!canBeatTable(len, val, state.table)) continue;
+        if (len === player.hand.length) {
+          return { type: 'PLAY_COMBO', startIndex: s, endIndex: e, declaredValue: val };
+        }
+
+        // Check if removing [s..e] stitches neighbors together into a matching pair/run!
+        let mergeBonus = 0;
+        if (s > 0 && e + 1 < player.hand.length) {
+          const left = player.hand[s - 1]!;
+          const right = player.hand[e + 1]!;
+          if (left.values.some((v) => right.values.includes(v))) {
+            mergeBonus = 15;
           }
         }
+
+        // Slight penalty if playing a sub-slice splits an existing larger run on either side
+        const splitsLeft = s > 0 && player.hand[s - 1]!.values.includes(val);
+        const splitsRight = e + 1 < player.hand.length && player.hand[e + 1]!.values.includes(val);
+        const splitPenalty = (splitsLeft || splitsRight) ? 8 : 0;
+
+        // Avoid breaking an adjacent pair inside our hand when playing a dual card
+        let score = len * 10 + mergeBonus - val * 1.2 - splitPenalty;
+        if (player.hand.length - len === 1) score += 6;
+        combos.push({
+          action: { type: 'PLAY_COMBO', startIndex: s, endIndex: e, declaredValue: val },
+          score,
+        });
       }
     }
 
-    if (best) {
-      return { type: 'PLAY_COMBO', ...best };
+    if (combos.length > 0) {
+      combos.sort((a, b) => b.score - a.score);
+      if (difficulty === 'chill' && combos.length >= 2 && rng.next() < 0.25) {
+        return combos[1]!.action;
+      }
+      return combos[0]!.action;
     }
 
     if (state.deck.length > 0 || state.discard.length > 0) {
