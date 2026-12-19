@@ -31,8 +31,27 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
 
+  mobile-ui:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-mobile-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:mobile
+
   deploy:
-    needs: verify
+    needs: [verify, mobile-ui]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     concurrency:

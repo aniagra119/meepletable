@@ -8,8 +8,10 @@ This guide documents the live **AWS EC2 + DuckDNS + Caddy 2 (Auto-TLS) + GitHub 
 
 ```mermaid
 flowchart LR
-    DEV["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 93 tests)"]
+    DEV["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 96 tests)"]
+    DEV --> MOBILE["GitHub Actions: mobile-ui<br/>(Playwright 375x812 Chromium)"]
     VERIFY -->|"main push or<br/>workflow_dispatch"| BACKUP["SSH (Strict Host Key)<br/>Hot sqlite3 .backup +<br/>docker tag :previous"]
+    MOBILE -->|"main push or<br/>workflow_dispatch"| BACKUP
     BACKUP --> STREAM["Stream HEAD via git archive<br/>to /opt/meepletable/app"]
     STREAM --> COMPOSE["AWS EC2 Docker Compose<br/>(Fastify 5 + WS + EBS SQLite WAL)"]
     COMPOSE --> CADDY["Caddy 2 Auto-TLS (Let's Encrypt)<br/>+ DuckDNS (rollnight.duckdns.org)"]
@@ -90,14 +92,17 @@ Certificates and Caddy state persist in named Docker volumes (`caddy_data`, `cad
 
 ## 5. GitHub Actions CI/CD (`.github/workflows/ci.yml`)
 
-Every pull request and push to `main` runs the `verify` job:
-- `pnpm install --frozen-lockfile`
-- `pnpm build`
-- `pnpm typecheck`
-- `pnpm lint` (Biome)
-- `pnpm test` (**93** automated tests across engine, games, and server/WS E2E)
+Every pull request and push to `main` runs two parallel jobs:
+- **`verify`:**
+  - `pnpm install --frozen-lockfile`
+  - `pnpm build`
+  - `pnpm typecheck`
+  - `pnpm lint` (Biome)
+  - `pnpm test` (**96** Vitest tests: `4` engine + `70` games + `22` server/WS E2E)
+- **`mobile-ui`:**
+  - `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm exec playwright install --with-deps chromium`, and `pnpm test:mobile` (`375×812` mobile Chromium smoke & 3D card containment checks)
 
-On pushes to `main` and manual `workflow_dispatch` triggers, the `deploy` job runs serialized under `concurrency.group: deploy-production` (`cancel-in-progress: false`) against the `production` GitHub Environment.
+On pushes to `main` and manual `workflow_dispatch` triggers, once **both** `verify` and `mobile-ui` pass, the `deploy` job runs serialized under `concurrency.group: deploy-production` (`cancel-in-progress: false`) against the `production` GitHub Environment. On `SIGTERM`, the container broadcasts `server_restarting` over WebSockets and runs `PRAGMA wal_checkpoint(PASSIVE)` before exit; idempotent `ALTER TABLE` schema migrations upgrade existing EBS SQLite databases automatically on boot. Runtime telemetry is available at `GET /api/metrics`.
 
 ### Required Repository Secrets & Variables
 

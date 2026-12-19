@@ -9,3 +9,6 @@ data/*.sqlite-shm
 .env
 .env.local
 coverage
+test-results/
+playwright-report/
+blob-report/

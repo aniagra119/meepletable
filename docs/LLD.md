@@ -70,8 +70,8 @@ Because `RoomManager` guards every action through `withLock(roomCode, ...)`, sim
   - `ForbiddenError` → `403 FORBIDDEN`
   - `NotFoundError` → `404 NOT_FOUND`
   - `ConflictError` → `409 CONFLICT` (e.g., duplicate avatar/color in a room, game already started, table full, stale optimistic version)
-- **`services/roomManager.ts`**: Lobby/seat CRUD (including per-room unique avatar & color enforcement), action dispatch, undo, rematch, and chat validation.
-- **`services/botScheduler.ts`**: Manages per-room bot timers, sync bot stepping for deterministic tests (`botDelayMs: 0`), cancellation on undo, and clean shutdown via `clearAll()`.
+- **`services/roomManager.ts`**: Lobby/seat CRUD (including per-room unique avatar & color enforcement), action dispatch, undo, rematch, switch-game keep-crew (retaining non-kicked humans + Tonight's Crown standings), vote-out to bot (`castKickVote`/`cancelKickVote`), self step-out, host bot stand-in, seat reclaim, and host transfer / offline host claim.
+- **`services/botScheduler.ts`**: Manages per-room bot timers, sync bot stepping for deterministic tests (`botDelayMs: 0`), `chill` (≥1100ms paced, softer picks) vs `tactical` bot difficulty, Tonight's Crown `sessionStandings` updates on game completion, cancellation on undo/rematch/switch-game, and clean shutdown via `clearAll()`.
 - **`services/webhookNotifier.ts`**: Opt-in async turn notification hook (`ALLOW_WEBHOOKS=1`) with strict SSRF validation (HTTPS-only, blocks credentials, localhost, `.local`/`.internal`, IPv6 literals, and RFC1918/link-local/loopback IPv4 ranges).
 
 ---
@@ -113,16 +113,21 @@ All permissions are enforced server-side (`403 ForbiddenError` or game rule reje
 
 | Action | Authorized Actor | Enforcement Point |
 | :--- | :--- | :--- |
-| `addBot`, `updateSettings` (incl. `allowUndo`), `startGame`, `rematch` | **Host only** (`room.hostId === requesterId`) | `RoomManager` (`403 ForbiddenError`) |
+| `addBot`, `updateSettings` (incl. `allowUndo`, `botDifficulty`), `startGame`, `rematch`, `switchGame`, `setBotStandIn` | **Host only** (`room.hostId === requesterId`) | `RoomManager` (`403 ForbiddenError`) |
 | `removePlayer` | **Host** (any seat) or **self** (leave lobby) | `RoomManager` (`403 ForbiddenError`) |
-| `dispatchAction` | **Active player(s) only** (`activePlayerIds.includes(playerId)`) | `GameRunner.dispatch()` |
+| `stepOutToBot` | **Self only** (active seated human hands seat to a bot) | `RoomManager` (`403 ForbiddenError`) |
+| `reclaimSeat` | **Original human seat owner** (reclaims their own bot-replaced seat) | `RoomManager` (`403 ForbiddenError`) |
+| `castKickVote` / `cancelKickVote` | **Eligible seated humans** (majority quorum `floor(eligible / 2) + 1`, with 2-player online abuse guard preventing kicking an online opponent) | `RoomManager` (`403`/`409`) |
+| `transferHost` | **Current host**, or **any seated human** claiming host when the current host is offline | `RoomManager` (`403 ForbiddenError`) |
+| `dispatchAction` | **Active non-bot player(s) only** (`activePlayerIds.includes(playerId)` and `!seat.isBot`) | `RoomManager` + `GameRunner.dispatch()` |
 | `undoAction` | **Last mover only** (`last.actorId === requesterId`), when `allowUndo` is enabled and no hidden info was revealed | `GameRunner.undo()` |
 | `NEXT_ROUND` / `START_NEXT_ROUND` | **Designated round-controller per game** (Decrypto: Round Master / seat 0; Dixit: Storyteller; Skull King: Round Starter; Jungo: current `turnIndex` player) | Per-game `validateAction()` |
 | Spectators (`viewerId === null`) | **Read-only** sanitized public view (`maskState(state, null)`) | `WsHub` + REST routes |
 
 ### Bot Cancellation & Conflict-Safe Profile Sync
 
-- **Bot timer safety:** `undoAction()` and `rematch()` explicitly call `this.bots.cancel(room.code)` inside `withLock()` before rewinding or re-initializing state so a stale bot tick never lands on the new state.
+- **Bot timer safety:** `undoAction()`, `rematch()`, and `switchGame()` explicitly call `this.bots.cancel(room.code)` inside `withLock()` before rewinding or re-initializing state so a stale bot tick never lands on the new state.
+- **Disconnect recovery & vote-out:** Seated humans can self step-out (`POST /api/rooms/:code/step-out`), hosts can assign a bot stand-in (`POST /api/rooms/:code/stand-in`), displaced players can reclaim their seat anytime (`POST /api/rooms/:code/reclaim`), and tables can vote out AFK/disconnected players (`POST`/`DELETE /api/rooms/:code/vote-kick`) with majority quorum and a 2-player online abuse guard. Offline hosts can be transferred/claimed via `POST /api/rooms/:code/host`, and bot-controlled seats are explicitly blocked from human `dispatchAction` calls.
 - **Conflict-safe lobby sync:** `PATCH /api/guest/me` updates only the `guests` table first, then calls `RoomManager.syncGuestProfile()` which re-reads each `'lobby'` room inside `withLock()` and applies avatar/color updates only if they do not collide with another seated player.
 
 ### Single-Node Design Choice & Horizontal Scaling Path
@@ -141,9 +146,11 @@ Randomness flows strictly through `SeededRNG` (Mulberry32). `GameRunner` snapsho
 
 ## 7. Persistence, Production Hardening & Caching
 
-- **SQLite (`node:sqlite`, `WAL` mode, `busy_timeout = 5000`):** Tables for `guests` (SHA-256 token hash + 6-char recovery PIN), `rooms`, `room_players`, `action_log`, and `chat_messages`. Every room mutation and its corresponding `action_log` append/replace commit atomically inside a single `BEGIN IMMEDIATE` transaction guarded by a DB-level optimistic `version` compare-and-swap (`WHERE code = ? AND version = ?`).
+- **SQLite (`node:sqlite`, `WAL` mode, `busy_timeout = 5000`):** Tables for `guests` (SHA-256 token hash + 6-char recovery PIN), `rooms` (including `bot_difficulty`, `kick_vote_json`, `session_standings_json`), `room_players` (including `bot_takeover`, `kicked`, `original_name`), `action_log`, and `chat_messages`. Schema upgrades run via idempotent `PRAGMA table_info` + `ALTER TABLE ADD COLUMN` migrations on boot for zero-downtime upgrades. Every room mutation and its corresponding `action_log` append/replace commit atomically inside a single `BEGIN IMMEDIATE` transaction guarded by a DB-level optimistic `version` compare-and-swap (`WHERE code = ? AND version = ?`).
 - **TTL & FIFO Janitor (`Repository.pruneData`):** Runs on boot and every 6 hours while protecting rooms with active WebSocket connections. Removes expired lobbies/finished/inactive rooms, enforces a FIFO room cap, and prunes orphaned guests.
-- **WebSocket Liveness, Limits & Proxy IP Hygiene (`WsHub`):** Tracks `isAlive` per socket across 25s `ping`/`pong` heartbeats and terminates unresponsive half-open connections so `MAX_TOTAL_SOCKETS` (`120`) cannot leak. Enforces `16 KB` max message payload, `16` sockets per IP, and per-socket sliding-window throttling (`40` msgs / 10s). `extractClientIp` and Fastify's `trustProxy` predicate (`hop === 0 && isTrustedProxyAddress(address)`) trust only a single loopback/RFC1918 proxy hop (rightmost `X-Forwarded-For`), preventing spoofed leftmost headers from bypassing rate limits.
+- **WebSocket Auth, Liveness, Social Events & Proxy IP Hygiene (`WsHub`):** Guest tokens authenticate via a **first-frame `{ type: 'auth', token }` message** (never in the WS query string, keeping tokens out of proxy/access logs). Tracks `isAlive` per socket across 25s `ping`/`pong` heartbeats and terminates unresponsive half-open connections so `MAX_TOTAL_SOCKETS` (`120`) cannot leak. Enforces `16 KB` max message payload, `16` sockets per IP, and per-socket sliding-window throttling (`40` msgs / 10s). Ephemeral WS `reaction` (allowlist, `1.5s` per-socket cooldown) and `nudge` (active-player check, `25s` per-room cooldown) events broadcast without touching SQLite. `extractClientIp` and Fastify's `trustProxy` predicate (`hop === 0 && isTrustedProxyAddress(address)`) trust only a single loopback/RFC1918 proxy hop (rightmost `X-Forwarded-For`), preventing spoofed leftmost headers from bypassing rate limits.
+- **Graceful Shutdown, Observability & Security Headers:** On `SIGTERM`/close, Fastify broadcasts `server_restarting` to all connected clients, runs `PRAGMA wal_checkpoint(PASSIVE)`, and closes the rate limiter cleanly. Strict CORS allows no-origin, `localhost`, and `PUBLIC_BASE_URL`, paired with a `Content-Security-Policy` header and lightweight `GET /api/metrics` (`uptimeSec`, `activeRooms`, `connectedSockets`, `activeLocks`, `gamesCount`).
+- **Mobile Reconnect & Resync (`useRoomSocket.ts`):** Uses jittered exponential reconnect backoff, `visibilitychange` + `online` probe/reconnect triggers for mobile tab switches, and automatic `api.getRoom` state resync on WS `CONFLICT` errors.
 - **Usage & Cost Guards:** Per-IP sliding-window HTTP rate limits (`guest`, `rooms`, `api`, `media`), optional `ROOM_CREATE_PASSCODE`, 64 KB REST body limit, WebSocket payload cap (`16 KB`), per-IP/total socket caps, and per-socket message throttling.
 - **Static Headers & Client Caching:** `fastify-static` sets `immutable` 1-year caching for hashed `/assets/*`, 30-day `stale-while-revalidate` for `/art/*` & `/sfx/*`, and `no-cache` for `index.html` & `sw.js`, backed by lazy-loaded game bundles and image `loading="lazy" decoding="async"`.
 - **Async Hook:** Live-only mode is presented in the UI to keep game nights focused; backend `mode: 'async'`, `turn_timeout_hours`, and `webhook_url` remain available behind `ALLOW_WEBHOOKS=1` for future Discord/Slack reminders.
@@ -154,7 +161,8 @@ Randomness flows strictly through `SeededRNG` (Mulberry32). `GameRunner` snapsho
 
 - **Semantic `@theme` tokens** (`apps/web/src/index.css`): Shared Gallery Slate & Warm Linen palette (`--color-obsidian`, `--color-surface`, `--color-surface-elevated`, `--color-ink`, `--color-champagne`, `--color-linen`, `--color-hairline`).
 - **Shared UI primitives** (`apps/web/src/components/ui/`): Reusable `Modal`, `CardLightbox` (with `Escape` and backdrop dismiss), and `PlayerBadge` components consumed across shared chrome and individual game boards.
-- **Code Splitting:** Each game board is lazily imported via `React.lazy` in `apps/web/src/games/registry.ts`, keeping the initial lobby payload lightweight.
+- **Code Splitting & Phase Banner Adapter:** Each game board is lazily imported via `React.lazy` in `apps/web/src/games/registry.ts`, keeping the initial lobby payload lightweight. Turn/phase banners are decoupled from `GameShell.tsx` via `apps/web/src/games/phaseBanner.ts` (`resolveGamePhaseBanner`), keeping shared chrome agnostic of individual game phase strings.
+- **Mobile CI Gate (`e2e/mobile-smoke.spec.ts`):** Playwright tests a real `375×812` Chromium viewport on every PR/push (parallel `mobile-ui` CI job), verifying guest onboarding, 1-click Solo Bots launches across Skull King, Century: Spice Road, Wingspan, and Classic Art, zero uncaught `pageerror`s, no horizontal overflow (`scrollWidth <= 376`), and strict 3D card back containment inside `.card-3d-scene`.
 
 ---
 

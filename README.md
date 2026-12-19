@@ -32,11 +32,12 @@ No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table li
 
 - **Zero-Friction Onboarding:** Open an invite link → type a display name + pick an avatar/color (uniquely enforced per room across lobby, bots, start, and rematch) → sit at the table immediately. Sessions persist via bearer token + a 6-character **Recovery PIN**.
 - **1-Click Solo Bots & Real-Time Tables:**
-  - **Live WebSocket Sync:** 25s client/server keepalive heartbeats, live presence indicators, table & private-team chat, reversible **Undo** (automatically locked once hidden information is revealed), and instant **Rematch**.
-  - **1-Click Solo Bots:** Jump into any of the 8 games immediately with automated bot seats (`BotScheduler`), configurable table options, and SQLite state persistence.
-- **Mobile-First PWA:** Designed from 375px phone screens up (`viewport-fit=cover`, thumb-zone controls, swipeable rows, tabbed Wingspan mats, installable via `manifest.json`) with a unified **Gallery Slate & Warm Linen** design system using Tailwind v4 `@theme` tokens and shared `Modal`/`CardLightbox`/`PlayerBadge` primitives.
-- **8 Complete Playable Games:** Server-enforced rules validation, strict per-player hidden-information masking, bots for solo play or filling seats, curated `.webp` card/board assets, `.mp3` foley audio cues, and **93** automated tests (`4` engine + `70` game rules/contracts + `19` server/WebSocket E2E).
-- **Concurrency, Hardening & Performance:** Atomic `BEGIN IMMEDIATE` room+log SQLite WAL transactions with DB-level optimistic `version` CAS, idle-evicting per-room mutexes (`withLock`), simultaneous-phase version reconciliation, single-read `createBroadcastProjector` WS fan-out, `isAlive` dead-socket reaping, single-hop proxy IP trust (`isTrustedProxyAddress`), conflict-safe lobby profile sync, server-enforced role-scoped authorization (host / last-mover / round-controller — see [docs/LLD.md](docs/LLD.md)), typed `AppError` hierarchy (`400`/`401`/`403`/`404`/`409`), SSRF-guarded `WebhookNotifier`, TTL/FIFO janitor protecting active WebSocket rooms, per-IP HTTP & WS rate limiting, lazy-loaded board chunks, Service Worker caching, and Biome linting in CI.
+  - **Live WebSocket Sync & Social Play:** First-frame WS `auth` (no query-string token leakage), 25s client/server keepalive heartbeats, jittered mobile reconnect (`visibilitychange` + `online`) with automatic `409` resync, floating quick **Reactions**, **Turn Nudge** (with cooldown), table & private-team chat, reversible **Undo** (automatically locked once hidden information is revealed), **Shareable Scoreboard**, **Switch Game (Keep Crew)** with **Tonight's Crown** multi-game standings, and instant **Rematch**.
+  - **Disconnect Recovery & Vote-Out:** Friends can **vote out** AFK/disconnected players to a bot (majority quorum + 2-player online abuse guard), **step out** to a bot themselves, assign a **host bot stand-in**, **reclaim** their seat on return, or **claim host** if the host goes offline.
+  - **1-Click Solo Bots:** Jump into any of the 8 games immediately with configurable **`chill` / `tactical` bot difficulty** (`BotScheduler`), table options, and SQLite state persistence.
+- **Mobile-First PWA:** Designed from 375px phone screens up (`viewport-fit=cover`, thumb-zone controls, swipeable rows, tabbed Wingspan mats, installable via `manifest.json`) with a unified **Gallery Slate & Warm Linen** design system using Tailwind v4 `@theme` tokens, decoupled `phaseBanner.ts` game chrome adapter, and shared `Modal`/`CardLightbox`/`PlayerBadge` primitives.
+- **8 Complete Playable Games:** Server-enforced rules validation, strict per-player hidden-information masking, bots for solo play or filling seats, curated `.webp` card/board assets, `.mp3` foley audio cues, and **96** Vitest tests (`4` engine + `70` game rules/contracts + `22` server/WebSocket E2E) plus a **Playwright `375×812` mobile CI smoke gate**.
+- **Concurrency, Hardening & Performance:** Atomic `BEGIN IMMEDIATE` room+log SQLite WAL transactions with DB-level optimistic `version` CAS and idempotent boot migrations, idle-evicting per-room mutexes (`withLock`), simultaneous-phase version reconciliation, first-frame WS auth, strict CORS/CSP, graceful `SIGTERM` shutdown (`server_restarting` + WAL checkpoint), `GET /api/metrics`, single-read `createBroadcastProjector` WS fan-out, `isAlive` dead-socket reaping, single-hop proxy IP trust (`isTrustedProxyAddress`), conflict-safe lobby profile sync, server-enforced role-scoped authorization (host / last-mover / round-controller / quorum — see [docs/LLD.md](docs/LLD.md)), typed `AppError` hierarchy (`400`/`401`/`403`/`404`/`409`), SSRF-guarded `WebhookNotifier`, TTL/FIFO janitor protecting active WebSocket rooms, per-IP HTTP & WS rate limiting, lazy-loaded board chunks, Service Worker caching, and Biome linting in CI.
 
 ---
 
@@ -113,6 +114,7 @@ NODE_ENV=production PORT=4318 DB_PATH=./data/meepletable.sqlite pnpm start
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm test:mobile
 ```
 
 ---
@@ -123,8 +125,10 @@ See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** for the full production runbook
 
 ```mermaid
 flowchart LR
-    PUSH["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 93 tests)"]
+    PUSH["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 96 tests)"]
+    PUSH --> MOBILE["GitHub Actions: mobile-ui<br/>(Playwright 375x812 Chromium)"]
     VERIFY -->|"main / workflow_dispatch"| BACKUP["SSH + Hot SQLite .backup<br/>& Tag :previous Image"]
+    MOBILE -->|"main / workflow_dispatch"| BACKUP
     BACKUP --> DEPLOY["AWS EC2 Docker Compose<br/>(Fastify 5 + WS + EBS SQLite)"]
     DEPLOY --> CADDY["Caddy 2 Auto-TLS + DuckDNS<br/>(rollnight.duckdns.org)"]
     CADDY --> HEALTH["GET /api/health<br/>(ok:true, gamesCount:8)"]
@@ -172,8 +176,8 @@ Uses [deploy/docker-compose.aws.yml](deploy/docker-compose.aws.yml) + Caddy (`de
 
 ### 6. CI/CD & Auto-Deploy (GitHub Actions)
 
-- **Pull Requests & Pushes to `main`:** `.github/workflows/ci.yml` runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, and all **93** workspace tests (`verify` job).
-- **Auto-Deploy (`main` + manual `workflow_dispatch`):** After `verify` passes, the `deploy` job automatically snapshots a hot SQLite backup (`pre-deploy-<sha>.sqlite` in `/opt/meepletable/backups`), tags the previous Docker image for rollback, streams `HEAD` over SSH into `/opt/meepletable/app`, rebuilds the stack, verifies `GET /api/health` (`"ok":true` & `"gamesCount":8`), and automatically rolls back if health checks fail. Deployment URL is configured via the repository variable `DEPLOY_URL`.
+- **Pull Requests & Pushes to `main`:** `.github/workflows/ci.yml` runs two parallel gates — `verify` (`pnpm build`, `pnpm typecheck`, `pnpm lint`, and all **96** Vitest tests) and `mobile-ui` (**Playwright `375×812` Chromium** smoke & 3D card containment checks).
+- **Auto-Deploy (`main` + manual `workflow_dispatch`):** After both `verify` and `mobile-ui` pass, the `deploy` job automatically snapshots a hot SQLite backup (`pre-deploy-<sha>.sqlite` in `/opt/meepletable/backups`), tags the previous Docker image for rollback, streams `HEAD` over SSH into `/opt/meepletable/app`, rebuilds the stack, verifies `GET /api/health` (`"ok":true` & `"gamesCount":8`), and automatically rolls back if health checks fail. Runtime metrics are exposed at `GET /api/metrics`. Deployment URL is configured via the repository variable `DEPLOY_URL`.
 - **Automated Maintenance:** `.github/dependabot.yml` checks `npm` and `github-actions` updates weekly, while `/etc/cron.d/meepletable-backup` (daily) and `/etc/cron.d/meepletable-docker-prune` (weekly) back up SQLite and prune stale Docker images on EC2.
 
 ### 7. Self-Hosted Docker / Docker Compose

@@ -16,12 +16,14 @@
     "build": "pnpm --filter @meepletable/engine build && pnpm --filter @meepletable/games build && pnpm --filter @meepletable/server build && pnpm --filter @meepletable/web build",
     "start": "node apps/server/dist/index.js",
     "test": "pnpm --filter @meepletable/engine test && pnpm --filter @meepletable/games test && pnpm --filter @meepletable/server test",
+    "test:mobile": "playwright test",
     "typecheck": "pnpm -r typecheck",
     "lint": "biome lint packages apps",
     "clean": "pnpm -r clean"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.1",
     "typescript": "^5.8.2",
     "vitest": "^3.1.1"
   }
