@@ -369,16 +369,16 @@ export function FarawayRegionCard({
         {/* BACK: Reverse-Scoring Field-Guide Analysis */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-2xl bg-[#16181d] text-zinc-200 border border-white/[0.16] p-2.5 flex flex-col justify-between shadow-xl cursor-pointer overflow-hidden"
+          className="card-3d-back rounded-2xl bg-[#16181d] text-zinc-200 border border-white/[0.16] p-2.5 flex flex-col shadow-xl cursor-pointer overflow-hidden"
         >
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between border-b border-white/[0.10] pb-1">
-              <span className="font-mono font-bold text-xs text-[#d4b982]">
-                Region #{card.duration}
-              </span>
-              <span className="text-[10px] capitalize text-zinc-400 font-medium">{card.biome}</span>
-            </div>
+          <div className="flex items-center justify-between border-b border-white/[0.10] pb-1 shrink-0">
+            <span className="font-mono font-bold text-xs text-[#d4b982]">
+              Region #{card.duration}
+            </span>
+            <span className="text-[10px] capitalize text-zinc-400 font-medium">{card.biome}</span>
+          </div>
 
+          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll space-y-1 py-1 pr-0.5">
             <div className="text-[10.5px] font-semibold text-zinc-100 leading-snug">{card.quest.label}</div>
 
             {hasPrereq && (
@@ -395,7 +395,7 @@ export function FarawayRegionCard({
             )}
           </div>
 
-          <div className="flex items-center justify-between text-[9px] text-zinc-500 pt-1 border-t border-white/[0.08]">
+          <div className="flex items-center justify-between text-[9px] text-zinc-500 pt-1 border-t border-white/[0.08] shrink-0">
             <span>{card.night ? 'Night' : 'Day'}{card.clue ? ' · +1 Clue' : ''}</span>
             <span className="font-semibold text-[#d4b982]">Front ↻</span>
           </div>

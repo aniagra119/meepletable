@@ -487,18 +487,18 @@ export function WingspanBirdCard({
         {/* BACK: Field-guide reference & eligibility hints */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-2xl bg-[#1c1b18] text-[#f5f1e8] border border-[#b9a58c]/60 p-2.5 flex flex-col justify-between shadow-xl cursor-pointer overflow-hidden"
+          className="card-3d-back rounded-2xl bg-[#1c1b18] text-[#f5f1e8] border border-[#b9a58c]/60 p-2.5 flex flex-col shadow-xl cursor-pointer overflow-hidden"
         >
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-1 border-b border-white/[0.12] pb-1">
-              <span className="font-display font-bold text-[11px] text-[#e6d2a2] truncate">
-                {card.name}
-              </span>
-              <span className="font-mono text-[10px] font-bold text-[#d4b982] shrink-0">
-                {card.points} VP
-              </span>
-            </div>
+          <div className="flex items-center justify-between gap-1 border-b border-white/[0.12] pb-1 shrink-0">
+            <span className="font-display font-bold text-[11px] text-[#e6d2a2] truncate">
+              {card.name}
+            </span>
+            <span className="font-mono text-[10px] font-bold text-[#d4b982] shrink-0">
+              {card.points} VP
+            </span>
+          </div>
 
+          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll space-y-1.5 py-1 pr-0.5">
             <div className="text-[10px] leading-snug text-zinc-200">
               <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-bold block">
                 {pStyle?.label ?? 'Passive Bird'}
@@ -536,12 +536,12 @@ export function WingspanBirdCard({
             )}
           </div>
 
-          <div className="flex items-center justify-between text-[9px] text-zinc-400 pt-1 border-t border-white/[0.10]">
-            <span>{card.nest} nest · max {card.eggLimit} eggs · {card.wingspanCm}cm</span>
+          <div className="flex items-center justify-between text-[9px] text-zinc-400 pt-1 border-t border-white/[0.10] shrink-0">
+            <span className="truncate">{card.nest} nest · max {card.eggLimit} eggs · {card.wingspanCm}cm</span>
             <button
               type="button"
               onClick={handleFlip}
-              className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-zinc-200 font-semibold cursor-pointer"
+              className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-zinc-200 font-semibold cursor-pointer shrink-0 ml-1"
             >
               Front ↻
             </button>
@@ -675,17 +675,15 @@ export function PlacedBirdSlot({
         {/* BACK */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-xl bg-[#1c1b18] text-[#f5f1e8] border border-[#b9a58c]/60 p-2 flex flex-col justify-between cursor-pointer shadow-lg"
+          className="card-3d-back rounded-xl bg-[#1c1b18] text-[#f5f1e8] border border-[#b9a58c]/60 p-2 flex flex-col overflow-hidden cursor-pointer shadow-lg"
         >
-          <div className="space-y-1">
-            <div className="font-display font-bold text-[10px] text-[#e6d2a2] truncate">
-              {placed.card.name}
-            </div>
-            <p className="text-[9px] leading-snug text-zinc-200 line-clamp-3">
-              {placed.card.powerText}
-            </p>
+          <div className="font-display font-bold text-[10px] text-[#e6d2a2] truncate shrink-0">
+            {placed.card.name}
           </div>
-          <div className="flex items-center justify-between text-[8.5px] font-mono text-zinc-400 border-t border-white/[0.10] pt-1">
+          <p className="flex-1 min-h-0 overflow-y-auto card-back-scroll py-0.5 pr-0.5 text-[9px] leading-snug text-zinc-200">
+            {placed.card.powerText}
+          </p>
+          <div className="flex items-center justify-between text-[8.5px] font-mono text-zinc-400 border-t border-white/[0.10] pt-1 shrink-0">
             <span>E:{placed.eggs}/{placed.card.eggLimit} C:{placed.cachedFood} T:{placed.tuckedCards}</span>
             <span className="font-sans font-bold text-zinc-200">↻</span>
           </div>

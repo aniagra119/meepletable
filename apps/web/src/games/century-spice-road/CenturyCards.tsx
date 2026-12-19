@@ -383,9 +383,9 @@ export function PointCardTile({
               type="button"
               aria-label={`Flip ${card.points} VP card back`}
               onClick={() => setFlipped(false)}
-              className="w-full h-full rounded-2xl bg-[#f5f1e8] border border-black/15 text-[#1c1a17] p-2.5 flex flex-col justify-between text-left shadow-xl cursor-pointer"
+              className="w-full h-full rounded-2xl bg-[#f5f1e8] border border-black/15 text-[#1c1a17] p-2.5 flex flex-col overflow-hidden text-left shadow-xl cursor-pointer"
             >
-              <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center justify-between gap-1 shrink-0">
                 <span className="font-display font-bold text-base text-[#1c1a17] leading-none">
                   {card.points} VP
                 </span>
@@ -394,13 +394,13 @@ export function PointCardTile({
                 </span>
               </div>
 
-              {bonusCoin && (
-                <div className="text-[10px] font-semibold text-stone-800 bg-stone-200/80 border border-stone-300 rounded-lg px-1.5 py-0.5">
-                  +{bonusCoin.type === 'gold' ? '3 Gold' : '1 Silver'} VP Bonus
-                </div>
-              )}
+              <div className="flex-1 min-h-0 w-full overflow-y-auto card-back-scroll py-1 flex flex-col justify-center gap-1">
+                {bonusCoin && (
+                  <div className="text-[10px] font-semibold text-stone-800 bg-stone-200/80 border border-stone-300 rounded-lg px-1.5 py-0.5 shrink-0">
+                    +{bonusCoin.type === 'gold' ? '3 Gold' : '1 Silver'} VP Bonus
+                  </div>
+                )}
 
-              <div className="space-y-1 my-auto">
                 {missingTotal === 0 ? (
                   <div className="rounded-lg bg-emerald-700/12 border border-emerald-700/25 px-2 py-1 text-[11px] font-bold text-emerald-900">
                     ✓ Ready to claim
@@ -415,7 +415,7 @@ export function PointCardTile({
                 )}
               </div>
 
-              <div className="text-[9px] text-stone-500 font-medium text-center border-t border-black/10 pt-1">
+              <div className="text-[9px] text-stone-500 font-medium text-center border-t border-black/10 pt-1 shrink-0">
                 Tap to flip front
               </div>
             </button>
@@ -689,9 +689,9 @@ export function MerchantCardTile({
             type="button"
             aria-label={`Flip ${card.label} card back`}
             onClick={() => setFlipped(false)}
-            className="w-full h-full rounded-2xl bg-[#f5f1e8] border border-black/15 text-[#1c1a17] p-2.5 flex flex-col justify-between text-left shadow-xl cursor-pointer"
+            className="w-full h-full rounded-2xl bg-[#f5f1e8] border border-black/15 text-[#1c1a17] p-2.5 flex flex-col overflow-hidden text-left shadow-xl cursor-pointer"
           >
-            <div className="flex items-center justify-between gap-1">
+            <div className="flex items-center justify-between gap-1 shrink-0">
               <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-200 text-stone-700">
                 {card.kind}
               </span>
@@ -700,7 +700,7 @@ export function MerchantCardTile({
               </span>
             </div>
 
-            <div className="space-y-1 my-auto text-[11px] leading-snug">
+            <div className="flex-1 min-h-0 w-full overflow-y-auto card-back-scroll py-1 space-y-1 text-[11px] leading-snug">
               {card.kind === 'produce' && card.produce && (
                 <>
                   <div className="font-bold text-stone-900">
@@ -755,7 +755,7 @@ export function MerchantCardTile({
               )}
             </div>
 
-            <div className="text-[9px] text-stone-500 font-medium text-center border-t border-black/10 pt-1">
+            <div className="text-[9px] text-stone-500 font-medium text-center border-t border-black/10 pt-1 shrink-0">
               Tap to flip front
             </div>
           </button>

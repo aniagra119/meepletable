@@ -173,10 +173,10 @@ function getCardRuleSummary(card: SkullCard): {
   if (card.kind === 'skull_king') {
     return {
       title: 'The Skull King',
-      tier: 'Apex Captain (+30 / Pirate)',
+      tier: 'Apex Captain (+30/Pirate)',
       rules: [
-        'Defeats all suits, Trump & Pirates (+30 bonus per Pirate caught).',
-        'Weakness: Lured and captured by any Mermaid (+40 to Mermaid!).',
+        'Beats all suits, Trump & Pirates (+30 each).',
+        'Captured by any Mermaid (+40 to Mermaid).',
         'Play anytime — ignores led suit.',
       ],
     };
@@ -184,10 +184,10 @@ function getCardRuleSummary(card: SkullCard): {
   if (card.kind === 'pirate') {
     return {
       title: card.label,
-      tier: 'Pirate (+20 / Mermaid)',
+      tier: 'Pirate (+20/Mermaid)',
       rules: [
-        'Beats all numbered cards (including Jolly Roger Trump) & Mermaids.',
-        'First Pirate played beats later Pirates.',
+        'Beats all suits, Trump & Mermaids.',
+        'First Pirate played wins ties.',
         'Loses to the Skull King.',
       ],
     };
@@ -195,21 +195,21 @@ function getCardRuleSummary(card: SkullCard): {
   if (card.kind === 'mermaid') {
     return {
       title: card.label,
-      tier: 'Siren (+40 vs Skull King)',
+      tier: 'Siren (+40 vs SK)',
       rules: [
-        'Beats all numbered cards & captures Skull King (+40 bonus!).',
+        'Beats suits & captures Skull King (+40).',
         'Loses to Pirates.',
-        'First Mermaid played beats a second Mermaid.',
+        'First Mermaid played wins ties.',
       ],
     };
   }
   if (card.kind === 'tigress') {
     return {
       title: 'Tigress (Scary Mary)',
-      tier: 'Dual Choice: Pirate OR Escape',
+      tier: 'Dual: Pirate OR Escape',
       rules: [
-        'Play as a Pirate to raid the trick & beat Mermaids/suits.',
-        'Play as an Escape to dodge winning a trick.',
+        'As Pirate: beats Mermaids & suits.',
+        'As Escape: dodges winning the trick.',
       ],
     };
   }
@@ -218,9 +218,9 @@ function getCardRuleSummary(card: SkullCard): {
       title: 'White Flag Escape',
       tier: 'Dodge Trick (Value 0)',
       rules: [
-        'Always playable regardless of led suit.',
-        'Loses to every numbered & character card.',
-        'If ALL players play Escape, the FIRST Escape wins!',
+        'Play anytime — ignores led suit.',
+        'Loses to all number & character cards.',
+        'All Escapes: first Escape played wins.',
       ],
     };
   }
@@ -232,13 +232,13 @@ function getCardRuleSummary(card: SkullCard): {
       tier: card.suit === 'jolly_roger' ? 'Black Trump Suit' : `${m.name} Suit`,
       rules: [
         card.suit === 'jolly_roger'
-          ? 'Beats Parrot, Treasure & Sea Map unless trumped by characters.'
-          : 'Must follow led suit if holding that suit.',
+          ? 'Beats Parrot, Treasure & Sea Map.'
+          : 'Follow led suit if holding it.',
         is14
           ? card.suit === 'jolly_roger'
-            ? 'Black 14 Trophy: trick winner scores +20 bonus (if bid hit)!'
-            : 'Suit 14 Trophy: trick winner scores +10 bonus (if bid hit)!'
-          : 'Characters (Pirate, Mermaid, Skull King) & Escapes can always be played.',
+            ? 'Black 14: +20 bonus if bid hit.'
+            : 'Suit 14: +10 bonus if bid hit.'
+          : 'Characters & Escapes ignore led suit.',
       ],
     };
   }
@@ -536,17 +536,19 @@ export function SkullCardTile({
         {/* BACK FACE (Tactical Hierarchy & Bonus Cheat Sheet) */}
         <div
           onClick={() => setFlipped(false)}
-          className="card-3d-face card-3d-back rounded-xl border border-white/[0.16] bg-[#16181d] p-2 flex flex-col justify-between shadow-xl cursor-pointer"
+          className="card-3d-face card-3d-back rounded-xl border border-white/[0.16] bg-[#16181d] p-2 flex flex-col overflow-hidden shadow-xl cursor-pointer"
         >
-          <div>
-            <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4b982] truncate">
-                {summary.title}
-              </span>
-              <RotateCw className="w-3 h-3 text-zinc-400 shrink-0" />
+          <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1 shrink-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4b982] truncate">
+              {summary.title}
+            </span>
+            <RotateCw className="w-3 h-3 text-zinc-400 shrink-0" />
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll py-1 pr-0.5">
+            <div className="text-[8.5px] font-semibold text-[#c97b84] leading-tight">
+              {summary.tier}
             </div>
-            <div className="mt-1 text-[9px] font-semibold text-[#c97b84]">{summary.tier}</div>
-            <ul className="mt-1.5 space-y-1 text-[9px] leading-snug text-zinc-300">
+            <ul className="mt-1 space-y-1 text-[8.5px] leading-snug text-zinc-300">
               {summary.rules.map((r, i) => (
                 <li key={i} className="flex gap-1">
                   <span className="text-[#d4b982] shrink-0">•</span>
@@ -555,7 +557,7 @@ export function SkullCardTile({
               ))}
             </ul>
           </div>
-          <div className="text-[8px] text-center uppercase tracking-widest text-zinc-500 border-t border-white/[0.08] pt-1">
+          <div className="text-[7.5px] text-center uppercase tracking-widest text-zinc-500 border-t border-white/[0.08] pt-1 shrink-0">
             Tap to return
           </div>
         </div>

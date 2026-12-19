@@ -570,40 +570,38 @@ export function MuseumArtworkCard({
         {/* BACK: Curator Catalog Card Counting Intel */}
         <div
           onClick={handleFlip}
-          className="card-3d-back rounded-xl bg-[#16171b] text-zinc-100 border border-white/[0.12] p-3 flex flex-col justify-between shadow-xl cursor-pointer overflow-hidden"
+          className="card-3d-back rounded-xl bg-[#16171b] text-zinc-100 border border-white/[0.12] p-3 flex flex-col shadow-xl cursor-pointer overflow-hidden"
         >
-          <div className="space-y-2">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
-              <span className="inline-flex items-center gap-1.5 font-display font-semibold text-[11px] text-zinc-100 truncate">
-                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: meta.hex }} />
-                {meta.name}
-              </span>
-              <span className="font-mono text-[9.5px] text-zinc-400">11+ / 2−</span>
-            </div>
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5 shrink-0">
+            <span className="inline-flex items-center gap-1.5 font-display font-semibold text-[11px] text-zinc-100 truncate">
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: meta.hex }} />
+              {meta.name}
+            </span>
+            <span className="font-mono text-[9.5px] text-zinc-400 shrink-0">11+ / 2−</span>
+          </div>
 
-            <div className="space-y-1.5 text-[10px]">
-              <div className="flex justify-between">
-                <span className="text-zinc-400">In Gallery</span>
-                <span className="font-mono font-medium text-emerald-300">
-                  +{exhibitedPos} / −{exhibitedNeg}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-400">In Your Hand</span>
-                <span className="font-mono font-medium text-zinc-100">
-                  +{handPos} / −{handNeg}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-white/[0.07] pt-1.5">
-                <span className="text-zinc-400">Unseen (+{hiddenCount})</span>
-                <span className="font-mono font-medium text-[#d4b982]">
-                  {unseenPos}+ / {unseenNeg}−
-                </span>
-              </div>
+          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll py-2 space-y-1.5 text-[10px]">
+            <div className="flex justify-between">
+              <span className="text-zinc-400">In Gallery</span>
+              <span className="font-mono font-medium text-emerald-300">
+                +{exhibitedPos} / −{exhibitedNeg}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-400">In Your Hand</span>
+              <span className="font-mono font-medium text-zinc-100">
+                +{handPos} / −{handNeg}
+              </span>
+            </div>
+            <div className="flex justify-between border-t border-white/[0.07] pt-1.5">
+              <span className="text-zinc-400">Unseen (+{hiddenCount})</span>
+              <span className="font-mono font-medium text-[#d4b982]">
+                {unseenPos}+ / {unseenNeg}−
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[9px] text-zinc-500 pt-1.5 border-t border-white/[0.07]">
+          <div className="flex items-center justify-between text-[9px] text-zinc-500 pt-1.5 border-t border-white/[0.07] shrink-0">
             <span>Net min is 0</span>
             <span className="text-zinc-300 inline-flex items-center gap-1">
               Front <RotateCw className="w-2.5 h-2.5" />

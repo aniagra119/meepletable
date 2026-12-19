@@ -143,31 +143,29 @@ export function DixitCardArt({
         {/* BACK FACE: Storyteller & Voting Scoring Guide */}
         <div
           onClick={() => setFlipped(false)}
-          className="card-3d-face card-3d-back rounded-2xl border border-white/[0.16] bg-[#16181d] p-2.5 flex flex-col justify-between overflow-hidden shadow-xl cursor-pointer"
+          className="card-3d-face card-3d-back rounded-2xl border border-white/[0.16] bg-[#16181d] p-2.5 flex flex-col overflow-hidden shadow-xl cursor-pointer"
         >
-          <div className="min-h-0">
-            <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4b982] flex items-center gap-1 truncate">
-                <Sparkles className="w-3 h-3 shrink-0" />
-                Dixit Rules
-              </span>
-              <RotateCw className="w-3 h-3 text-zinc-400 shrink-0" />
-            </div>
-            <ul className="mt-1.5 space-y-1 text-[9.5px] leading-snug text-zinc-300">
-              <li>
-                • <strong className="text-[#e6d2a2]">Sweet Spot (+3):</strong> Storyteller &amp;
-                right guessers score +3 when SOME find it.
-              </li>
-              <li>
-                • <strong className="text-[#e8c6ca]">All / None (0):</strong> Too easy or vague gives
-                Storyteller 0 &amp; others +2.
-              </li>
-              <li>
-                • <strong className="text-[#c2dce8]">Decoy (+1):</strong> Earn +1 per vote your decoy
-                lures!
-              </li>
-            </ul>
+          <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1 shrink-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4b982] flex items-center gap-1 truncate">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              Dixit Rules
+            </span>
+            <RotateCw className="w-3 h-3 text-zinc-400 shrink-0" />
           </div>
+          <ul className="flex-1 min-h-0 overflow-y-auto card-back-scroll py-1 pr-0.5 space-y-1 text-[9.5px] leading-snug text-zinc-300">
+            <li>
+              • <strong className="text-[#e6d2a2]">Sweet Spot (+3):</strong> Storyteller &amp;
+              right guessers score +3 when SOME find it.
+            </li>
+            <li>
+              • <strong className="text-[#e8c6ca]">All / None (0):</strong> Too easy or vague gives
+              Storyteller 0 &amp; others +2.
+            </li>
+            <li>
+              • <strong className="text-[#c2dce8]">Decoy (+1):</strong> Earn +1 per vote your decoy
+              lures!
+            </li>
+          </ul>
           <div className="text-[8.5px] text-center uppercase tracking-widest text-zinc-500 border-t border-white/[0.08] pt-1 shrink-0">
             Tap to return
           </div>

@@ -194,7 +194,7 @@ export function KeywordVisorCard({
            loading="lazy" decoding="async"/>
           <div className="absolute inset-0 bg-[#141519]/88" />
 
-          <div className="relative z-10 flex items-center justify-between text-[10px]">
+          <div className="relative z-10 flex items-center justify-between text-[10px] shrink-0">
             <span className="font-mono font-semibold text-[#d4b982] flex items-center gap-1">
               <Lock className="w-3 h-3" />
               {shielded ? `KEY #${index + 1} SHIELDED` : `KEY #${index + 1} HISTORY`}
@@ -202,7 +202,7 @@ export function KeywordVisorCard({
             {shielded ? <Eye className="w-3.5 h-3.5 text-zinc-300" /> : <EyeOff className="w-3.5 h-3.5 text-zinc-300" />}
           </div>
 
-          <div className="relative z-10 flex-1 flex items-center justify-center text-center px-1">
+          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto card-back-scroll py-0.5 flex items-center justify-center text-center px-1">
             {shielded ? (
               <span className="font-mono text-[11px] font-semibold tracking-widest text-[#d9a0a8] uppercase">
                 Top Secret — Tap to Peek

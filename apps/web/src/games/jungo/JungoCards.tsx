@@ -237,24 +237,22 @@ export function JungoCardTile({
         {/* BACK FACE */}
         <div
           onClick={() => setFlipped(false)}
-          className="card-3d-face card-3d-back rounded-xl border border-white/[0.16] bg-[#16181d] p-1.5 flex flex-col justify-between overflow-hidden shadow-xl cursor-pointer"
+          className="card-3d-face card-3d-back rounded-xl border border-white/[0.16] bg-[#16181d] p-1.5 flex flex-col overflow-hidden shadow-xl cursor-pointer"
         >
-          <div className="min-h-0">
-            <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-0.5">
-              <span className="text-[9px] font-bold uppercase text-[#d4b982] truncate">
-                {isDual ? `Dual ${card.values[0]}/${card.values[1]}` : `${tier.creature} ${primaryVal}`}
-              </span>
-              <RotateCw className="w-2.5 h-2.5 text-zinc-400 shrink-0" />
-            </div>
-            <ul className="mt-1 space-y-1 text-[8.5px] leading-tight text-zinc-300">
-              <li>
-                • {isDual
-                  ? `Play as ${card.values[0]} or ${card.values[1]} in combos.`
-                  : `Pair adjacent ${primaryVal}s to beat sets.`}
-              </li>
-              <li>• Tuck drawn/beaten cards to bridge.</li>
-            </ul>
+          <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-0.5 shrink-0">
+            <span className="text-[9px] font-bold uppercase text-[#d4b982] truncate">
+              {isDual ? `Dual ${card.values[0]}/${card.values[1]}` : `${tier.creature} ${primaryVal}`}
+            </span>
+            <RotateCw className="w-2.5 h-2.5 text-zinc-400 shrink-0" />
           </div>
+          <ul className="flex-1 min-h-0 overflow-y-auto card-back-scroll py-0.5 pr-0.5 space-y-1 text-[8.5px] leading-tight text-zinc-300">
+            <li>
+              • {isDual
+                ? `Play as ${card.values[0]} or ${card.values[1]} in combos.`
+                : `Pair adjacent ${primaryVal}s to beat sets.`}
+            </li>
+            <li>• Tuck drawn/beaten cards to bridge.</li>
+          </ul>
           <div className="text-[8px] text-center uppercase tracking-wider text-zinc-500 border-t border-white/[0.08] pt-0.5 shrink-0">
             Tap to return
           </div>
