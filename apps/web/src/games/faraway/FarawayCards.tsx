@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { FarawayBiomeIcon, FarawayWonderIcon } from '../../components/GameIcons';
+import {
+  FARAWAY_BIOME_META,
+  FarawayBiomeIcon,
+  FarawaySpecialIcon,
+  FarawayWonderIcon,
+} from '../../components/GameIcons';
 import { playScoreFlip } from '../../lib/sound';
 
 export type Biome = 'red' | 'green' | 'blue' | 'yellow';
@@ -196,14 +201,109 @@ function getSanctuaryArtUrl(sanctuary: SanctuaryCard): string {
   return `/art/faraway/regions/shrine-${idx}.webp`;
 }
 
-export function WondersBadge({ w }: { w: { stone?: number; chimera?: number; thistle?: number } }) {
+export function WondersBadge({
+  w,
+  showLabel = false,
+  compact = false,
+}: {
+  w: { stone?: number; chimera?: number; thistle?: number };
+  showLabel?: boolean;
+  compact?: boolean;
+}) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <FarawayWonderIcon wonder="stone" count={w.stone ?? 0} />
-      <FarawayWonderIcon wonder="chimera" count={w.chimera ?? 0} />
-      <FarawayWonderIcon wonder="thistle" count={w.thistle ?? 0} />
+      <FarawayWonderIcon wonder="stone" count={w.stone ?? 0} showLabel={showLabel} compact={compact} />
+      <FarawayWonderIcon wonder="chimera" count={w.chimera ?? 0} showLabel={showLabel} compact={compact} />
+      <FarawayWonderIcon wonder="thistle" count={w.thistle ?? 0} showLabel={showLabel} compact={compact} />
     </span>
   );
+}
+
+export function FarawayQuestBadge({
+  quest,
+  compact = false,
+  inverse = false,
+}: {
+  quest: QuestRule;
+  compact?: boolean;
+  inverse?: boolean;
+}) {
+  const baseText = inverse ? 'text-zinc-100' : 'text-[#1c1a17]';
+  const mutedText = inverse ? 'text-zinc-400' : 'text-stone-500';
+  const fontSize = compact ? 'text-[10px]' : 'text-[10.5px]';
+
+  switch (quest.type) {
+    case 'none':
+      return (
+        <span className={`inline-flex items-center ${fontSize} font-medium italic ${mutedText}`}>
+          No quest · fast travel
+        </span>
+      );
+    case 'flat':
+      return (
+        <span className={`inline-flex items-center gap-1 ${fontSize} font-extrabold ${baseText}`}>
+          <span className="font-mono">+{quest.points}</span>
+          <span>Fame</span>
+        </span>
+      );
+    case 'per_wonder':
+      return (
+        <span className={`inline-flex flex-wrap items-center gap-1 ${fontSize} font-bold leading-tight ${baseText}`}>
+          <span className="font-mono font-extrabold">+{quest.points}</span>
+          <span className={`${mutedText} font-semibold text-[9px]`}>per</span>
+          <FarawayWonderIcon wonder={quest.wonder} showLabel compact />
+        </span>
+      );
+    case 'per_biome':
+      return (
+        <span className={`inline-flex flex-wrap items-center gap-1 ${fontSize} font-bold leading-tight ${baseText}`}>
+          <span className="font-mono font-extrabold">+{quest.points}</span>
+          <span className={`${mutedText} font-semibold text-[9px]`}>per</span>
+          <FarawayBiomeIcon biome={quest.biome} showLabel compact />
+        </span>
+      );
+    case 'per_biomes_any':
+      return (
+        <span className={`inline-flex flex-wrap items-center gap-0.5 ${fontSize} font-bold leading-tight ${baseText}`}>
+          <span className="font-mono font-extrabold mr-0.5">+{quest.points}</span>
+          <span className={`${mutedText} font-semibold text-[9px] mr-0.5`}>per</span>
+          {quest.biomes.map((b, i) => (
+            <React.Fragment key={b}>
+              {i > 0 && <span className={`${mutedText} font-bold text-[9px] px-0.5`}>/</span>}
+              <FarawayBiomeIcon biome={b} showLabel compact />
+            </React.Fragment>
+          ))}
+        </span>
+      );
+    case 'per_night':
+      return (
+        <span className={`inline-flex flex-wrap items-center gap-1 ${fontSize} font-bold leading-tight ${baseText}`}>
+          <span className="font-mono font-extrabold">+{quest.points}</span>
+          <span className={`${mutedText} font-semibold text-[9px]`}>per</span>
+          <FarawaySpecialIcon kind="night" showLabel compact />
+        </span>
+      );
+    case 'per_clue':
+      return (
+        <span className={`inline-flex flex-wrap items-center gap-1 ${fontSize} font-bold leading-tight ${baseText}`}>
+          <span className="font-mono font-extrabold">+{quest.points}</span>
+          <span className={`${mutedText} font-semibold text-[9px]`}>per</span>
+          <FarawaySpecialIcon kind="clue" showLabel compact />
+        </span>
+      );
+    case 'per_all_four_biomes':
+      return (
+        <span className={`inline-flex flex-wrap items-center gap-0.5 ${fontSize} font-bold leading-tight ${baseText}`}>
+          <span className="font-mono font-extrabold mr-0.5">+{quest.points}</span>
+          <span className={`${mutedText} font-semibold text-[9px] mr-0.5`}>per</span>
+          <FarawayBiomeIcon biome="red" compact />
+          <FarawayBiomeIcon biome="green" compact />
+          <FarawayBiomeIcon biome="blue" compact />
+          <FarawayBiomeIcon biome="yellow" compact />
+          <span className="text-[9px] font-bold ml-0.5">set</span>
+        </span>
+      );
+  }
 }
 
 export function FarawayRegionCard({
@@ -214,6 +314,7 @@ export function FarawayRegionCard({
   sanctuaryHint,
   actionLabel,
   reverseStep,
+  livePreviewStep,
   reverseHintNote,
   compact,
   className = '',
@@ -225,6 +326,7 @@ export function FarawayRegionCard({
   sanctuaryHint?: boolean;
   actionLabel?: string;
   reverseStep?: ReverseScoreStep;
+  livePreviewStep?: ReverseScoreStep;
   reverseHintNote?: string;
   compact?: boolean;
   className?: string;
@@ -235,6 +337,9 @@ export function FarawayRegionCard({
       (card.prerequisites.chimera ?? 0) +
       (card.prerequisites.thistle ?? 0) >
     0;
+  const hasAnyWonder =
+    (card.wonders.stone ?? 0) + (card.wonders.chimera ?? 0) + (card.wonders.thistle ?? 0) > 0;
+  const statusStep = reverseStep ?? livePreviewStep;
 
   const handleFlip = (e: React.SyntheticEvent) => {
     e.preventDefault();
@@ -246,7 +351,7 @@ export function FarawayRegionCard({
   return (
     <div
       onContextMenu={handleFlip}
-      className={`card-3d-scene relative ${compact ? 'h-[164px]' : 'h-[186px]'} select-none ${
+      className={`card-3d-scene relative ${compact ? 'h-[176px]' : 'h-[200px]'} select-none ${
         highlighted && !disabled ? 'hand-card-lift' : ''
       } ${className}`}
     >
@@ -266,45 +371,35 @@ export function FarawayRegionCard({
             className="w-full h-full text-left flex flex-col justify-between overflow-hidden disabled:opacity-80 cursor-pointer disabled:cursor-default focus:outline-none"
           >
             {/* Scenic Biome Art Window */}
-            <div className={`relative ${compact ? 'h-[84px]' : 'h-[98px]'} w-full overflow-hidden shrink-0`}>
+            <div className={`relative ${compact ? 'h-[78px]' : 'h-[90px]'} w-full overflow-hidden shrink-0`}>
               <img
                 src={getRegionArtUrl(card) || BIOME_ART[card.biome]}
-                alt={`${card.biome} region`}
+                alt={`${FARAWAY_BIOME_META[card.biome].full} region`}
                 loading="lazy"
                 className="w-full h-full object-cover object-center"
-               decoding="async"/>
+                decoding="async"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/30" />
 
               {/* Top row: Duration seal + biome/night/clue */}
               <div className="absolute top-1.5 left-1.5 right-1.5 flex items-start justify-between gap-1">
-                <span className="w-7 h-7 rounded-full bg-[#f5f1e8] text-[#1c1a17] border border-black/15 font-mono font-bold text-xs flex items-center justify-center shadow-md shrink-0">
+                <span
+                  title={`Duration #${card.duration} (lower drafts first; higher than previous earns a Sanctuary on Rd 2–8)`}
+                  className="w-7 h-7 rounded-full bg-[#f5f1e8] text-[#1c1a17] border border-black/15 font-mono font-bold text-xs flex items-center justify-center shadow-md shrink-0"
+                >
                   {card.duration}
                 </span>
-                <div className="flex items-center gap-1">
-                  {card.night && (
-                    <span
-                      title="Nighttime"
-                      className="w-5 h-5 rounded-full bg-[#16181d]/90 border border-white/20 flex items-center justify-center text-[10px]"
-                    >
-                      🌙
-                    </span>
-                  )}
-                  {card.clue && (
-                    <span
-                      title="Clue (+1 Sanctuary card drawn)"
-                      className="w-5 h-5 rounded-full bg-[#16181d]/90 border border-white/20 flex items-center justify-center text-[10px]"
-                    >
-                      🧭
-                    </span>
-                  )}
-                  <FarawayBiomeIcon biome={card.biome} />
+                <div className="flex items-center gap-0.5">
+                  {card.night && <FarawaySpecialIcon kind="night" compact />}
+                  {card.clue && <FarawaySpecialIcon kind="clue" compact />}
+                  <FarawayBiomeIcon biome={card.biome} compact />
                 </div>
               </div>
 
               {/* Bottom overlay inside landscape: Sanctuary bonus badge + Wonders */}
               <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-end justify-between gap-1">
                 <div className="flex items-center gap-1 flex-wrap">
-                  <WondersBadge w={card.wonders} />
+                  <WondersBadge w={card.wonders} compact />
                 </div>
                 {sanctuaryHint && (
                   <span className="px-1.5 py-0.5 rounded-md bg-[#f2ede2] text-[#121316] text-[9px] font-bold shadow shrink-0">
@@ -316,17 +411,31 @@ export function FarawayRegionCard({
 
             {/* Parchment Quest Footer */}
             <div className="flex-1 px-2 py-1.5 bg-[#f5f1e8] flex flex-col justify-between min-h-0 pr-6">
-              <div>
+              <div className="space-y-1 min-w-0">
                 {hasPrereq ? (
-                  <div className="text-[9.5px] text-stone-600 font-semibold flex items-center gap-1 flex-wrap leading-tight mb-0.5">
-                    <span>Req:</span>
-                    <WondersBadge w={card.prerequisites} />
+                  <div className="text-[9px] text-stone-700 font-semibold flex items-center gap-1 flex-wrap leading-tight">
+                    <span>Needs:</span>
+                    <WondersBadge w={card.prerequisites} compact />
+                    {statusStep && (
+                      <span
+                        title={
+                          statusStep.metPrerequisites
+                            ? 'Prerequisites met by cards to the right + Sanctuaries'
+                            : 'Missing Wonders to the right + Sanctuaries'
+                        }
+                        className={`font-black text-[10px] leading-none ${
+                          statusStep.metPrerequisites ? 'text-emerald-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {statusStep.metPrerequisites ? '✓' : '✗'}
+                      </span>
+                    )}
                   </div>
                 ) : (
-                  <div className="text-[9px] text-emerald-900 font-semibold mb-0.5">No prerequisites</div>
+                  <div className="text-[9px] text-emerald-800 font-semibold leading-none">No req</div>
                 )}
-                <div className="text-[11px] font-bold text-[#1c1a17] leading-tight line-clamp-2">
-                  {card.quest.label}
+                <div className="min-w-0">
+                  <FarawayQuestBadge quest={card.quest} compact={compact} />
                 </div>
               </div>
 
@@ -339,16 +448,24 @@ export function FarawayRegionCard({
                         : 'bg-rose-100 text-rose-900 border border-rose-300'
                     }`}
                   >
-                    {reverseStep.metPrerequisites ? `+${reverseStep.points} Fame` : '0 (Prereq ✗)'}
+                    {reverseStep.metPrerequisites ? `+${reverseStep.points} Fame` : '0 · Needs ✗'}
+                  </span>
+                ) : livePreviewStep ? (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
+                      livePreviewStep.metPrerequisites
+                        ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                        : 'bg-amber-100 text-amber-900 border border-amber-300'
+                    }`}
+                  >
+                    {livePreviewStep.metPrerequisites ? `Now: +${livePreviewStep.points}` : 'Needs ✗'}
                   </span>
                 ) : actionLabel ? (
                   <span className="text-[9.5px] font-bold uppercase tracking-wide text-stone-800">
                     {actionLabel}
                   </span>
                 ) : (
-                  <span className="text-[9px] text-stone-500 font-mono capitalize">
-                    {card.biome}
-                  </span>
+                  <FarawayBiomeIcon biome={card.biome} showLabel compact />
                 )}
               </div>
             </div>
@@ -358,7 +475,7 @@ export function FarawayRegionCard({
           <button
             type="button"
             onClick={handleFlip}
-            title="Flip card to inspect reverse-scoring hint"
+            title="Flip card for full symbol breakdown & reverse-scoring hint"
             aria-label={`Flip Region #${card.duration}`}
             className="absolute bottom-1 right-1 z-10 w-5 h-5 rounded-full bg-stone-900/10 hover:bg-stone-900/25 text-stone-700 flex items-center justify-center text-[10px] font-bold transition cursor-pointer"
           >
@@ -371,25 +488,45 @@ export function FarawayRegionCard({
           onClick={handleFlip}
           className="card-3d-back rounded-2xl bg-[#16181d] text-zinc-200 border border-white/[0.16] p-2.5 flex flex-col shadow-xl cursor-pointer overflow-hidden"
         >
-          <div className="flex items-center justify-between border-b border-white/[0.10] pb-1 shrink-0">
+          <div className="flex items-center justify-between gap-1 border-b border-white/[0.10] pb-1 shrink-0">
             <span className="font-mono font-bold text-xs text-[#d4b982]">
-              Region #{card.duration}
+              #{card.duration}
             </span>
-            <span className="text-[10px] capitalize text-zinc-400 font-medium">{card.biome}</span>
+            <FarawayBiomeIcon biome={card.biome} showLabel compact />
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll space-y-1 py-1 pr-0.5">
-            <div className="text-[10.5px] font-semibold text-zinc-100 leading-snug">{card.quest.label}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto card-back-scroll space-y-1.5 py-1.5 pr-0.5">
+            {(hasAnyWonder || card.night || card.clue) && (
+              <div className="space-y-0.5">
+                <div className="text-[8.5px] uppercase tracking-wider text-zinc-400 font-semibold">
+                  Provides
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <WondersBadge w={card.wonders} showLabel compact />
+                  {card.night && <FarawaySpecialIcon kind="night" showLabel compact />}
+                  {card.clue && <FarawaySpecialIcon kind="clue" showLabel compact />}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-0.5">
+              <div className="text-[8.5px] uppercase tracking-wider text-zinc-400 font-semibold">
+                Quest
+              </div>
+              <FarawayQuestBadge quest={card.quest} compact inverse />
+            </div>
 
             {hasPrereq && (
-              <div className="text-[9.5px] text-zinc-400 flex items-center gap-1 flex-wrap">
-                <span>Needs Right/Sanctuary:</span>
-                <WondersBadge w={card.prerequisites} />
+              <div className="space-y-0.5">
+                <div className="text-[8.5px] uppercase tracking-wider text-zinc-400 font-semibold">
+                  Needs (right + Sanc.)
+                </div>
+                <WondersBadge w={card.prerequisites} showLabel compact />
               </div>
             )}
 
             {reverseHintNote && (
-              <div className="rounded-lg bg-black/35 border border-white/[0.08] px-2 py-1 text-[9.5px] text-zinc-300 leading-snug">
+              <div className="rounded-lg bg-black/35 border border-white/[0.08] px-2 py-1 text-[9px] text-zinc-300 leading-snug">
                 {reverseHintNote}
               </div>
             )}
@@ -419,7 +556,7 @@ export function FarawaySanctuaryCard({
       type="button"
       disabled={!onClick || !selectable}
       onClick={onClick}
-      className={`min-w-[136px] shrink-0 rounded-2xl overflow-hidden border text-left flex flex-col justify-between bg-[#f5f1e8] text-[#1c1a17] shadow-md transition ${
+      className={`min-w-[146px] shrink-0 rounded-2xl overflow-hidden border text-left flex flex-col justify-between bg-[#f5f1e8] text-[#1c1a17] shadow-md transition ${
         selectable
           ? 'border-[#d4b982] ring-1 ring-[#f2ede2]/65 hover:-translate-y-0.5 cursor-pointer'
           : 'border-white/[0.16] cursor-default'
@@ -431,36 +568,31 @@ export function FarawaySanctuaryCard({
           alt="Alula Sanctuary"
           loading="lazy"
           className="w-full h-full object-cover object-center"
-         decoding="async"/>
+          decoding="async"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-        <div className="absolute top-1 left-1.5 right-1.5 flex items-center justify-between">
+        <div className="absolute top-1 left-1.5 right-1.5 flex items-center justify-between gap-1">
           {sanctuary.biome ? (
-            <FarawayBiomeIcon biome={sanctuary.biome} />
+            <FarawayBiomeIcon biome={sanctuary.biome} showLabel compact />
           ) : (
-            <span className="px-1.5 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] text-[9px] font-bold">
-              Shrine
+            <span className="px-1.5 py-0.5 rounded-md bg-stone-900/80 text-stone-100 border border-white/20 text-[9px] font-semibold">
+              No Biome
             </span>
           )}
-          <div className="flex items-center gap-0.5 text-[10px]">
-            {sanctuary.night && (
-              <span className="w-4 h-4 rounded-full bg-[#16181d]/90 flex items-center justify-center">🌙</span>
-            )}
-            {sanctuary.clue && (
-              <span className="w-4 h-4 rounded-full bg-[#16181d]/90 flex items-center justify-center">🧭</span>
-            )}
+          <div className="flex items-center gap-0.5">
+            {sanctuary.night && <FarawaySpecialIcon kind="night" compact />}
+            {sanctuary.clue && <FarawaySpecialIcon kind="clue" compact />}
           </div>
         </div>
         <div className="absolute bottom-1 left-1.5">
-          <WondersBadge w={sanctuary.wonders} />
+          <WondersBadge w={sanctuary.wonders} compact />
         </div>
       </div>
 
-      <div className="px-2 py-1.5 bg-[#f5f1e8]">
-        <div className="text-[11px] font-bold text-[#1c1a17] leading-tight">
-          {sanctuary.quest.label}
-        </div>
+      <div className="px-2 py-1.5 bg-[#f5f1e8] space-y-0.5">
+        <FarawayQuestBadge quest={sanctuary.quest} compact />
         {selectable && (
-          <div className="text-[9.5px] font-bold text-stone-700 uppercase mt-0.5">
+          <div className="text-[9.5px] font-bold text-stone-700 uppercase">
             Claim Sanctuary
           </div>
         )}

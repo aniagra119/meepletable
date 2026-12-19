@@ -448,20 +448,213 @@ export function NestIcon({ nest }: { nest: string }) {
   );
 }
 
-export function FarawayBiomeIcon({ biome }: { biome: 'red' | 'green' | 'blue' | 'yellow' }) {
-  const cfg = {
-    red: { bg: '#9f1239', shape: '▲', label: 'Volcanic Desert' },
-    green: { bg: '#065f46', shape: '●', label: 'Mystic Forest' },
-    blue: { bg: '#075985', shape: '◆', label: 'Riverlands' },
-    yellow: { bg: '#92400e', shape: '■', label: 'Golden Plains' },
-  }[biome];
+export type FarawayBiome = 'red' | 'green' | 'blue' | 'yellow';
+export type FarawayWonder = 'stone' | 'chimera' | 'thistle';
+
+export const FARAWAY_BIOME_META: Record<
+  FarawayBiome,
+  { short: string; full: string; bg: string; pillBg: string; border: string; iconColor: string; textClass: string }
+> = {
+  red: {
+    short: 'Red',
+    full: 'Red (Volcanic)',
+    bg: '#881337',
+    pillBg: 'rgba(136,19,55,0.16)',
+    border: '#fb7185',
+    iconColor: '#fecdd3',
+    textClass: 'text-rose-950',
+  },
+  green: {
+    short: 'Green',
+    full: 'Green (Forest)',
+    bg: '#065f46',
+    pillBg: 'rgba(6,95,70,0.16)',
+    border: '#34d399',
+    iconColor: '#a7f3d0',
+    textClass: 'text-emerald-950',
+  },
+  blue: {
+    short: 'Blue',
+    full: 'Blue (River)',
+    bg: '#075985',
+    pillBg: 'rgba(7,89,133,0.16)',
+    border: '#38bdf8',
+    iconColor: '#bae6fd',
+    textClass: 'text-sky-950',
+  },
+  yellow: {
+    short: 'Yellow',
+    full: 'Yellow (Plains)',
+    bg: '#92400e',
+    pillBg: 'rgba(146,64,14,0.16)',
+    border: '#fbbf24',
+    iconColor: '#fef08a',
+    textClass: 'text-amber-950',
+  },
+};
+
+export const FARAWAY_WONDER_META: Record<
+  FarawayWonder,
+  { short: string; full: string; badgeClass: string; chipClass: string; fill: string; stroke: string }
+> = {
+  stone: {
+    short: 'Stone',
+    full: 'Uddu Stone',
+    badgeClass: 'bg-slate-800/95 text-slate-100 border-slate-400/60',
+    chipClass: 'bg-slate-200/90 text-slate-900 border-slate-400/70',
+    fill: '#cbd5e1',
+    stroke: '#475569',
+  },
+  chimera: {
+    short: 'Chimera',
+    full: 'Golden Chimera',
+    badgeClass: 'bg-amber-900/95 text-amber-100 border-amber-400/70',
+    chipClass: 'bg-amber-100 text-amber-950 border-amber-500/60',
+    fill: '#fde047',
+    stroke: '#b45309',
+  },
+  thistle: {
+    short: 'Thistle',
+    full: 'Goldlog Thistle',
+    badgeClass: 'bg-pink-900/95 text-pink-100 border-pink-400/70',
+    chipClass: 'bg-pink-100 text-pink-950 border-pink-400/70',
+    fill: '#f9a8d4',
+    stroke: '#be185d',
+  },
+};
+
+function BiomeGlyph({ biome, size = 12 }: { biome: FarawayBiome; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      {biome === 'red' && (
+        <g>
+          <path d="M2 13 L6.5 5.5 L9.5 5.5 L14 13 Z" fill="#fda4af" stroke="#ffe4e6" strokeWidth="1" strokeLinejoin="round" />
+          <path d="M6.8 5.5 Q8 2 9.8 4 Q8.8 5 9.4 5.8 L6.6 5.8 Z" fill="#fde047" />
+        </g>
+      )}
+      {biome === 'green' && (
+        <g>
+          <polygon points="8,1.5 13,7 10.5,7 14,12 2,12 5.5,7 3,7" fill="#6ee7b7" stroke="#d1fae5" strokeWidth="0.9" strokeLinejoin="round" />
+          <rect x="7" y="12" width="2" height="2.8" fill="#fef3c7" rx="0.4" />
+        </g>
+      )}
+      {biome === 'blue' && (
+        <g fill="none" stroke="#bae6fd" strokeWidth="1.9" strokeLinecap="round">
+          <path d="M1.5 6 Q4.75 2.5 8 6 T14.5 6" />
+          <path d="M1.5 10.5 Q4.75 7 8 10.5 T14.5 10.5" stroke="#7dd3fc" />
+        </g>
+      )}
+      {biome === 'yellow' && (
+        <g>
+          <circle cx="8" cy="8" r="3.4" fill="#fef08a" stroke="#fde047" strokeWidth="0.8" />
+          <g stroke="#fde047" strokeWidth="1.4" strokeLinecap="round">
+            <line x1="8" y1="1.6" x2="8" y2="3.1" />
+            <line x1="8" y1="12.9" x2="8" y2="14.4" />
+            <line x1="1.6" y1="8" x2="3.1" y2="8" />
+            <line x1="12.9" y1="8" x2="14.4" y2="8" />
+            <line x1="3.4" y1="3.4" x2="4.5" y2="4.5" />
+            <line x1="11.5" y1="11.5" x2="12.6" y2="12.6" />
+            <line x1="12.6" y1="3.4" x2="11.5" y2="4.5" />
+            <line x1="4.5" y1="11.5" x2="3.4" y2="12.6" />
+          </g>
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function WonderGlyph({ wonder, size = 12 }: { wonder: FarawayWonder; size?: number }) {
+  const meta = FARAWAY_WONDER_META[wonder];
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      {wonder === 'stone' && (
+        <g>
+          <path
+            d="M4.2 14 L3.5 5.2 L8 1.5 L12.5 5.2 L11.8 14 Z"
+            fill={meta.fill}
+            stroke={meta.stroke}
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <line x1="6.3" y1="6.2" x2="9.7" y2="6.2" stroke={meta.stroke} strokeWidth="1.2" strokeLinecap="round" />
+          <line x1="5.8" y1="9" x2="10.2" y2="9" stroke={meta.stroke} strokeWidth="1.2" strokeLinecap="round" />
+          <line x1="7" y1="11.5" x2="9" y2="11.5" stroke={meta.stroke} strokeWidth="1.1" strokeLinecap="round" />
+        </g>
+      )}
+      {wonder === 'chimera' && (
+        <g>
+          <path d="M5 5.5 L2.5 2.5 L6.5 4.2 Z" fill={meta.fill} stroke={meta.stroke} strokeWidth="0.9" strokeLinejoin="round" />
+          <path d="M11 5.5 L13.5 2.5 L9.5 4.2 Z" fill={meta.fill} stroke={meta.stroke} strokeWidth="0.9" strokeLinejoin="round" />
+          <path
+            d="M4 6.5 Q8 3.8 12 6.5 L11.2 11.2 Q8 14.2 4.8 11.2 Z"
+            fill={meta.fill}
+            stroke={meta.stroke}
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+          <circle cx="6.4" cy="8.1" r="1" fill={meta.stroke} />
+          <circle cx="9.6" cy="8.1" r="1" fill={meta.stroke} />
+          <path d="M6.8 10.6 L8 11.5 L9.2 10.6" fill="none" stroke={meta.stroke} strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+      {wonder === 'thistle' && (
+        <g>
+          <path d="M8 14.5 L8 9" stroke="#86efac" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M8 12.2 L4.5 11.2 M8 12.2 L11.5 11.2" stroke="#86efac" strokeWidth="1.3" strokeLinecap="round" />
+          <path
+            d="M8 1.5 L9.4 4.2 L12.3 3.2 L10.8 5.9 L13.5 7.4 L10.6 8.4 L10.8 10.3 L8 9.2 L5.2 10.3 L5.4 8.4 L2.5 7.4 L5.2 5.9 L3.7 3.2 L6.6 4.2 Z"
+            fill={meta.fill}
+            stroke={meta.stroke}
+            strokeWidth="0.95"
+            strokeLinejoin="round"
+          />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export function FarawayBiomeIcon({
+  biome,
+  showLabel = false,
+  count,
+  compact = false,
+}: {
+  biome: FarawayBiome;
+  showLabel?: boolean;
+  count?: number;
+  compact?: boolean;
+}) {
+  const cfg = FARAWAY_BIOME_META[biome];
+  const glyphSize = compact ? 11 : 12;
+
+  if (!showLabel && count === undefined) {
+    return (
+      <span
+        role="img"
+        title={cfg.full}
+        aria-label={cfg.full}
+        style={{ backgroundColor: cfg.bg, borderColor: cfg.border }}
+        className={`inline-flex items-center justify-center rounded-md border shadow-sm shrink-0 ${
+          compact ? 'w-[18px] h-[18px]' : 'w-5 h-5'
+        }`}
+      >
+        <BiomeGlyph biome={biome} size={glyphSize} />
+      </span>
+    );
+  }
+
   return (
     <span
-      title={cfg.label}
-      style={{ backgroundColor: cfg.bg }}
-      className="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-black text-white border border-white/25"
+      title={count !== undefined ? `${count} ${cfg.full}` : cfg.full}
+      style={{ backgroundColor: cfg.bg, borderColor: cfg.border }}
+      className={`inline-flex items-center gap-1 rounded-md border text-white font-bold shadow-sm shrink-0 leading-none ${
+        compact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]'
+      }`}
     >
-      {cfg.shape}
+      <BiomeGlyph biome={biome} size={glyphSize} />
+      {showLabel && <span>{cfg.short}</span>}
+      {count !== undefined && <span className="font-mono">{count}</span>}
     </span>
   );
 }
@@ -469,27 +662,111 @@ export function FarawayBiomeIcon({ biome }: { biome: 'red' | 'green' | 'blue' | 
 export function FarawayWonderIcon({
   wonder,
   count,
+  showLabel = false,
+  showZero = false,
+  compact = false,
 }: {
-  wonder: 'stone' | 'chimera' | 'thistle';
-  count: number;
+  wonder: FarawayWonder;
+  count?: number;
+  showLabel?: boolean;
+  showZero?: boolean;
+  compact?: boolean;
 }) {
-  if (count <= 0) return null;
-  const meta = {
-    stone: { bg: 'bg-slate-700/90 text-slate-100 border-slate-500/60', label: 'Uddu Stone' },
-    chimera: { bg: 'bg-amber-700/90 text-amber-100 border-amber-500/60', label: 'Golden Chimera' },
-    thistle: { bg: 'bg-pink-700/90 text-pink-100 border-pink-400/60', label: 'Goldlog Thistle' },
-  }[wonder];
+  if (count !== undefined && count <= 0 && !showZero) return null;
+  const meta = FARAWAY_WONDER_META[wonder];
+  const isZero = count === 0;
+  const glyphSize = compact ? 11 : 12;
+
   return (
     <span
-      title={`${count} ${meta.label}`}
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${meta.bg}`}
+      role="img"
+      title={count !== undefined ? `${count} ${meta.full}` : meta.full}
+      aria-label={count !== undefined ? `${count} ${meta.short}` : meta.short}
+      className={`inline-flex items-center gap-1 rounded-md border font-bold shadow-sm shrink-0 leading-none ${
+        compact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]'
+      } ${meta.badgeClass} ${isZero ? 'opacity-45' : ''}`}
     >
-      <svg width="11" height="11" viewBox="0 0 16 16">
-        {wonder === 'stone' && <polygon points="8,1 14,5 12,14 4,14 2,5" fill="#cbd5e1" />}
-        {wonder === 'chimera' && <polygon points="8,1 15,8 8,15 1,8" fill="#fde047" />}
-        {wonder === 'thistle' && <circle cx="8" cy="8" r="5.5" fill="#f9a8d4" />}
+      <WonderGlyph wonder={wonder} size={glyphSize} />
+      {count !== undefined && <span className="font-mono">{count}</span>}
+      {showLabel && <span>{meta.short}</span>}
+    </span>
+  );
+}
+
+export function FarawaySpecialIcon({
+  kind,
+  count,
+  showLabel = false,
+  compact = false,
+}: {
+  kind: 'night' | 'clue';
+  count?: number;
+  showLabel?: boolean;
+  compact?: boolean;
+}) {
+  const isNight = kind === 'night';
+  const label = isNight ? 'Night' : 'Clue';
+  const full = isNight ? 'Night icon (scores on Night quests)' : 'Clue icon (+1 Sanctuary card drawn when Sanctuary triggers)';
+  const glyphSize = compact ? 11 : 12;
+  const classes = isNight
+    ? 'bg-indigo-950/95 text-indigo-100 border-indigo-400/60'
+    : 'bg-cyan-950/95 text-cyan-100 border-cyan-400/60';
+
+  if (!showLabel && count === undefined) {
+    return (
+      <span
+        role="img"
+        title={full}
+        aria-label={full}
+        className={`inline-flex items-center justify-center rounded-md border shadow-sm shrink-0 ${classes} ${
+          compact ? 'w-[18px] h-[18px]' : 'w-5 h-5'
+        }`}
+      >
+        <svg width={glyphSize} height={glyphSize} viewBox="0 0 16 16" aria-hidden="true">
+          {isNight ? (
+            <path
+              d="M11.6 10.7 A5 5 0 1 1 6.7 2.2 A4 4 0 0 0 11.6 10.7 Z"
+              fill="#e0e7ff"
+              stroke="#a5b4fc"
+              strokeWidth="0.7"
+            />
+          ) : (
+            <g>
+              <circle cx="8" cy="8" r="6" fill="none" stroke="#67e8f9" strokeWidth="1.3" />
+              <polygon points="8,3.2 9.6,8 8,12.8 6.4,8" fill="#fde047" />
+              <polygon points="8,3.2 9.6,8 6.4,8" fill="#fb7185" />
+            </g>
+          )}
+        </svg>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      title={count !== undefined ? `${count} ${full}` : full}
+      className={`inline-flex items-center gap-1 rounded-md border font-bold shadow-sm shrink-0 leading-none ${classes} ${
+        compact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]'
+      }`}
+    >
+      <svg width={glyphSize} height={glyphSize} viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+        {isNight ? (
+          <path
+            d="M11.6 10.7 A5 5 0 1 1 6.7 2.2 A4 4 0 0 0 11.6 10.7 Z"
+            fill="#e0e7ff"
+            stroke="#a5b4fc"
+            strokeWidth="0.7"
+          />
+        ) : (
+          <g>
+            <circle cx="8" cy="8" r="6" fill="none" stroke="#67e8f9" strokeWidth="1.3" />
+            <polygon points="8,3.2 9.6,8 8,12.8 6.4,8" fill="#fde047" />
+            <polygon points="8,3.2 9.6,8 6.4,8" fill="#fb7185" />
+          </g>
+        )}
       </svg>
-      <span>{count}</span>
+      {showLabel && <span>{label}</span>}
+      {count !== undefined && <span className="font-mono">{count}</span>}
     </span>
   );
 }

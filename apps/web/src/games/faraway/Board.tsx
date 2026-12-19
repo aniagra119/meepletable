@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { GameBoardProps } from '../types';
-import { FarawayWonderIcon } from '../../components/GameIcons';
+import {
+  FarawayBiomeIcon,
+  FarawaySpecialIcon,
+  FarawayWonderIcon,
+} from '../../components/GameIcons';
 import {
   FarawayRegionCard,
   FarawaySanctuaryCard,
@@ -21,6 +26,7 @@ export function FarawayBoard({
   const [inspectPlayerId, setInspectPlayerId] = useState<string>(
     viewerId ?? view.players[0]?.id ?? '',
   );
+  const [showLegend, setShowLegend] = useState<boolean>(true);
   const me = viewerId ? view.players.find((p) => p.id === viewerId) : undefined;
   const matOwner = view.players.find((p) => p.id === inspectPlayerId) ?? me ?? view.players[0]!;
   const isViewingOwn = Boolean(viewerId && matOwner.id === viewerId);
@@ -146,14 +152,64 @@ export function FarawayBoard({
                   >
                     {statusText}
                   </span>
-                  <span className="font-mono text-zinc-400 shrink-0">
-                    🗺️{p.tableau.length}/{view.totalRounds} · ⛩️{p.sanctuaries.length} · 🧭{pTally.clues}
+                  <span
+                    title={`${p.tableau.length} Regions explored, ${p.sanctuaries.length} Sanctuaries claimed, ${pTally.clues} Clue icons`}
+                    className="font-mono text-zinc-300 shrink-0 text-[9.5px]"
+                  >
+                    {p.tableau.length}/{view.totalRounds} Reg · {p.sanctuaries.length} Sanc · {pTally.clues} Clue
                   </span>
                 </div>
               </button>
             );
           })}
         </div>
+      </section>
+
+      {/* 1B. COLLAPSIBLE SYMBOL KEY / NOTATION LEGEND */}
+      <section aria-label="Symbol Key" className="rounded-xl bg-[#141519]/88 border border-white/[0.08] px-3 py-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowLegend((v) => !v)}
+            className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#d4b982] hover:text-[#f2ede2] cursor-pointer transition"
+          >
+            <span>Symbol Key</span>
+            {showLegend ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+          {!showLegend && (
+            <span className="text-[10px] text-zinc-400 truncate">
+              3 Wonders · 4 Biomes · Night · Clue (+1 Sanctuary pick)
+            </span>
+          )}
+        </div>
+        {showLegend && (
+          <div className="mt-1.5 pt-1.5 border-t border-white/[0.07] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-zinc-300">
+            <div className="inline-flex flex-wrap items-center gap-1">
+              <span className="text-zinc-400 font-semibold mr-0.5">Wonders:</span>
+              <FarawayWonderIcon wonder="stone" showLabel compact />
+              <FarawayWonderIcon wonder="chimera" showLabel compact />
+              <FarawayWonderIcon wonder="thistle" showLabel compact />
+            </div>
+            <div className="inline-flex flex-wrap items-center gap-1">
+              <span className="text-zinc-400 font-semibold mr-0.5">Biomes:</span>
+              <FarawayBiomeIcon biome="red" showLabel compact />
+              <FarawayBiomeIcon biome="green" showLabel compact />
+              <FarawayBiomeIcon biome="blue" showLabel compact />
+              <FarawayBiomeIcon biome="yellow" showLabel compact />
+            </div>
+            <div className="inline-flex flex-wrap items-center gap-1.5">
+              <span className="text-zinc-400 font-semibold">Special:</span>
+              <FarawaySpecialIcon kind="night" showLabel compact />
+              <span className="inline-flex items-center gap-1">
+                <FarawaySpecialIcon kind="clue" showLabel compact />
+                <span className="text-zinc-400">(+1 Sanc. draw)</span>
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.10] text-zinc-300 font-mono text-[9.5px]">
+                Rd 2–8: Higher # → Sanctuary
+              </span>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 2. SANCTUARY PICKER (WHEN ACTIVE EXPLORER EARNED SANCTUARY) */}
@@ -165,7 +221,7 @@ export function FarawayBoard({
                 Duration Climbed — Choose 1 Sanctuary to Keep
               </div>
               <p className="text-xs text-zinc-400">
-                Drew {me.sanctuaryChoices.length} card(s) (1 base + your visible Clues). Sanctuaries boost ALL reverse-scoring checks!
+                Drew {me.sanctuaryChoices.length} card(s) (1 base + your visible Clue icons). Sanctuaries count for ALL reverse-scoring checks!
               </p>
             </div>
           </div>
@@ -204,19 +260,21 @@ export function FarawayBoard({
 
           <div className="flex gap-2.5 overflow-x-auto pb-1 items-stretch">
             {/* Face-down Region + Sanctuary deck status */}
-            <div className="w-[106px] shrink-0 h-[164px] rounded-2xl overflow-hidden border border-white/[0.14] relative flex flex-col items-center justify-end p-2 shadow-md">
+            <div className="w-[106px] shrink-0 h-[176px] rounded-2xl overflow-hidden border border-white/[0.14] relative flex flex-col items-center justify-end p-2 shadow-md">
               <img
                 src="/art/faraway/back-region.webp"
                 alt="Region Deck"
                 className="absolute inset-0 w-full h-full object-cover"
-               loading="lazy" decoding="async"/>
+                loading="lazy"
+                decoding="async"
+              />
               <div className="relative z-10 w-full rounded-lg bg-[#141519]/90 border border-white/[0.12] px-1.5 py-1 text-center">
                 <div className="font-mono font-bold text-xs text-[#f2ede2]">
                   {view.regionDeckCount}
                 </div>
                 <div className="text-[9px] text-zinc-300">Regions Left</div>
-                <div className="text-[8.5px] text-zinc-400 mt-0.5">
-                  ⛩️ {view.sanctuaryDeckCount} Sanc.
+                <div className="text-[8.5px] text-zinc-400 mt-0.5 font-mono">
+                  {view.sanctuaryDeckCount} Sanctuaries
                 </div>
               </div>
             </div>
@@ -259,17 +317,24 @@ export function FarawayBoard({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap text-[11px]">
+          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
             <span className="inline-flex items-center gap-1">
-              <FarawayWonderIcon wonder="stone" count={matTotals.wonders.stone} />
-              <FarawayWonderIcon wonder="chimera" count={matTotals.wonders.chimera} />
-              <FarawayWonderIcon wonder="thistle" count={matTotals.wonders.thistle} />
+              <FarawayWonderIcon wonder="stone" count={matTotals.wonders.stone} showZero compact />
+              <FarawayWonderIcon wonder="chimera" count={matTotals.wonders.chimera} showZero compact />
+              <FarawayWonderIcon wonder="thistle" count={matTotals.wonders.thistle} showZero compact />
             </span>
-            <span className="text-zinc-300 font-mono">
-              🌙{matTotals.nights} · 🧭{matTotals.clues}
+            <span className="inline-flex items-center gap-1">
+              <FarawayBiomeIcon biome="red" count={matTotals.biomes.red} compact />
+              <FarawayBiomeIcon biome="green" count={matTotals.biomes.green} compact />
+              <FarawayBiomeIcon biome="blue" count={matTotals.biomes.blue} compact />
+              <FarawayBiomeIcon biome="yellow" count={matTotals.biomes.yellow} compact />
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <FarawaySpecialIcon kind="night" count={matTotals.nights} compact />
+              <FarawaySpecialIcon kind="clue" count={matTotals.clues} compact />
             </span>
             {hintsEnabled && matOwner.tableau.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-[#17211c] border border-[#6fa88b]/40 text-[#b7dac7] font-mono font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-[#17211c] border border-[#6fa88b]/40 text-[#b7dac7] font-mono font-semibold text-[10.5px]">
                 {view.phase === 'GAME_OVER'
                   ? `Final: ${matOwner.totalScore} Fame`
                   : `R←L Preview: ${matPreview.totalScore} Fame`}
@@ -290,7 +355,7 @@ export function FarawayBoard({
               return (
                 <div
                   key={idx}
-                  className="min-w-[134px] xl:min-w-0 shrink-0 h-[186px] rounded-2xl border border-dashed border-white/[0.12] bg-black/20 flex flex-col items-center justify-center gap-1 text-zinc-500"
+                  className="min-w-[134px] xl:min-w-0 shrink-0 h-[200px] rounded-2xl border border-dashed border-white/[0.12] bg-black/20 flex flex-col items-center justify-center gap-1 text-zinc-500"
                 >
                   <span className="font-mono font-semibold text-xs text-zinc-400">Slot #{idx + 1}</span>
                   <span className="text-[10px] opacity-70">Unexplored</span>
@@ -315,6 +380,7 @@ export function FarawayBoard({
                 <FarawayRegionCard
                   card={card}
                   reverseStep={officialStep}
+                  livePreviewStep={hintsEnabled && view.phase !== 'GAME_OVER' ? previewStep : undefined}
                   reverseHintNote={hintNote}
                 />
               </div>
@@ -349,8 +415,8 @@ export function FarawayBoard({
                 ? me.hasSelected
                   ? `Locked Region #${me.pendingPlayDuration ?? '?'} — awaiting remaining explorers`
                   : prevDuration !== null && view.roundNumber >= 2
-                    ? `Tap 1 Region to play · Above #${prevDuration} earns 1 Sanctuary (${1 + tallyAlulaCards(me.tableau, me.sanctuaries).clues} choices, +1 if card has 🧭)`
-                    : 'Round 1: Tap 1 Region to begin your timeline (lowest Duration drafts 1st!)'
+                    ? `Tap 1 Region to play · Higher than #${prevDuration} earns 1 Sanctuary (choose from ${1 + tallyAlulaCards(me.tableau, me.sanctuaries).clues} cards, +1 if card has Clue)`
+                    : 'Round 1: Pick 1 Region to start your row — no Sanctuary on Round 1 (Sanctuaries start Round 2 when Duration rises). Lowest # drafts 1st!'
                 : 'Tap ↻ on any Region card for reverse-scoring notes'}
             </span>
           </div>

@@ -139,13 +139,14 @@ export const RICH_GAME_GUIDES: Record<string, RichGuide> = {
   faraway: {
     howToPlay: [
       'Over 8 rounds, simultaneously play 1 Region card from your hand of 3 to the right end of your journey.',
-      'Resolve in ascending order of Duration number: if your new card’s Duration is strictly higher than your previous card, draw 1 + visible Clues Sanctuaries and keep 1.',
-      'Then draft 1 new Region from the center market (skipped on the final round).',
+      'Resolve in ascending order of Duration number (lowest drafts first from the center market, skipped on the final round).',
+      'Round 1 never awards a Sanctuary (there is no previous card to beat). Starting Round 2, playing a higher Duration than your previous card draws 1 + visible Clue icons in Sanctuaries and you keep 1.',
     ],
     iconsAndScoring: [
-      { badge: 'Reverse Scoring (8 → 1)', text: 'At game end, flip all Regions face-down and score RIGHT TO LEFT. Each card only sees itself, cards to its right, and Sanctuaries!' },
-      { badge: 'Wonders (Stone, Chimera, Thistle)', text: 'Wonders needed to unlock Region prerequisites (shown as Req on cards).' },
-      { badge: 'Night & Clue Icons', text: 'Night cards score on night quests; each Clue lets you draw +1 Sanctuary choice.' },
+      { badge: 'Reverse Scoring (8 → 1)', text: 'At game end, flip all Regions face-down and score RIGHT TO LEFT. Each card only sees itself, cards to its right, and ALL your Sanctuaries!' },
+      { badge: '3 Wonders: Stone, Chimera, Thistle', text: 'Used to satisfy "Needs:" prerequisites on Region cards and to score Wonder quests. Match the icons in the Symbol Key.' },
+      { badge: '4 Biomes: Red, Green, Blue, Yellow', text: 'Each Region (and most Sanctuaries) belongs to Red (Volcanic), Green (Forest), Blue (River), or Yellow (Plains).' },
+      { badge: 'Night & Clue Icons', text: 'Night icons score on Night quests. Each Clue icon lets you draw +1 extra Sanctuary card to choose from whenever a Sanctuary triggers (Rd 2–8).' },
     ],
     tips: [
       'Play high-scoring quests with steep prerequisites EARLY (left side) so cards played later (right side) fulfill them!',
