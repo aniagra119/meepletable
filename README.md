@@ -8,7 +8,7 @@
 
 **A zero-friction, mobile-first online board game arena for friend groups — live at [rollnight.duckdns.org](https://rollnight.duckdns.org).**
 
-> **Try it live:** **[https://rollnight.duckdns.org](https://rollnight.duckdns.org)** — deployed on AWS EC2 + DuckDNS + Caddy 2 auto-TLS via GitHub Actions CI/CD. Launch a 1-click Solo Bots match or share a 6-character table link.
+> **Try it live:** **[https://rollnight.duckdns.org](https://rollnight.duckdns.org)** — deployed on an Always Free AWS architecture (**CloudFront + S3 OAC**, **EC2 + Caddy 2 auto-TLS**, **DynamoDB Provisioned**, **EventBridge/Lambda canary & S3 backup verifier**, **CloudWatch/SNS**) via **Zero-SSH GitHub Actions OIDC + SSM** CI/CD. Launch a 1-click Solo Bots match or share a 6-character table link.
 
 No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table link with your friends, pick a nickname, and play **live multiplayer** on voice chat or launch a **1-click Solo Bots** match—with all 8 games built on an extensible plugin engine with curated `.webp` artwork, tabletop foley audio (`.mp3`), and strict server-enforced rules.
 
@@ -37,6 +37,8 @@ No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table li
   - **1-Click Solo Bots (Smart Tactical vs Chill AI):** Jump into any of the 8 games immediately with configurable **`chill` / `tactical` bot difficulty** (`BotScheduler` → `GameDefinition.botAction`): trick-aware Skull King bidding & Mermaid/SK/Pirate play, multi-repeat Century deficit planning, bonus/goal-aware Wingspan drafting & food selection, bet-protecting Classic Art plays, exact reverse-scored Faraway picks, merge-seeking Jungo combos, **real 330-word thematic Decrypto clue bank** with zero-cheat history-only interception, and clue-affinity Dixit voting/decoys.
 - **Mobile-First PWA:** Designed from 375px phone screens up (`viewport-fit=cover`, thumb-zone controls, swipeable rows, tabbed Wingspan mats, installable via `manifest.json`) with a unified **Gallery Slate & Warm Linen** design system using Tailwind v4 `@theme` tokens, decoupled `phaseBanner.ts` game chrome adapter, and shared `Modal`/`CardLightbox`/`PlayerBadge` primitives.
 - **8 Complete Playable Games:** Server-enforced rules validation, strict per-player hidden-information masking, smart bots for solo play or filling seats, curated `.webp` card/board assets, `.mp3` foley audio cues, and **Vitest** (engine/game contracts, bot AI, server/WebSocket E2E) plus a **Playwright `375×812` mobile CI smoke gate**.
+- **Shareable Permanent Match Archives (`/match/:matchId`):** Every finished match is archived asynchronously to **DynamoDB** (Provisioned Always Free tier, with 3s abort timeout and in-memory local fallback) so **Copy Match Link** scoreboards survive the SQLite room janitor permanently.
+- **Zero-SSH AWS Platform & Observability:** Private S3 + **CloudFront (OAC SigV4)** serves immutable `/art/*` & `/sfx/*` assets; daily SQLite `.backup` uploads trigger a Python 3.12 **Lambda `PRAGMA integrity_check` verifier**; an EventBridge 5-minute Node.js 22 **canary Lambda** + CloudWatch alarms/SNS alert on downtime or latency spikes; `deploy/infra/` codifies the full stack in Terraform; and GitHub Actions deploys exclusively via **OIDC + SSM** (SSH port `22/tcp` closed).
 - **Concurrency, Hardening & Performance:** Atomic `BEGIN IMMEDIATE` room+log SQLite WAL transactions with DB-level optimistic `version` CAS and idempotent boot migrations, idle-evicting per-room mutexes (`withLock`), simultaneous-phase version reconciliation, first-frame WS auth, strict CORS/CSP, graceful `SIGTERM` shutdown (`server_restarting` + WAL checkpoint), `GET /api/metrics`, single-read `createBroadcastProjector` WS fan-out, `isAlive` dead-socket reaping, single-hop proxy IP trust (`isTrustedProxyAddress`), conflict-safe lobby profile sync, server-enforced role-scoped authorization (host / last-mover / round-controller / quorum — see [docs/LLD.md](docs/LLD.md)), typed `AppError` hierarchy (`400`/`401`/`403`/`404`/`409`), SSRF-guarded `WebhookNotifier`, TTL/FIFO janitor protecting active WebSocket rooms, per-IP HTTP & WS rate limiting, lazy-loaded board chunks, Service Worker caching, and Biome linting in CI.
 
 ---
@@ -125,13 +127,14 @@ See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** for the full production runbook
 
 ```mermaid
 flowchart LR
-    PUSH["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, Vitest suite)"]
+    PUSH["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, Vitest)"]
     PUSH --> MOBILE["GitHub Actions: mobile-ui<br/>(Playwright 375x812 Chromium)"]
-    VERIFY -->|"main / workflow_dispatch"| BACKUP["SSH + Hot SQLite .backup<br/>& Tag :previous Image"]
-    MOBILE -->|"main / workflow_dispatch"| BACKUP
-    BACKUP --> DEPLOY["AWS EC2 Docker Compose<br/>(Fastify 5 + WS + EBS SQLite)"]
-    DEPLOY --> CADDY["Caddy 2 Auto-TLS + DuckDNS<br/>(rollnight.duckdns.org)"]
-    CADDY --> HEALTH["GET /api/health<br/>(ok:true, gamesCount:8)"]
+    VERIFY -->|"main / workflow_dispatch"| OIDC["OIDC AssumeRole<br/>(Zero SSH / Zero AWS Keys)"]
+    MOBILE -->|"main / workflow_dispatch"| OIDC
+    OIDC --> CDN["S3 Assets Sync<br/>+ CloudFront OAC CDN"]
+    OIDC --> SSM["SSM SendCommand → EC2<br/>Hot SQLite .backup → S3<br/>(triggers Lambda verifier)"]
+    SSM --> DEPLOY["Docker Compose + Caddy 2<br/>(awslogs → CloudWatch Logs)<br/>+ DynamoDB Cold Archive"]
+    DEPLOY --> HEALTH["GET /api/health<br/>(ok:true, gamesCount:8)"]
     HEALTH -->|"Fail"| ROLLBACK["Auto-Rollback to :previous"]
 ```
 
@@ -174,11 +177,11 @@ Uses [deploy/docker-compose.aws.yml](deploy/docker-compose.aws.yml) + Caddy (`de
 ./deploy/aws-deploy.sh <EC2_PUBLIC_IP> ~/.ssh/meepletable-key.pem
 ```
 
-### 6. CI/CD & Auto-Deploy (GitHub Actions)
+### 6. CI/CD & Zero-SSH Auto-Deploy (GitHub Actions OIDC + SSM)
 
 - **Pull Requests & Pushes to `main`:** `.github/workflows/ci.yml` runs two parallel gates — `verify` (`pnpm build`, `pnpm typecheck`, `pnpm lint`, and the full Vitest suite) and `mobile-ui` (**Playwright `375×812` Chromium** smoke & 3D card containment checks).
-- **Auto-Deploy (`main` + manual `workflow_dispatch`):** After both `verify` and `mobile-ui` pass, the `deploy` job automatically snapshots a hot SQLite backup (`pre-deploy-<sha>.sqlite` in `/opt/meepletable/backups`), tags the previous Docker image for rollback, streams `HEAD` over SSH into `/opt/meepletable/app`, rebuilds the stack, verifies `GET /api/health` (`"ok":true` & `"gamesCount":8`), and automatically rolls back if health checks fail. Runtime metrics are exposed at `GET /api/metrics`. Deployment URL is configured via the repository variable `DEPLOY_URL`.
-- **Automated Maintenance:** `.github/dependabot.yml` checks `npm` and `github-actions` updates weekly, while `/etc/cron.d/meepletable-backup` (daily) and `/etc/cron.d/meepletable-docker-prune` (weekly) back up SQLite and prune stale Docker images on EC2.
+- **Auto-Deploy (`main` + manual `workflow_dispatch`):** After both gates pass, `deploy` authenticates via **GitHub OIDC** (`meepletable-github-deploy`), syncs `/art/*` and `/sfx/*` to S3 behind **CloudFront OAC**, stages the release tarball in S3, and runs **`ssm:SendCommand`** (`AWS-RunShellScript`) on EC2 — **no SSH keys and port `22/tcp` closed**. The host snapshots SQLite to S3 (triggering the Python 3.12 **Lambda integrity verifier**), tags `:previous`, rebuilds Docker Compose with `awslogs` CloudWatch shipping, polls `GET /api/health`, and auto-rolls back on failure. Full Terraform IaC lives in [`deploy/infra/`](deploy/infra/).
+- **Automated Maintenance:** `.github/dependabot.yml` checks `npm` and `github-actions` updates weekly, while `/etc/cron.d/meepletable-backup` (daily hot backup to S3) and `/etc/cron.d/meepletable-docker-prune` (weekly image cleanup) keep EC2 lean.
 
 ### 7. Self-Hosted Docker / Docker Compose
 

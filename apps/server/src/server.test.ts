@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import type { ServerMessage } from '@meepletable/engine';
+import { GameRunner, type ServerMessage } from '@meepletable/engine';
+import { createDefaultRegistry } from '@meepletable/games';
 import { createServer, type ServerContext } from './app.js';
 import { openDatabase } from './db/schema.js';
 import { Repository } from './db/repository.js';
@@ -1386,5 +1387,108 @@ describe('MeepleTable Server Integration', () => {
     });
     expect(closeAbandoned.status).toBe(200);
     expect((await fetch(`${base}/api/rooms/${solo.room.code}`)).status).toBe(404);
+  });
+
+  it('archives completed matches on GAME_OVER and serves /api/matches/:matchId and /api/matches/recent', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-archive-'));
+    const dbPath = join(dir, 'archive.sqlite');
+    const ctx = await createServer({ dbPath, botDelayMs: 0, rateLimit: false });
+    cleanups.push(async () => {
+      await ctx.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected TCP address');
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    // Unknown match returns 404
+    const missing = await fetch(`${base}/api/matches/NOPE-1`);
+    expect(missing.status).toBe(404);
+
+    const g1 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Archiver' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+
+    const { room: created } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'faraway' }),
+      })
+    ).json()) as { room: { code: string } };
+
+    await fetch(`${base}/api/rooms/${created.code}/bot`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    await fetch(`${base}/api/rooms/${created.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ seed: 123 }),
+    });
+
+    // Play out the rest of the human turns using suggestBotAction until GAME_OVER
+    const testDb = openDatabase(dbPath);
+    cleanups.push(() => testDb.close());
+    const testRepo = new Repository(testDb);
+    const game = createDefaultRegistry().get('faraway');
+    const runner = new GameRunner(game);
+    let finishedDetail: { status: string; archiveMatchId?: string; version: number } | null = null;
+    for (let step = 0; step < 60; step++) {
+      const rec = testRepo.getRoom(created.code)!;
+      if (rec.status === 'finished') {
+        finishedDetail = (
+          (await (await fetch(`${base}/api/rooms/${created.code}`)).json()) as {
+            room: { status: string; archiveMatchId?: string; version: number };
+          }
+        ).room;
+        break;
+      }
+      if (!rec.activePlayerIds.includes(g1.profile.id)) break;
+      const snap = {
+        gameId: rec.gameId,
+        version: rec.version,
+        rngState: rec.rngState ?? 0,
+        players: rec.players,
+        state: rec.state,
+        undoStack: rec.undoStack,
+        log: [],
+        createdAt: rec.createdAt,
+        updatedAt: rec.updatedAt,
+      };
+      const action = runner.suggestBotAction(snap, g1.profile.id, rec.version, 'tactical');
+      expect(action).toBeTruthy();
+      const actRes = await fetch(`${base}/api/rooms/${created.code}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ action, expectedVersion: rec.version }),
+      });
+      expect(actRes.status).toBe(200);
+    }
+
+    expect(finishedDetail?.status).toBe('finished');
+    expect(finishedDetail?.archiveMatchId).toBe(`${created.code}-${finishedDetail?.version}`);
+
+    const archiveRes = await fetch(`${base}/api/matches/${finishedDetail!.archiveMatchId}`);
+    expect(archiveRes.status).toBe(200);
+    const { match } = (await archiveRes.json()) as {
+      match: { matchId: string; gameId: string; roomCode: string; scores: unknown[]; winnerName: string };
+    };
+    expect(match.matchId).toBe(finishedDetail!.archiveMatchId);
+    expect(match.gameId).toBe('faraway');
+    expect(match.roomCode).toBe(created.code);
+    expect(match.scores.length).toBe(2);
+    expect(match.winnerName.length).toBeGreaterThan(0);
+
+    const recentRes = await fetch(`${base}/api/matches/recent?gameId=faraway&limit=5`);
+    expect(recentRes.status).toBe(200);
+    const { matches } = (await recentRes.json()) as { matches: Array<{ matchId: string }> };
+    expect(matches.some((m) => m.matchId === match.matchId)).toBe(true);
   });
 });

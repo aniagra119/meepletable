@@ -3,6 +3,7 @@ import {
   Award,
   Check,
   Crown,
+  Link2,
   Medal,
   RotateCcw,
   Share2,
@@ -19,6 +20,7 @@ interface GameOverSheetProps {
   sessionStandings?: SessionStanding[];
   availableGames?: GameMeta[];
   currentGameId?: string;
+  archiveMatchId?: string;
   isHost: boolean;
   onRematch: () => void;
   onSwitchGame?: (gameId: string) => void;
@@ -33,6 +35,7 @@ export function GameOverSheet({
   sessionStandings = [],
   availableGames = [],
   currentGameId,
+  archiveMatchId,
   isHost,
   onRematch,
   onSwitchGame,
@@ -40,10 +43,25 @@ export function GameOverSheet({
   onBackHome,
 }: GameOverSheetProps) {
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [showSwitchMenu, setShowSwitchMenu] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const winnerScore = scores.find((s) => s.rank === 1) ?? scores[0];
   const winnerSeat = winnerScore ? players.find((p) => p.id === winnerScore.playerId) : null;
+  const archiveUrl = archiveMatchId
+    ? `${window.location.origin}/match/${archiveMatchId}`
+    : null;
+
+  const handleCopyLink = async () => {
+    if (!archiveUrl) return;
+    try {
+      await navigator.clipboard.writeText(archiveUrl);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   const handleShareResults = async () => {
     const medalFor = (rank: number) =>
@@ -55,7 +73,7 @@ export function GameOverSheet({
     const text = [
       `🎲 ${gameName} on MeepleTable`,
       ...lines,
-      `Play live: ${window.location.origin}`,
+      archiveUrl ? `Scoreboard: ${archiveUrl}` : `Play live: ${window.location.origin}`,
     ].join('\n');
 
     if (navigator.share) {
@@ -100,14 +118,30 @@ export function GameOverSheet({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleShareResults()}
-          className="h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
-        >
-          {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
-          {copied ? 'Copied!' : 'Share Results'}
-        </button>
+        <div className="flex items-center gap-2">
+          {archiveUrl && (
+            <button
+              type="button"
+              onClick={() => void handleCopyLink()}
+              className="h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            >
+              {linkCopied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Link2 className="w-3.5 h-3.5" />
+              )}
+              {linkCopied ? 'Link Copied!' : 'Copy Match Link'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleShareResults()}
+            className="h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+          >
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+            {copied ? 'Copied!' : 'Share Results'}
+          </button>
+        </div>
       </div>
 
       <div className="space-y-2">

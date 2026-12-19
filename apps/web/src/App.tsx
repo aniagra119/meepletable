@@ -12,10 +12,16 @@ import { NamePrompt } from './components/NamePrompt';
 import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { GameShell } from './components/GameShell';
+import { MatchArchiveView } from './components/MatchArchiveView';
 
 function parseRoomFromPath(): string | null {
   const m = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)/);
   return m ? m[1]!.toUpperCase() : null;
+}
+
+function parseMatchFromPath(): string | null {
+  const m = window.location.pathname.match(/^\/match\/([A-Za-z0-9_-]+)/);
+  return m ? m[1]! : null;
 }
 
 export function App() {
@@ -23,6 +29,7 @@ export function App() {
   const [games, setGames] = useState<GameMeta[]>([]);
   const [tables, setTables] = useState<ActiveTableItem[]>([]);
   const [activeCode, setActiveCode] = useState<string | null>(() => parseRoomFromPath());
+  const [activeMatchId, setActiveMatchId] = useState<string | null>(() => parseMatchFromPath());
   const [roomLoadError, setRoomLoadError] = useState<string | null>(null);
   const [shelfNotice, setShelfNotice] = useState<string | null>(null);
 
@@ -47,13 +54,17 @@ export function App() {
 
   // Sync browser back/forward navigation
   useEffect(() => {
-    const onPop = () => setActiveCode(parseRoomFromPath());
+    const onPop = () => {
+      setActiveCode(parseRoomFromPath());
+      setActiveMatchId(parseMatchFromPath());
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   const navigateToRoom = useCallback((code: string | null) => {
     setActiveCode(code);
+    setActiveMatchId(null);
     setRoom(null);
     setRoomLoadError(null);
     const nextUrl = code ? `/room/${code}` : '/';
@@ -125,6 +136,18 @@ export function App() {
       cancelled = true;
     };
   }, [session, activeCode, room, closedMessage, setRoom]);
+
+  if (activeMatchId) {
+    return (
+      <MatchArchiveView
+        matchId={activeMatchId}
+        onGoHome={() => {
+          navigateToRoom(null);
+          refreshTables();
+        }}
+      />
+    );
+  }
 
   if (!session) {
     return (

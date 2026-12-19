@@ -48,6 +48,7 @@ export interface BotSchedulerDeps {
   withLock: <T>(code: string, fn: () => Promise<T> | T) => Promise<T>;
   buildSnapshot: (room: RoomRecord) => RunnerSnapshot<unknown>;
   onRoomChanged?: (roomCode: string) => void;
+  onGameFinished?: (room: RoomRecord, gameName: string, scores: GameScore[]) => void;
 }
 
 export class BotScheduler {
@@ -154,16 +155,16 @@ export class BotScheduler {
     room.undoStack = [];
     room.activePlayerIds = nextActive;
     room.status = finished ? 'finished' : 'playing';
-    if (finished && wasPlaying) {
-      room.sessionStandings = mergeSessionStandings(
-        room.sessionStandings,
-        room.players,
-        runner.getScores(res.snapshot),
-      );
+    const scores = finished && wasPlaying ? runner.getScores(res.snapshot) : null;
+    if (scores) {
+      room.sessionStandings = mergeSessionStandings(room.sessionStandings, room.players, scores);
     }
     room.updatedAt = Date.now();
 
     this.deps.repo.saveRoom(room, { expectedVersion: prevVersion, appendLog: res.entry });
+    if (scores) {
+      this.deps.onGameFinished?.(room, game.meta.name, scores);
+    }
     this.deps.onRoomChanged?.(room.code);
     if (reschedule) {
       this.scheduleOrRunSync(code);

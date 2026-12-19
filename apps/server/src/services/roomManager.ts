@@ -6,8 +6,10 @@ import {
   PLAYER_AVATARS,
   PLAYER_COLORS,
   type ActiveTableItem,
+  type ArchivedMatch,
   type BotDifficulty,
   type ChatMessage,
+  type GameScore,
   type GuestProfile,
   type KickVoteState,
   type PlayerSeat,
@@ -39,6 +41,7 @@ export class RoomManager {
   private readonly presenceChecker?: (roomCode: string, playerId: string) => boolean;
   private readonly onRoomChanged?: (roomCode: string) => void;
   private readonly onRoomClosed?: (roomCode: string, message: string) => void;
+  private readonly onMatchArchived?: (match: ArchivedMatch) => void;
   private readonly bots: BotScheduler;
   private readonly webhooks: WebhookNotifier;
 
@@ -49,11 +52,13 @@ export class RoomManager {
       isPlayerConnected?: (roomCode: string, playerId: string) => boolean;
       onRoomChanged?: (roomCode: string) => void;
       onRoomClosed?: (roomCode: string, message: string) => void;
+      onMatchArchived?: (match: ArchivedMatch) => void;
     } = {},
   ) {
     this.presenceChecker = opts.isPlayerConnected;
     this.onRoomChanged = opts.onRoomChanged;
     this.onRoomClosed = opts.onRoomClosed;
+    this.onMatchArchived = opts.onMatchArchived;
     this.webhooks = new WebhookNotifier(registry, opts.publicBaseUrl ?? '');
     this.bots = new BotScheduler({
       repo,
@@ -62,6 +67,30 @@ export class RoomManager {
       withLock: (code, fn) => this.withLock(code, fn),
       buildSnapshot: (room) => this.buildSnapshot(room),
       onRoomChanged: opts.onRoomChanged,
+      onGameFinished: (room, gameName, scores) => this.emitArchivedMatch(room, gameName, scores),
+    });
+  }
+
+  private emitArchivedMatch(room: RoomRecord, gameName: string, scores: GameScore[]): void {
+    if (!this.onMatchArchived) return;
+    const winner = scores.find((s) => s.rank === 1) ?? scores[0];
+    const winnerSeat = winner ? room.players.find((p) => p.id === winner.playerId) : null;
+    this.onMatchArchived({
+      matchId: `${room.code}-${room.version}`,
+      roomCode: room.code,
+      gameId: room.gameId,
+      gameName,
+      finishedAt: room.updatedAt,
+      winnerName: winnerSeat?.originalName ?? winnerSeat?.name ?? winner?.playerId ?? 'Winner',
+      players: room.players.map((p) => ({
+        id: p.id,
+        name: p.originalName ?? p.name,
+        avatar: p.avatar,
+        color: p.color,
+        isBot: p.isBot,
+      })),
+      scores,
+      sessionStandings: room.sessionStandings ?? [],
     });
   }
 
@@ -220,6 +249,7 @@ export class RoomManager {
         canUndo,
         kickVote: room.kickVote ?? null,
         sessionStandings: room.sessionStandings ?? [],
+        archiveMatchId: room.status === 'finished' ? `${room.code}-${room.version}` : undefined,
         view,
         scores,
         log,
@@ -743,12 +773,9 @@ export class RoomManager {
       room.undoStack = res.snapshot.undoStack;
       room.activePlayerIds = nextActive;
       room.status = finished ? 'finished' : 'playing';
-      if (finished && wasPlaying) {
-        room.sessionStandings = mergeSessionStandings(
-          room.sessionStandings,
-          room.players,
-          runner.getScores(res.snapshot),
-        );
+      const scores = finished && wasPlaying ? runner.getScores(res.snapshot) : null;
+      if (scores) {
+        room.sessionStandings = mergeSessionStandings(room.sessionStandings, room.players, scores);
       }
       room.turnDeadlineAt =
         room.status === 'playing' && room.mode === 'async' && room.turnTimeoutHours
@@ -757,6 +784,9 @@ export class RoomManager {
       room.updatedAt = Date.now();
 
       this.repo.saveRoom(room, { expectedVersion: prevVersion, appendLog: res.entry });
+      if (scores) {
+        this.emitArchivedMatch(room, game.meta.name, scores);
+      }
       this.bots.scheduleOrRunSync(room.code);
       this.onRoomChanged?.(room.code);
       this.webhooks.notifyAsync(room, prevActive, nextActive);

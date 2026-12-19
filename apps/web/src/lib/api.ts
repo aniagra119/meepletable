@@ -1,5 +1,6 @@
 import type {
   ActiveTableItem,
+  ArchivedMatch,
   BotDifficulty,
   GameMeta,
   GuestProfile,
@@ -200,4 +201,12 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ targetPlayerId }) },
       token,
     ),
+  getArchivedMatch: (matchId: string) =>
+    request<{ match: ArchivedMatch }>(`/api/matches/${encodeURIComponent(matchId)}`),
+  listRecentMatches: (gameId?: string, limit = 12) => {
+    const qs = new URLSearchParams();
+    if (gameId) qs.set('gameId', gameId);
+    qs.set('limit', String(limit));
+    return request<{ matches: ArchivedMatch[] }>(`/api/matches/recent?${qs.toString()}`);
+  },
 };

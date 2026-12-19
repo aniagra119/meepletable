@@ -962,6 +962,7 @@ export function GameShell({
               sessionStandings={room.sessionStandings}
               availableGames={availableGames}
               currentGameId={room.game.id}
+              archiveMatchId={room.archiveMatchId}
               isHost={room.hostId === viewerId}
               onRematch={handleRematch}
               onSwitchGame={(gid) => void handleSwitchGame(gid)}

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { BotDifficulty, GameRegistry, GuestProfile, RoomMode } from '@meepletable/engine';
 import { AppError, UnauthorizedError } from '../errors.js';
 import type { IdentityService } from '../services/identity.js';
+import type { MatchArchiveService } from '../services/matchArchive.js';
 import type { RoomManager } from '../services/roomManager.js';
 import type { WsHub } from '../services/wsHub.js';
 
@@ -34,6 +35,7 @@ export function registerApiRoutes(
     identity: IdentityService;
     rooms: RoomManager;
     wsHub: WsHub;
+    matches?: MatchArchiveService;
   },
 ): void {
   const startedAt = Date.now();
@@ -66,6 +68,25 @@ export function registerApiRoutes(
   app.get('/api/games', async () => ({
     games: deps.registry.listMeta(),
   }));
+
+  app.get<{ Querystring: { gameId?: string; limit?: string } }>(
+    '/api/matches/recent',
+    async (req) => {
+      const limit = req.query.limit ? Number(req.query.limit) : 12;
+      const items = deps.matches
+        ? await deps.matches.listRecent(req.query.gameId || undefined, Number.isFinite(limit) ? limit : 12)
+        : [];
+      return { matches: items };
+    },
+  );
+
+  app.get<{ Params: { matchId: string } }>('/api/matches/:matchId', async (req, reply) => {
+    const match = deps.matches ? await deps.matches.getById(req.params.matchId) : null;
+    if (!match) {
+      return reply.code(404).send({ error: 'Match record not found', code: 'NOT_FOUND' });
+    }
+    return { match };
+  });
 
   app.post<{ Body: { name: string; avatar?: string; color?: string } }>(
     '/api/guest',

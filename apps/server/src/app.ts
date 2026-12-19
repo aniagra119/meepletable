@@ -8,6 +8,7 @@ import { createDefaultRegistry } from '@meepletable/games';
 import { openDatabase } from './db/schema.js';
 import { Repository, type PruneOptions, type PruneResult } from './db/repository.js';
 import { IdentityService } from './services/identity.js';
+import { MatchArchiveService } from './services/matchArchive.js';
 import { RoomManager } from './services/roomManager.js';
 import { WsHub, isTrustedProxyAddress } from './services/wsHub.js';
 import { IpRateLimiter } from './services/rateLimit.js';
@@ -31,6 +32,7 @@ export interface ServerContext {
   rooms: RoomManager;
   identity: IdentityService;
   wsHub: WsHub;
+  matches: MatchArchiveService;
   runCleanup: (override?: PruneOptions) => PruneResult;
   close: () => Promise<void>;
 }
@@ -44,6 +46,10 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     config.rateLimit ??
     (process.env.NODE_ENV === 'production' || process.env.ENABLE_RATE_LIMIT === '1');
   const identity = new IdentityService(repo);
+  const matches = new MatchArchiveService({
+    tableName: process.env.MATCH_ARCHIVE_TABLE,
+    region: process.env.AWS_REGION,
+  });
   const wsHub = new WsHub(identity, {
     enforceMsgRateLimit: enableRateLimit,
     heartbeatIntervalMs: config.wsHeartbeatMs,
@@ -55,6 +61,9 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     isPlayerConnected: (code, pid) => wsHub.isPlayerConnected(code, pid),
     onRoomChanged: (code) => wsHub.broadcastRoom(code),
     onRoomClosed: (code, msg) => wsHub.closeRoom(code, msg),
+    onMatchArchived: (match) => {
+      void matches.save(match);
+    },
   });
   wsHub.attachManager(rooms);
 
@@ -138,13 +147,26 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   }, config.cleanupIntervalMs ?? 5 * 60 * 1000);
   cleanupTimer.unref();
 
+  let cdnOrigin = '';
+  const rawCdn = process.env.CDN_ORIGIN ?? process.env.VITE_CDN_URL ?? '';
+  if (rawCdn) {
+    try {
+      cdnOrigin = new URL(rawCdn).origin;
+    } catch {
+      cdnOrigin = '';
+    }
+  }
+  const mediaSrcAllow = cdnOrigin ? `'self' ${cdnOrigin}` : "'self'";
+  const imgSrcAllow = cdnOrigin ? `'self' ${cdnOrigin} data: blob:` : "'self' data: blob:";
+  const connectSrcAllow = cdnOrigin ? `'self' ${cdnOrigin} ws: wss:` : "'self' ws: wss:";
+
   app.addHook('onSend', async (_req, reply, payload) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     reply.header('X-Frame-Options', 'SAMEORIGIN');
     reply.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'self'",
+      `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src ${imgSrcAllow}; media-src ${mediaSrcAllow}; connect-src ${connectSrcAllow}; frame-ancestors 'self'`,
     );
     return payload;
   });
@@ -158,7 +180,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     return reply.code(status).send({ error: message });
   });
 
-  registerApiRoutes(app, { registry, identity, rooms, wsHub });
+  registerApiRoutes(app, { registry, identity, rooms, wsHub, matches });
 
   // Serve compiled web PWA if present
   const here = dirname(fileURLToPath(import.meta.url));
@@ -201,6 +223,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     rooms,
     identity,
     wsHub,
+    matches,
     runCleanup,
     close: async () => {
       clearInterval(cleanupTimer);

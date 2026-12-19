@@ -85,11 +85,24 @@ export interface RoomDetail<TView = unknown> {
   canUndo: boolean;
   kickVote?: KickVoteState | null;
   sessionStandings?: SessionStanding[];
+  archiveMatchId?: string;
   view: TView | null;
   scores: GameScore[] | null;
   log: ActionLogEntry[];
   chat: ChatMessage[];
   updatedAt: number;
+}
+
+export interface ArchivedMatch {
+  matchId: string;
+  roomCode: string;
+  gameId: string;
+  gameName: string;
+  finishedAt: number;
+  winnerName: string;
+  players: Array<{ id: string; name: string; avatar: string; color: string; isBot: boolean }>;
+  scores: GameScore[];
+  sessionStandings: SessionStanding[];
 }
 
 export type ClientMessage =
