@@ -106,8 +106,14 @@ export const api = {
       token,
     ),
   removePlayer: (token: string, code: string, playerId: string) =>
-    request<{ room: RoomDetail }>(
+    request<{ room: RoomDetail | null; closed?: boolean }>(
       `/api/rooms/${encodeURIComponent(code)}/players/${encodeURIComponent(playerId)}`,
+      { method: 'DELETE' },
+      token,
+    ),
+  closeRoom: (token: string, code: string) =>
+    request<{ code: string; closed: true }>(
+      `/api/rooms/${encodeURIComponent(code)}`,
       { method: 'DELETE' },
       token,
     ),

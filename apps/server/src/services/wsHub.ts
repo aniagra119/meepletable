@@ -114,6 +114,22 @@ export class WsHub {
     }
   }
 
+  closeRoom(roomCode: string, message: string): void {
+    const code = roomCode.toUpperCase();
+    const set = this.rooms.get(code);
+    if (!set) return;
+    const payload: ServerMessage = { type: 'room_closed', code, message };
+    for (const s of set) {
+      this.send(s.ws, payload);
+      try {
+        s.ws.close(4000, 'Room closed');
+      } catch {
+        // ignore close errors on already-closing sockets
+      }
+    }
+    this.rooms.delete(code);
+  }
+
   attachManager(manager: RoomManager): void {
     this.manager = manager;
   }
@@ -183,6 +199,20 @@ export class WsHub {
   }
 
   private handleConnection(ws: WebSocket, meta: SocketMeta): void {
+    if (!this.manager.getRoomDetail(meta.roomCode, meta.playerId)) {
+      this.send(ws, {
+        type: 'room_closed',
+        code: meta.roomCode,
+        message: 'This table has been closed.',
+      });
+      try {
+        ws.close(4000, 'Room closed');
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
     let set = this.rooms.get(meta.roomCode);
     if (!set) {
       set = new Set();
@@ -213,6 +243,7 @@ export class WsHub {
 
       if (set && set.size === 0) {
         this.rooms.delete(meta.roomCode);
+        this.manager.pauseEmptyRoom(meta.roomCode);
       } else {
         this.broadcastRoom(meta.roomCode);
       }

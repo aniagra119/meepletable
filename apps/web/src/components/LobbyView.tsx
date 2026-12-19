@@ -28,6 +28,7 @@ interface LobbyViewProps {
   viewerDefaultAvatar?: string;
   token: string;
   onBack: () => void;
+  onRoomClosed?: (message?: string) => void;
   onRoomUpdated: (room: RoomDetail) => void;
 }
 
@@ -37,6 +38,7 @@ export function LobbyView({
   viewerDefaultAvatar,
   token,
   onBack,
+  onRoomClosed,
   onRoomUpdated,
 }: LobbyViewProps) {
   const [copiedLink, setCopiedLink] = useState(false);
@@ -44,6 +46,7 @@ export function LobbyView({
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showSeatPicker, setShowSeatPicker] = useState(false);
   const [dismissedReassignNotice, setDismissedReassignNotice] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,11 +104,16 @@ export function LobbyView({
     }
   };
 
-  const run = async (fn: () => Promise<{ room: RoomDetail }>) => {
+  const run = async (fn: () => Promise<{ room: RoomDetail | null; closed?: boolean }>) => {
     setBusy(true);
     setError(null);
     try {
       const res = await fn();
+      if (res.closed || !res.room) {
+        if (onRoomClosed) onRoomClosed('Table closed.');
+        else onBack();
+        return;
+      }
       onRoomUpdated(res.room);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed');
@@ -672,7 +680,7 @@ export function LobbyView({
               })}
 
               {/* Primary Start Action */}
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 {isHost ? (
                   <button
                     type="button"
@@ -689,6 +697,57 @@ export function LobbyView({
                   <div className="rounded-xl bg-black/25 border border-white/[0.08] py-3 text-center text-xs font-medium text-zinc-400">
                     Waiting for host to deal &amp; start…
                   </div>
+                )}
+
+                {isHost ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!confirmClose) {
+                        setConfirmClose(true);
+                        return;
+                      }
+                      setBusy(true);
+                      setError(null);
+                      void api
+                        .closeRoom(token, room.code)
+                        .then(() => (onRoomClosed ? onRoomClosed('Table closed.') : onBack()))
+                        .catch((err) => {
+                          setError(err instanceof Error ? err.message : 'Failed to close table');
+                          setConfirmClose(false);
+                        })
+                        .finally(() => setBusy(false));
+                    }}
+                    className={`w-full h-9 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
+                      confirmClose
+                        ? 'bg-rose-500/25 border-rose-400/60 text-rose-100'
+                        : 'bg-rose-500/10 hover:bg-rose-500/18 border-rose-400/25 text-rose-200'
+                    }`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {confirmClose ? 'Confirm Close Table?' : 'Close Table'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setBusy(true);
+                      setError(null);
+                      void api
+                        .removePlayer(token, room.code, viewerId)
+                        .then(() => (onRoomClosed ? onRoomClosed('You left the lobby.') : onBack()))
+                        .catch((err) => {
+                          setError(err instanceof Error ? err.message : 'Failed to leave lobby');
+                        })
+                        .finally(() => setBusy(false));
+                    }}
+                    className="w-full h-9 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/[0.09] hover:border-rose-400/30 text-zinc-300 hover:text-rose-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Leave Table
+                  </button>
                 )}
               </div>
             </section>

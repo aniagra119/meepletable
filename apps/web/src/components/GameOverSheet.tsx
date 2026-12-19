@@ -22,6 +22,7 @@ interface GameOverSheetProps {
   isHost: boolean;
   onRematch: () => void;
   onSwitchGame?: (gameId: string) => void;
+  onCloseTable?: () => void;
   onBackHome: () => void;
 }
 
@@ -35,10 +36,12 @@ export function GameOverSheet({
   isHost,
   onRematch,
   onSwitchGame,
+  onCloseTable,
   onBackHome,
 }: GameOverSheetProps) {
   const [copied, setCopied] = useState(false);
   const [showSwitchMenu, setShowSwitchMenu] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const winnerScore = scores.find((s) => s.rank === 1) ?? scores[0];
   const winnerSeat = winnerScore ? players.find((p) => p.id === winnerScore.playerId) : null;
 
@@ -219,6 +222,25 @@ export function GameOverSheet({
         >
           Back to Shelf
         </button>
+        {onCloseTable && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirmClose) {
+                setConfirmClose(true);
+                return;
+              }
+              onCloseTable();
+            }}
+            className={`h-11 px-4 rounded-xl border text-sm font-semibold transition cursor-pointer shrink-0 ${
+              confirmClose
+                ? 'bg-rose-500/25 border-rose-400/60 text-rose-100'
+                : 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-400/30 text-rose-200'
+            }`}
+          >
+            {confirmClose ? 'Confirm Close?' : 'Close Table'}
+          </button>
+        )}
       </div>
 
       {isHost && onSwitchGame && showSwitchMenu && (

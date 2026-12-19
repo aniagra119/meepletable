@@ -54,6 +54,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     publicBaseUrl: config.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '',
     isPlayerConnected: (code, pid) => wsHub.isPlayerConnected(code, pid),
     onRoomChanged: (code) => wsHub.broadcastRoom(code),
+    onRoomClosed: (code, msg) => wsHub.closeRoom(code, msg),
   });
   wsHub.attachManager(rooms);
 
@@ -134,7 +135,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     } catch (err) {
       app.log.error({ err }, 'SQLite cleanup sweep failed');
     }
-  }, config.cleanupIntervalMs ?? 6 * 60 * 60 * 1000);
+  }, config.cleanupIntervalMs ?? 5 * 60 * 1000);
   cleanupTimer.unref();
 
   app.addHook('onSend', async (_req, reply, payload) => {

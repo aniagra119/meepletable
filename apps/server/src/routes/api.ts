@@ -204,13 +204,21 @@ export function registerApiRoutes(
     },
   );
 
+  app.delete<{ Params: { code: string } }>('/api/rooms/:code', async (req, reply) => {
+    const guest = requireGuest(req);
+    try {
+      return await deps.rooms.closeRoom(req.params.code, guest.id);
+    } catch (err) {
+      return handleRouteError(reply, err, 'Close table failed');
+    }
+  });
+
   app.delete<{ Params: { code: string; playerId: string } }>(
     '/api/rooms/:code/players/:playerId',
     async (req, reply) => {
       const guest = requireGuest(req);
       try {
-        const room = await deps.rooms.removePlayer(req.params.code, guest.id, req.params.playerId);
-        return { room };
+        return await deps.rooms.removePlayer(req.params.code, guest.id, req.params.playerId);
       } catch (err) {
         return handleRouteError(reply, err, 'Remove failed');
       }

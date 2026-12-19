@@ -200,12 +200,18 @@ describe('MeepleTable Server Integration', () => {
     repo.createGuest({ id: 'g-old-active', tokenHash: 'h2', recoveryCode: 'R2', name: 'Act', avatar: 'B', color: '#111', createdAt: now - 95 * D });
     repo.createGuest({ id: 'g-fresh', tokenHash: 'h3', recoveryCode: 'R3', name: 'New', avatar: 'C', color: '#222', createdAt: now - 5 * D });
 
-    const makeRoom = (code: string, status: 'lobby' | 'playing' | 'finished', updatedAt: number, hostId: string) => {
+    const makeRoom = (
+      code: string,
+      status: 'lobby' | 'playing' | 'finished',
+      updatedAt: number,
+      hostId: string,
+      opts?: { mode?: 'live' | 'async'; allBots?: boolean },
+    ) => {
       repo.saveRoom({
         code,
         gameId: 'jungo',
         hostId,
-        mode: 'live',
+        mode: opts?.mode ?? 'live',
         status,
         options: {},
         allowUndo: true,
@@ -219,36 +225,50 @@ describe('MeepleTable Server Integration', () => {
         turnDeadlineAt: null,
         createdAt: updatedAt,
         updatedAt,
-        players: [{ id: hostId, name: hostId, avatar: 'A', color: '#000', isBot: false, connected: false }],
+        players: [
+          {
+            id: hostId,
+            name: hostId,
+            avatar: 'A',
+            color: '#000',
+            isBot: Boolean(opts?.allBots),
+            connected: false,
+          },
+        ],
       });
       repo.appendLog(code, { seq: 1, playerId: hostId, summary: 'init', timestamp: updatedAt });
       repo.appendChat(code, 'public', hostId, 'Host', 'hi', updatedAt);
     };
 
-    makeRoom('LOBOLD', 'lobby', now - 25 * H, 'g-fresh');
-    makeRoom('LOBPRO', 'lobby', now - 25 * H, 'g-old-active'); // protected
-    makeRoom('PLYOLD', 'playing', now - 15 * D, 'g-fresh');
-    makeRoom('FINOLD', 'finished', now - 31 * D, 'g-fresh');
-    makeRoom('FINNEW', 'finished', now - 2 * D, 'g-fresh');
-    makeRoom('PLYNEW', 'playing', now - 1 * D, 'g-fresh');
-    makeRoom('LOBNEW', 'lobby', now - 1 * H, 'g-fresh');
+    const M = 60 * 1000;
+    makeRoom('LOBOLD', 'lobby', now - 31 * M, 'g-fresh');
+    makeRoom('LOBPRO', 'lobby', now - 31 * M, 'g-old-active'); // protected
+    makeRoom('PLYOLD', 'playing', now - 3 * H, 'g-fresh'); // live empty > 2h
+    makeRoom('PLYBOT', 'playing', now - 11 * M, 'g-fresh', { allBots: true }); // no humans > 10m
+    makeRoom('PLYASY', 'playing', now - 3 * H, 'g-fresh', { mode: 'async' }); // async kept (<14d)
+    makeRoom('FINOLD', 'finished', now - 25 * H, 'g-fresh'); // finished > 24h
+    makeRoom('FINNEW', 'finished', now - 2 * H, 'g-fresh'); // evicted by FIFO first
+    makeRoom('PLYNEW', 'playing', now - 1 * H, 'g-fresh');
+    makeRoom('LOBNEW', 'lobby', now - 10 * M, 'g-fresh');
 
     const res = repo.pruneData({
       now,
       protectedRoomCodes: new Set(['LOBPRO']),
-      maxRooms: 3, // LOBPRO (protected) + FINNEW (evicted by FIFO as oldest finished) + PLYNEW + LOBNEW -> keep 3
+      maxRooms: 4, // LOBPRO (protected) + FINNEW (evicted by FIFO) + PLYASY + PLYNEW + LOBNEW -> keep 4
       runMaintenance: false,
     });
 
-    expect(res.deletedByTtl).toBe(3); // LOBOLD, PLYOLD, FINOLD
+    expect(res.deletedByTtl).toBe(4); // LOBOLD, PLYOLD, PLYBOT, FINOLD
     expect(res.deletedByFifo).toBe(1); // FINNEW evicted first among remaining non-protected
     expect(res.deletedGuests).toBe(1); // g-old-orphan only
 
     expect(repo.getRoom('LOBOLD')).toBeNull();
     expect(repo.getRoom('PLYOLD')).toBeNull();
+    expect(repo.getRoom('PLYBOT')).toBeNull();
     expect(repo.getRoom('FINOLD')).toBeNull();
     expect(repo.getRoom('FINNEW')).toBeNull();
     expect(repo.getRoom('LOBPRO')).not.toBeNull();
+    expect(repo.getRoom('PLYASY')).not.toBeNull();
     expect(repo.getRoom('PLYNEW')).not.toBeNull();
     expect(repo.getRoom('LOBNEW')).not.toBeNull();
     expect(repo.getLog('LOBOLD')).toHaveLength(0);
@@ -1210,5 +1230,161 @@ describe('MeepleTable Server Integration', () => {
     expect(switchedBody.room.players.map((p) => p.id).sort()).toEqual(
       [g1.profile.id, g2.profile.id].sort(),
     );
+  });
+
+  it('supports manual room close with WS broadcast, host-leave handoff/auto-close, and zero-human bot cancellation', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-close-'));
+    const dbPath = join(dir, 'close.sqlite');
+    const ctx = await createServer({ dbPath, botDelayMs: 0, rateLimit: false });
+    cleanups.push(async () => {
+      await ctx.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected TCP address');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}`;
+
+    const mkGuest = async (name: string) => {
+      const res = await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      return (await res.json()) as { token: string; profile: { id: string; name: string } };
+    };
+
+    const g1 = await mkGuest('HostA');
+    const g2 = await mkGuest('GuestB');
+
+    // 1. Host leaves lobby -> promotes GuestB; then GuestB leaves -> deletes lobby
+    const lob = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${lob.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+
+    const hostLeaveRes = await fetch(
+      `${base}/api/rooms/${lob.room.code}/players/${g1.profile.id}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${g1.token}` } },
+    );
+    expect(hostLeaveRes.status).toBe(200);
+    const hostLeaveBody = (await hostLeaveRes.json()) as { room: { hostId: string } | null };
+    expect(hostLeaveBody.room?.hostId).toBe(g2.profile.id);
+
+    const lastLeaveRes = await fetch(
+      `${base}/api/rooms/${lob.room.code}/players/${g2.profile.id}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${g2.token}` } },
+    );
+    expect(lastLeaveRes.status).toBe(200);
+    expect(((await lastLeaveRes.json()) as { closed?: boolean }).closed).toBe(true);
+    expect((await fetch(`${base}/api/rooms/${lob.room.code}`)).status).toBe(404);
+
+    // 2. Active game manual close auth + WS room_closed broadcast + code 4000
+    const active = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${active.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    await fetch(`${base}/api/rooms/${active.room.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ seed: 42 }),
+    });
+
+    const ws1 = new WebSocket(`${wsBase}/ws?room=${active.room.code}&token=${g1.token}`);
+    const ws2 = new WebSocket(`${wsBase}/ws?room=${active.room.code}&token=${g2.token}`);
+    cleanups.push(() => {
+      ws1.terminate();
+      ws2.terminate();
+    });
+    await Promise.all([
+      nextWsMessage(ws1, (m) => m.type === 'room_state'),
+      nextWsMessage(ws2, (m) => m.type === 'room_state'),
+    ]);
+
+    // Non-host cannot close while host is online
+    const forbiddenClose = await fetch(`${base}/api/rooms/${active.room.code}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    expect(forbiddenClose.status).toBe(403);
+
+    // Host closes room -> ws2 receives room_closed and closes with 4000
+    const closedMsgPromise = nextWsMessage(ws2, (m) => m.type === 'room_closed');
+    const closeCodePromise = new Promise<number>((resolve) => {
+      ws2.once('close', (code) => resolve(code));
+    });
+    const hostClose = await fetch(`${base}/api/rooms/${active.room.code}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    expect(hostClose.status).toBe(200);
+    const closedMsg = await closedMsgPromise;
+    expect(closedMsg.type).toBe('room_closed');
+    expect(await closeCodePromise).toBe(4000);
+    expect((await fetch(`${base}/api/rooms/${active.room.code}`)).status).toBe(404);
+    const tablesRes = (await (
+      await fetch(`${base}/api/me/tables`, { headers: { Authorization: `Bearer ${g1.token}` } })
+    ).json()) as { tables: Array<{ code: string }> };
+    expect(tablesRes.tables.some((t) => t.code === active.room.code)).toBe(false);
+
+    // 3. Offline host & alone -> non-host can close; stepping out last human pauses bots
+    const solo = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${solo.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    await fetch(`${base}/api/rooms/${solo.room.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ seed: 9 }),
+    });
+    // Both step out -> zero humans left -> bots should NOT run runaway turns
+    const s1 = await fetch(`${base}/api/rooms/${solo.room.code}/step-out`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    expect(s1.status).toBe(200);
+    const s2 = await fetch(`${base}/api/rooms/${solo.room.code}/step-out`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    expect(s2.status).toBe(200);
+    const afterStepOut = (await s2.json()) as { room: { version: number } };
+    await new Promise((r) => setTimeout(r, 80));
+    const recheck = (await (await fetch(`${base}/api/rooms/${solo.room.code}`)).json()) as {
+      room: { version: number; status: string };
+    };
+    expect(recheck.room.version).toBe(afterStepOut.room.version);
+    expect(recheck.room.status).toBe('playing');
+
+    // Non-host can close when host is offline & no other online humans
+    const closeAbandoned = await fetch(`${base}/api/rooms/${solo.room.code}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    expect(closeAbandoned.status).toBe(200);
+    expect((await fetch(`${base}/api/rooms/${solo.room.code}`)).status).toBe(404);
   });
 });

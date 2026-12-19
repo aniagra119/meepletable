@@ -22,15 +22,19 @@ export function useRoomSocket(code: string | null, token: string | null) {
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [connected, setConnected] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [closedMessage, setClosedMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [lastNudge, setLastNudge] = useState<TurnNudgeEvent | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const closedByServerRef = useRef(false);
   const eventSeqRef = useRef(0);
 
   useEffect(() => {
     if (!code) return;
     let cancelled = false;
+    closedByServerRef.current = false;
+    setClosedMessage(null);
     let retryMs = 800;
     let retryTimer: number | undefined;
     let pingTimer: number | undefined;
@@ -123,6 +127,10 @@ export function useRoomSocket(code: string | null, token: string | null) {
             });
           } else if (msg.type === 'server_restarting') {
             setRestarting(true);
+          } else if (msg.type === 'room_closed') {
+            closedByServerRef.current = true;
+            setRoom(null);
+            setClosedMessage(msg.message);
           } else if (msg.type === 'error') {
             if (msg.code === 'CONFLICT') {
               void api
@@ -141,7 +149,7 @@ export function useRoomSocket(code: string | null, token: string | null) {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         if (pingTimer) {
           window.clearInterval(pingTimer);
           pingTimer = undefined;
@@ -152,6 +160,7 @@ export function useRoomSocket(code: string | null, token: string | null) {
         }
         if (cancelled) return;
         setConnected(false);
+        if (ev.code === 4000 || closedByServerRef.current) return;
         const jittered = Math.round(retryMs * (0.7 + Math.random() * 0.6));
         retryTimer = window.setTimeout(connect, jittered);
         retryMs = Math.min(8000, retryMs * 1.5);
@@ -215,10 +224,12 @@ export function useRoomSocket(code: string | null, token: string | null) {
     setRoom,
     connected,
     restarting,
+    closedMessage,
     error,
     reactions,
     lastNudge,
     clearError: () => setError(null),
+    clearClosedMessage: () => setClosedMessage(null),
     clearNudge: () => setLastNudge(null),
     sendAction: (action: unknown, expectedVersion?: number) =>
       sendMessage({ type: 'action', action, expectedVersion }),

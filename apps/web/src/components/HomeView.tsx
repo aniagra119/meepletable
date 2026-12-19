@@ -27,6 +27,8 @@ interface HomeViewProps {
   token: string;
   games: GameMeta[];
   tables: ActiveTableItem[];
+  notice?: string | null;
+  onDismissNotice?: () => void;
   onOpenRoom: (code: string) => void;
   onRefreshTables: () => void;
   onSignOut: () => void;
@@ -39,6 +41,8 @@ export function HomeView({
   token,
   games,
   tables,
+  notice = null,
+  onDismissNotice,
   onOpenRoom,
   onRefreshTables,
   onSignOut,
@@ -53,6 +57,8 @@ export function HomeView({
   const [filter, setFilter] = useState<ShelfFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [confirmCloseCode, setConfirmCloseCode] = useState<string | null>(null);
+  const [closingCode, setClosingCode] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -243,6 +249,21 @@ export function HomeView({
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-5 space-y-6">
+        {notice && (
+          <div className="rounded-2xl bg-amber-500/12 border border-amber-400/35 px-4 py-2.5 text-sm text-amber-100 flex items-center justify-between gap-3">
+            <span>{notice}</span>
+            {onDismissNotice && (
+              <button
+                type="button"
+                onClick={onDismissNotice}
+                aria-label="Dismiss notice"
+                className="p-1 rounded-lg hover:bg-white/[0.08] text-amber-200 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
         {error && (
           <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-sm text-rose-200">
             {error}
@@ -312,11 +333,46 @@ export function HomeView({
               </button>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-1">
-              {tables.map((t) => (
-                <button
+              {tables.map((t) => {
+                const canCloseDirect =
+                  t.hostId === profile.id || t.status === 'finished' || t.playerCount <= 1;
+                const isLobbyLeave = !canCloseDirect && t.status === 'lobby';
+                const canDismiss = canCloseDirect || isLobbyLeave;
+                const isConfirming = confirmCloseCode === t.code;
+                const handleDismissTable = async (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  if (!isConfirming) {
+                    setConfirmCloseCode(t.code);
+                    return;
+                  }
+                  setClosingCode(t.code);
+                  setError(null);
+                  try {
+                    if (canCloseDirect) {
+                      await api.closeRoom(token, t.code);
+                    } else {
+                      await api.removePlayer(token, t.code, profile.id);
+                    }
+                    setConfirmCloseCode(null);
+                    onRefreshTables();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Failed to close table');
+                  } finally {
+                    setClosingCode(null);
+                  }
+                };
+                return (
+                <div
                   key={t.code}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onOpenRoom(t.code)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onOpenRoom(t.code);
+                    }
+                  }}
                   className={`min-w-[250px] text-left rounded-2xl overflow-hidden border card-elevated shrink-0 bg-[#16181d]/92 cursor-pointer ${
                     t.isYourTurn
                       ? 'border-[#d4b982]/60'
@@ -326,19 +382,41 @@ export function HomeView({
                   <div className="relative h-12">
                     <GameCoverBanner gameId={t.gameId} hideFan className="w-full h-12 block" />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#16181d] via-[#16181d]/45 to-transparent" />
-                    <div className="absolute top-2 left-2.5 right-2.5 flex items-center justify-between">
+                    <div className="absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
                       <span className="font-mono text-[11px] font-semibold text-zinc-200 bg-black/60 border border-white/[0.12] px-2 py-0.5 rounded-md">
                         {t.code}
                       </span>
-                      {t.isYourTurn ? (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] shadow">
-                          Your Turn
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-black/55 text-zinc-300 capitalize">
-                          {t.status}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1">
+                        {t.isYourTurn ? (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f2ede2] text-[#121316] shadow">
+                            Your Turn
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-black/55 text-zinc-300 capitalize">
+                            {t.status}
+                          </span>
+                        )}
+                        {canDismiss && (
+                          <button
+                            type="button"
+                            disabled={closingCode === t.code}
+                            onClick={(e) => void handleDismissTable(e)}
+                            title={canCloseDirect ? 'Close table' : 'Leave lobby'}
+                            aria-label={
+                              isConfirming
+                                ? `Confirm ${canCloseDirect ? 'close' : 'leave'} ${t.code}`
+                                : `${canCloseDirect ? 'Close' : 'Leave'} table ${t.code}`
+                            }
+                            className={`h-5 rounded-full text-[10px] font-semibold flex items-center justify-center transition cursor-pointer border ${
+                              isConfirming
+                                ? 'px-2 bg-rose-500/85 border-rose-300 text-white'
+                                : 'w-5 bg-black/60 hover:bg-rose-500/75 border-white/[0.15] text-zinc-200'
+                            }`}
+                          >
+                            {isConfirming ? (canCloseDirect ? 'Close?' : 'Leave?') : <X className="w-3 h-3" />}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -353,8 +431,9 @@ export function HomeView({
                     </div>
                     <ArrowRight className="w-4 h-4 text-zinc-500 shrink-0" />
                   </div>
-                </button>
-              ))}
+                </div>
+                );
+              })}
             </div>
           </section>
         )}

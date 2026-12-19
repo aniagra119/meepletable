@@ -113,5 +113,6 @@ export type ServerMessage =
       timestamp: number;
     }
   | { type: 'server_restarting'; message: string }
+  | { type: 'room_closed'; code: string; message: string }
   | { type: 'error'; message: string; code?: string }
   | { type: 'pong'; serverTime: number };

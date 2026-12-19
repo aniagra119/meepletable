@@ -38,6 +38,7 @@ export class RoomManager {
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly presenceChecker?: (roomCode: string, playerId: string) => boolean;
   private readonly onRoomChanged?: (roomCode: string) => void;
+  private readonly onRoomClosed?: (roomCode: string, message: string) => void;
   private readonly bots: BotScheduler;
   private readonly webhooks: WebhookNotifier;
 
@@ -47,10 +48,12 @@ export class RoomManager {
     opts: RoomManagerOptions & {
       isPlayerConnected?: (roomCode: string, playerId: string) => boolean;
       onRoomChanged?: (roomCode: string) => void;
+      onRoomClosed?: (roomCode: string, message: string) => void;
     } = {},
   ) {
     this.presenceChecker = opts.isPlayerConnected;
     this.onRoomChanged = opts.onRoomChanged;
+    this.onRoomClosed = opts.onRoomClosed;
     this.webhooks = new WebhookNotifier(registry, opts.publicBaseUrl ?? '');
     this.bots = new BotScheduler({
       repo,
@@ -522,7 +525,11 @@ export class RoomManager {
     });
   }
 
-  async removePlayer(code: string, requesterId: string, targetPlayerId: string): Promise<RoomDetail> {
+  async removePlayer(
+    code: string,
+    requesterId: string,
+    targetPlayerId: string,
+  ): Promise<{ room: RoomDetail | null; closed?: boolean }> {
     return this.withLock(code, () => {
       const room = this.repo.getRoom(code);
       if (!room) throw new NotFoundError('Room not found');
@@ -532,15 +539,66 @@ export class RoomManager {
       if (requesterId !== room.hostId && requesterId !== targetPlayerId) {
         throw new ForbiddenError('Only host can remove other players');
       }
-      if (targetPlayerId === room.hostId) {
-        throw new ValidationError('Host cannot leave without closing lobby');
-      }
       room.players = room.players.filter((p) => p.id !== targetPlayerId);
+      if (targetPlayerId === room.hostId) {
+        const nextHost = room.players.find((p) => !p.isBot && !p.kicked);
+        if (!nextHost) {
+          this.bots.cancel(room.code);
+          this.repo.deleteRoom(room.code);
+          this.onRoomClosed?.(room.code, 'Lobby closed after host left.');
+          return { room: null, closed: true };
+        }
+        room.hostId = nextHost.id;
+        room.updatedAt = Date.now();
+        this.repo.saveRoom(room, { expectedVersion: room.version });
+        this.appendSystemChat(room.code, `${nextHost.name} is now Host.`);
+        this.onRoomChanged?.(room.code);
+        return { room: this.getRoomDetail(room.code, requesterId)! };
+      }
       room.updatedAt = Date.now();
       this.repo.saveRoom(room, { expectedVersion: room.version });
       this.onRoomChanged?.(room.code);
-      return this.getRoomDetail(room.code, requesterId)!;
+      return { room: this.getRoomDetail(room.code, requesterId)! };
     });
+  }
+
+  async closeRoom(code: string, requesterId: string): Promise<{ code: string; closed: true }> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      const seat = room.players.find((p) => p.id === requesterId);
+      if (!seat) {
+        throw new ForbiddenError('Only seated players can close this table');
+      }
+
+      const isConnected = (playerId: string) =>
+        this.presenceChecker ? this.presenceChecker(room.code, playerId) : false;
+      const otherOnlineHumans = room.players.filter(
+        (p) => p.id !== requesterId && !p.isBot && !p.kicked && isConnected(p.id),
+      );
+      const activeHumans = room.players.filter((p) => !p.isBot && !p.kicked);
+
+      const allowed =
+        requesterId === room.hostId ||
+        room.status === 'finished' ||
+        activeHumans.length <= 1 ||
+        (!isConnected(room.hostId) && otherOnlineHumans.length === 0);
+
+      if (!allowed) {
+        throw new ForbiddenError(
+          'Only the host can close an active table while other players are online',
+        );
+      }
+
+      this.bots.cancel(room.code);
+      this.repo.deleteRoom(room.code);
+      this.onRoomClosed?.(room.code, `${seat.originalName ?? seat.name} closed the table.`);
+      return { code: room.code, closed: true };
+    });
+  }
+
+  pauseEmptyRoom(code: string): void {
+    this.bots.cancel(code.toUpperCase());
   }
 
   async updateSettings(
@@ -911,7 +969,11 @@ export class RoomManager {
         room.code,
         `${origName} stepped out — a bot is holding the seat.${promoted ? ` ${promoted} is now Host.` : ''}`,
       );
-      this.bots.scheduleOrRunSync(room.code);
+      if (room.players.some((p) => !p.isBot && !p.kicked)) {
+        this.bots.scheduleOrRunSync(room.code);
+      } else {
+        this.bots.cancel(room.code);
+      }
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, playerId)!;
     });
@@ -1084,7 +1146,11 @@ export class RoomManager {
             room.code,
             `${origTargetName} was voted out and replaced by a bot.${promoted ? ` ${promoted} is now Host.` : ''}`,
           );
-          this.bots.scheduleOrRunSync(room.code);
+          if (room.players.some((p) => !p.isBot && !p.kicked)) {
+            this.bots.scheduleOrRunSync(room.code);
+          } else {
+            this.bots.cancel(room.code);
+          }
         }
       } else {
         room.kickVote = vote;

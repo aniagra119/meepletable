@@ -96,6 +96,20 @@ test.describe('Mobile 375x812 smoke & 3D card containment', () => {
       ).toBeLessThanOrEqual(376);
     }
 
+    // Verify manual Close Table flow from Lobby at 375px
+    await page.goto('/');
+    const skCard = page
+      .locator('div.rounded-2xl')
+      .filter({ has: page.getByRole('heading', { name: 'Skull King', exact: true }) })
+      .first();
+    await skCard.getByRole('button', { name: 'Create Table' }).click();
+    await expect(page).toHaveURL(/\/room\/[A-Z0-9]+/);
+    const closeBtn = page.getByRole('button', { name: 'Close Table' });
+    await expect(closeBtn).toBeVisible();
+    await closeBtn.click();
+    await page.getByRole('button', { name: 'Confirm Close Table?' }).click();
+    await expect(page.getByText('Table closed.')).toBeVisible();
+
     expect(pageErrors, `Uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
   });
 });

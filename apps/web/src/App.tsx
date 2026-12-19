@@ -23,16 +23,20 @@ export function App() {
   const [games, setGames] = useState<GameMeta[]>([]);
   const [tables, setTables] = useState<ActiveTableItem[]>([]);
   const [activeCode, setActiveCode] = useState<string | null>(() => parseRoomFromPath());
+  const [roomLoadError, setRoomLoadError] = useState<string | null>(null);
+  const [shelfNotice, setShelfNotice] = useState<string | null>(null);
 
   const {
     room,
     setRoom,
     connected,
     restarting,
+    closedMessage,
     error: socketError,
     reactions,
     lastNudge,
     clearError,
+    clearClosedMessage,
     clearNudge,
     sendAction,
     sendUndo,
@@ -51,6 +55,7 @@ export function App() {
   const navigateToRoom = useCallback((code: string | null) => {
     setActiveCode(code);
     setRoom(null);
+    setRoomLoadError(null);
     const nextUrl = code ? `/room/${code}` : '/';
     if (window.location.pathname !== nextUrl) {
       window.history.pushState({}, '', nextUrl);
@@ -88,20 +93,37 @@ export function App() {
       });
   }, [session?.token]);
 
+  useEffect(() => {
+    if (!closedMessage) return;
+    setShelfNotice(closedMessage);
+    clearClosedMessage();
+    refreshTables();
+    navigateToRoom(null);
+  }, [closedMessage, clearClosedMessage, refreshTables, navigateToRoom]);
+
   // Auto-join lobby if user opens an invite URL /room/CODE
   useEffect(() => {
     if (!session || !activeCode || room) return;
+    let cancelled = false;
+    setRoomLoadError(null);
     void api
       .joinRoom(session.token, activeCode)
-      .then((res) => setRoom(res.room))
+      .then((res) => {
+        if (!cancelled) setRoom(res.room);
+      })
       .catch(async () => {
         try {
           const res = await api.getRoom(activeCode, session.token);
-          setRoom(res.room);
+          if (!cancelled) setRoom(res.room);
         } catch {
-          // Room not found
+          if (!cancelled) {
+            setRoomLoadError('This table no longer exists or has been closed.');
+          }
         }
       });
+    return () => {
+      cancelled = true;
+    };
   }, [session, activeCode, room, setRoom]);
 
   if (!session) {
@@ -134,6 +156,11 @@ export function App() {
             refreshTables();
             navigateToRoom(null);
           }}
+          onRoomClosed={(msg) => {
+            if (msg) setShelfNotice(msg);
+            refreshTables();
+            navigateToRoom(null);
+          }}
           onRoomUpdated={(r: RoomDetail) => setRoom(r)}
         />
       );
@@ -161,6 +188,11 @@ export function App() {
           refreshTables();
           navigateToRoom(null);
         }}
+        onRoomClosed={(msg) => {
+          if (msg) setShelfNotice(msg);
+          refreshTables();
+          navigateToRoom(null);
+        }}
         onRoomUpdated={(r: RoomDetail) => setRoom(r)}
       />
     );
@@ -169,11 +201,16 @@ export function App() {
   if (activeCode && !room) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col items-center justify-center p-6 gap-4">
-        <div className="text-sm text-slate-400">Connecting to table {activeCode}...</div>
+        <div className="text-sm text-slate-300 text-center max-w-sm">
+          {roomLoadError ?? `Connecting to table ${activeCode}...`}
+        </div>
         <button
           type="button"
-          onClick={() => navigateToRoom(null)}
-          className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-semibold"
+          onClick={() => {
+            refreshTables();
+            navigateToRoom(null);
+          }}
+          className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer"
         >
           Back to Game Shelf
         </button>
@@ -187,6 +224,8 @@ export function App() {
       token={session.token}
       games={games}
       tables={tables}
+      notice={shelfNotice}
+      onDismissNotice={() => setShelfNotice(null)}
       onOpenRoom={(code) => navigateToRoom(code)}
       onRefreshTables={refreshTables}
       onSignOut={() => {

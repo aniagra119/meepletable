@@ -49,12 +49,14 @@ export interface RoomRecord {
 export interface PruneOptions {
   now?: number;
   protectedRoomCodes?: ReadonlySet<string>;
-  lobbyTtlMs?: number;       // default 24h
-  playingTtlMs?: number;     // default 14d
-  finishedTtlMs?: number;    // default 30d
-  maxRooms?: number;         // default 500 (FIFO cap)
-  orphanGuestTtlMs?: number; // default 90d
-  runMaintenance?: boolean;  // default true (wal_checkpoint + optimize if rows deleted)
+  lobbyTtlMs?: number;             // default 30m
+  playingTtlMs?: number;           // default 2h (empty live games)
+  asyncPlayingTtlMs?: number;      // default 14d (async turn-based games)
+  abandonedNoHumansTtlMs?: number; // default 10m (playing games with 0 active humans)
+  finishedTtlMs?: number;          // default 24h
+  maxRooms?: number;               // default 500 (FIFO cap)
+  orphanGuestTtlMs?: number;       // default 90d
+  runMaintenance?: boolean;        // default true (wal_checkpoint + optimize if rows deleted)
 }
 
 export interface PruneResult {
@@ -457,12 +459,19 @@ export class Repository {
       .reverse();
   }
 
+  deleteRoom(code: string): boolean {
+    const info = this.db.prepare(`DELETE FROM rooms WHERE code = ?`).run(code.toUpperCase());
+    return Number(info.changes ?? 0) > 0;
+  }
+
   pruneData(opts: PruneOptions = {}): PruneResult {
     const now = opts.now ?? Date.now();
     const protectedCodes = opts.protectedRoomCodes ?? new Set<string>();
-    const lobbyCutoff = now - (opts.lobbyTtlMs ?? 24 * HOUR_MS);
-    const playingCutoff = now - (opts.playingTtlMs ?? 14 * DAY_MS);
-    const finishedCutoff = now - (opts.finishedTtlMs ?? 30 * DAY_MS);
+    const lobbyCutoff = now - (opts.lobbyTtlMs ?? 30 * 60 * 1000);
+    const livePlayingCutoff = now - (opts.playingTtlMs ?? 2 * HOUR_MS);
+    const asyncPlayingCutoff = now - (opts.asyncPlayingTtlMs ?? 14 * DAY_MS);
+    const abandonedNoHumansCutoff = now - (opts.abandonedNoHumansTtlMs ?? 10 * 60 * 1000);
+    const finishedCutoff = now - (opts.finishedTtlMs ?? 24 * HOUR_MS);
     const maxRooms = opts.maxRooms ?? 500;
     const orphanGuestCutoff = now - (opts.orphanGuestTtlMs ?? 90 * DAY_MS);
 
@@ -476,10 +485,21 @@ export class Repository {
         .prepare(
           `SELECT code FROM rooms
            WHERE (status = 'lobby' AND updated_at < ?)
-              OR (status = 'playing' AND updated_at < ?)
+              OR (status = 'playing' AND mode = 'live' AND updated_at < ?)
+              OR (status = 'playing' AND mode != 'live' AND updated_at < ?)
+              OR (status = 'playing' AND updated_at < ? AND NOT EXISTS (
+                SELECT 1 FROM room_players rp
+                WHERE rp.room_code = rooms.code AND rp.is_bot = 0 AND rp.kicked = 0
+              ))
               OR (status = 'finished' AND updated_at < ?)`,
         )
-        .all(lobbyCutoff, playingCutoff, finishedCutoff) as Array<{ code: string }>;
+        .all(
+          lobbyCutoff,
+          livePlayingCutoff,
+          asyncPlayingCutoff,
+          abandonedNoHumansCutoff,
+          finishedCutoff,
+        ) as Array<{ code: string }>;
 
       const deleteRoom = this.db.prepare(`DELETE FROM rooms WHERE code = ?`);
       for (const row of ttlRows) {

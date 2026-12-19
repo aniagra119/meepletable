@@ -48,6 +48,7 @@ interface GameShellProps {
   onReaction?: (emoji: string) => void;
   onNudge?: (targetPlayerId: string) => void;
   onBack: () => void;
+  onRoomClosed?: (message?: string) => void;
   onRoomUpdated: (room: RoomDetail) => void;
 }
 
@@ -81,6 +82,7 @@ export function GameShell({
   onReaction,
   onNudge,
   onBack,
+  onRoomClosed,
   onRoomUpdated,
 }: GameShellProps) {
   const [showRules, setShowRules] = useState(false);
@@ -92,6 +94,7 @@ export function GameShell({
   const [actionPending, setActionPending] = useState(false);
   const [seatActionBusy, setSeatActionBusy] = useState(false);
   const [seatActionError, setSeatActionError] = useState<string | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [hintsEnabled, setHintsEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(HINTS_KEY);
@@ -232,6 +235,32 @@ export function GameShell({
   const canClaimHost = Boolean(
     !isHost && hostOffline && viewerSeat && !viewerSeat.isBot && !viewerSeat.kicked,
   );
+  const activeHumans = room.players.filter((p) => !p.isBot && !p.kicked);
+  const otherOnlineHumans = room.players.filter(
+    (p) => p.id !== viewerId && !p.isBot && !p.kicked && p.connected,
+  );
+  const canCloseTable = Boolean(
+    viewerSeat &&
+      (isHost ||
+        room.status === 'finished' ||
+        activeHumans.length <= 1 ||
+        (hostOffline && otherOnlineHumans.length === 0)),
+  );
+
+  const handleCloseTable = async () => {
+    setSeatActionBusy(true);
+    setSeatActionError(null);
+    try {
+      await api.closeRoom(token, room.code);
+      if (onRoomClosed) onRoomClosed('Table closed.');
+      else onBack();
+    } catch (err) {
+      setSeatActionError(err instanceof Error ? err.message : 'Failed to close table');
+      setConfirmClose(false);
+    } finally {
+      setSeatActionBusy(false);
+    }
+  };
 
   const dispatchWithSound = (action: unknown) => {
     if (!canActNow) return;
@@ -414,6 +443,28 @@ export function GameShell({
         {seatActionError && (
           <div className="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2 py-1">
             {seatActionError}
+          </div>
+        )}
+        {canCloseTable && (
+          <div className="pt-1 border-t border-slate-800/80">
+            <button
+              type="button"
+              disabled={seatActionBusy}
+              onClick={() => {
+                if (!confirmClose) {
+                  setConfirmClose(true);
+                  return;
+                }
+                void handleCloseTable();
+              }}
+              className={`w-full py-1.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                confirmClose
+                  ? 'bg-rose-500/25 border-rose-400/60 text-rose-100'
+                  : 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-400/25 text-rose-200'
+              }`}
+            >
+              {confirmClose ? 'Confirm Close Table?' : 'Close Table'}
+            </button>
           </div>
         )}
       </div>
@@ -914,6 +965,7 @@ export function GameShell({
               isHost={room.hostId === viewerId}
               onRematch={handleRematch}
               onSwitchGame={(gid) => void handleSwitchGame(gid)}
+              onCloseTable={canCloseTable ? () => void handleCloseTable() : undefined}
               onBackHome={onBack}
             />
           )}
