@@ -1,10 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   ActionLogEntry,
+  BotDifficulty,
   ChatMessage,
+  KickVoteState,
   PlayerSeat,
   RoomMode,
   RoomStatus,
+  SessionStanding,
   UndoSnapshot,
 } from '@meepletable/engine';
 import { ConflictError } from '../errors.js';
@@ -27,6 +30,7 @@ export interface RoomRecord {
   status: RoomStatus;
   options: Record<string, unknown>;
   allowUndo: boolean;
+  botDifficulty?: BotDifficulty;
   turnTimeoutHours: number | null;
   webhookUrl: string | null;
   state: unknown | null;
@@ -35,6 +39,8 @@ export interface RoomRecord {
   undoStack: Array<UndoSnapshot<unknown>>;
   activePlayerIds: string[];
   turnDeadlineAt: number | null;
+  kickVote?: KickVoteState | null;
+  sessionStandings?: SessionStanding[];
   createdAt: number;
   updatedAt: number;
   players: PlayerSeat[];
@@ -129,16 +135,21 @@ export class Repository {
       const stateJson = room.state !== null ? JSON.stringify(room.state) : null;
       const undoStackJson = JSON.stringify(room.undoStack);
       const activeIdsJson = JSON.stringify(room.activePlayerIds);
+      const botDifficulty = room.botDifficulty ?? 'tactical';
+      const kickVoteJson = room.kickVote ? JSON.stringify(room.kickVote) : null;
+      const sessionStandingsJson = JSON.stringify(room.sessionStandings ?? []);
 
       if (opts?.expectedVersion !== undefined) {
         const info = this.db
           .prepare(
             `UPDATE rooms SET
+              game_id = ?,
               host_id = ?,
               mode = ?,
               status = ?,
               options_json = ?,
               allow_undo = ?,
+              bot_difficulty = ?,
               turn_timeout_hours = ?,
               webhook_url = ?,
               state_json = ?,
@@ -147,15 +158,19 @@ export class Repository {
               undo_stack_json = ?,
               active_player_ids_json = ?,
               turn_deadline_at = ?,
+              kick_vote_json = ?,
+              session_standings_json = ?,
               updated_at = ?
              WHERE code = ? AND version = ?`,
           )
           .run(
+            room.gameId,
             room.hostId,
             room.mode,
             room.status,
             optionsJson,
             room.allowUndo ? 1 : 0,
+            botDifficulty,
             room.turnTimeoutHours,
             room.webhookUrl,
             stateJson,
@@ -164,6 +179,8 @@ export class Repository {
             undoStackJson,
             activeIdsJson,
             room.turnDeadlineAt,
+            kickVoteJson,
+            sessionStandingsJson,
             room.updatedAt,
             room.code,
             opts.expectedVersion,
@@ -176,15 +193,18 @@ export class Repository {
           .prepare(
             `INSERT INTO rooms (
               code, game_id, host_id, mode, status, options_json, allow_undo,
-              turn_timeout_hours, webhook_url, state_json, rng_state, version,
-              undo_stack_json, active_player_ids_json, turn_deadline_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              bot_difficulty, turn_timeout_hours, webhook_url, state_json, rng_state, version,
+              undo_stack_json, active_player_ids_json, turn_deadline_at, kick_vote_json,
+              session_standings_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(code) DO UPDATE SET
+              game_id = excluded.game_id,
               host_id = excluded.host_id,
               mode = excluded.mode,
               status = excluded.status,
               options_json = excluded.options_json,
               allow_undo = excluded.allow_undo,
+              bot_difficulty = excluded.bot_difficulty,
               turn_timeout_hours = excluded.turn_timeout_hours,
               webhook_url = excluded.webhook_url,
               state_json = excluded.state_json,
@@ -193,6 +213,8 @@ export class Repository {
               undo_stack_json = excluded.undo_stack_json,
               active_player_ids_json = excluded.active_player_ids_json,
               turn_deadline_at = excluded.turn_deadline_at,
+              kick_vote_json = excluded.kick_vote_json,
+              session_standings_json = excluded.session_standings_json,
               updated_at = excluded.updated_at`,
           )
           .run(
@@ -203,6 +225,7 @@ export class Repository {
             room.status,
             optionsJson,
             room.allowUndo ? 1 : 0,
+            botDifficulty,
             room.turnTimeoutHours,
             room.webhookUrl,
             stateJson,
@@ -211,6 +234,8 @@ export class Repository {
             undoStackJson,
             activeIdsJson,
             room.turnDeadlineAt,
+            kickVoteJson,
+            sessionStandingsJson,
             room.createdAt,
             room.updatedAt,
           );
@@ -218,8 +243,10 @@ export class Repository {
 
       this.db.prepare(`DELETE FROM room_players WHERE room_code = ?`).run(room.code);
       const insertSeat = this.db.prepare(
-        `INSERT INTO room_players (room_code, player_id, seat_index, name, avatar, color, is_bot, team, ready)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO room_players (
+          room_code, player_id, seat_index, name, avatar, color, is_bot, team, ready,
+          bot_takeover, kicked, original_name
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       room.players.forEach((p, idx) => {
         insertSeat.run(
@@ -232,6 +259,9 @@ export class Repository {
           p.isBot ? 1 : 0,
           p.team ?? null,
           1,
+          p.botTakeover ? 1 : 0,
+          p.kicked ? 1 : 0,
+          p.originalName ?? null,
         );
       });
 
@@ -284,6 +314,9 @@ export class Repository {
       status: String(r.status) as RoomStatus,
       options: JSON.parse(String(r.options_json)) as Record<string, unknown>,
       allowUndo: Number(r.allow_undo) === 1,
+      botDifficulty: (String(r.bot_difficulty ?? 'tactical') === 'chill'
+        ? 'chill'
+        : 'tactical') as BotDifficulty,
       turnTimeoutHours: r.turn_timeout_hours !== null ? Number(r.turn_timeout_hours) : null,
       webhookUrl: r.webhook_url !== null ? String(r.webhook_url) : null,
       state: r.state_json !== null ? JSON.parse(String(r.state_json)) : null,
@@ -292,6 +325,12 @@ export class Repository {
       undoStack: JSON.parse(String(r.undo_stack_json)) as Array<UndoSnapshot<unknown>>,
       activePlayerIds: JSON.parse(String(r.active_player_ids_json)) as string[],
       turnDeadlineAt: r.turn_deadline_at !== null ? Number(r.turn_deadline_at) : null,
+      kickVote: r.kick_vote_json
+        ? (JSON.parse(String(r.kick_vote_json)) as KickVoteState)
+        : null,
+      sessionStandings: r.session_standings_json
+        ? (JSON.parse(String(r.session_standings_json)) as SessionStanding[])
+        : [],
       createdAt: Number(r.created_at),
       updatedAt: Number(r.updated_at),
       players: seats.map((s) => ({
@@ -302,6 +341,9 @@ export class Repository {
         isBot: Number(s.is_bot) === 1,
         connected: false,
         team: s.team ? (String(s.team) as 'white' | 'black') : undefined,
+        botTakeover: Number(s.bot_takeover ?? 0) === 1 || undefined,
+        kicked: Number(s.kicked ?? 0) === 1 || undefined,
+        originalName: s.original_name ? String(s.original_name) : undefined,
       })),
     };
   }

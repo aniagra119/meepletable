@@ -390,6 +390,36 @@ export function LobbyView({
                             </button>
                           )}
 
+                          {!isHost &&
+                            !p.isBot &&
+                            !isMe &&
+                            Boolean(mySeat && !mySeat.isBot) &&
+                            (p.id !== room.hostId || !p.connected) && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => run(() => api.voteKick(token, room.code, p.id))}
+                                className="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-[10px] font-medium text-rose-200 transition cursor-pointer"
+                              >
+                                Vote Out
+                              </button>
+                            )}
+
+                          {isMe &&
+                            !isHost &&
+                            Boolean(
+                              room.players.find((pl) => pl.id === room.hostId && !pl.isBot && !pl.connected),
+                            ) && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => run(() => api.transferHost(token, room.code, viewerId))}
+                                className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-[10px] font-semibold text-amber-200 transition cursor-pointer"
+                              >
+                                Claim Host
+                              </button>
+                            )}
+
                           {isHost && p.id !== room.hostId && (
                             <button
                               type="button"

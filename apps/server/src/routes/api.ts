@@ -285,4 +285,86 @@ export function registerApiRoutes(
       return handleRouteError(reply, err, 'Rematch failed');
     }
   });
+
+  app.post<{ Params: { code: string } }>('/api/rooms/:code/step-out', async (req, reply) => {
+    const guest = requireGuest(req);
+    try {
+      const room = await deps.rooms.stepOutToBot(req.params.code, guest.id);
+      return { room };
+    } catch (err) {
+      return handleRouteError(reply, err, 'Step out failed');
+    }
+  });
+
+  app.post<{ Params: { code: string }; Body: { targetPlayerId: string; enabled: boolean } }>(
+    '/api/rooms/:code/stand-in',
+    async (req, reply) => {
+      const guest = requireGuest(req);
+      try {
+        const room = await deps.rooms.setBotStandIn(
+          req.params.code,
+          guest.id,
+          req.body.targetPlayerId,
+          Boolean(req.body.enabled),
+        );
+        return { room };
+      } catch (err) {
+        return handleRouteError(reply, err, 'Bot stand-in update failed');
+      }
+    },
+  );
+
+  app.post<{ Params: { code: string } }>('/api/rooms/:code/reclaim', async (req, reply) => {
+    const guest = requireGuest(req);
+    try {
+      const room = await deps.rooms.reclaimSeat(req.params.code, guest.id);
+      return { room };
+    } catch (err) {
+      return handleRouteError(reply, err, 'Seat reclaim failed');
+    }
+  });
+
+  app.post<{ Params: { code: string }; Body: { targetPlayerId: string } }>(
+    '/api/rooms/:code/vote-kick',
+    async (req, reply) => {
+      const guest = requireGuest(req);
+      try {
+        const room = await deps.rooms.castKickVote(
+          req.params.code,
+          guest.id,
+          req.body.targetPlayerId,
+        );
+        return { room };
+      } catch (err) {
+        return handleRouteError(reply, err, 'Vote failed');
+      }
+    },
+  );
+
+  app.delete<{ Params: { code: string } }>('/api/rooms/:code/vote-kick', async (req, reply) => {
+    const guest = requireGuest(req);
+    try {
+      const room = await deps.rooms.cancelKickVote(req.params.code, guest.id);
+      return { room };
+    } catch (err) {
+      return handleRouteError(reply, err, 'Cancel vote failed');
+    }
+  });
+
+  app.post<{ Params: { code: string }; Body: { targetPlayerId: string } }>(
+    '/api/rooms/:code/host',
+    async (req, reply) => {
+      const guest = requireGuest(req);
+      try {
+        const room = await deps.rooms.transferHost(
+          req.params.code,
+          guest.id,
+          req.body.targetPlayerId,
+        );
+        return { room };
+      } catch (err) {
+        return handleRouteError(reply, err, 'Host transfer failed');
+      }
+    },
+  );
 }

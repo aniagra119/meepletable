@@ -81,5 +81,20 @@ export function openDatabase(dbPath: string): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_chat_room ON chat_messages(room_code, id);
   `);
 
+  // Idempotent column migrations for existing production SQLite databases
+  const ensureColumn = (table: string, column: string, definition: string) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  };
+
+  ensureColumn('rooms', 'bot_difficulty', "TEXT NOT NULL DEFAULT 'tactical'");
+  ensureColumn('rooms', 'kick_vote_json', 'TEXT');
+  ensureColumn('rooms', 'session_standings_json', "TEXT NOT NULL DEFAULT '[]'");
+  ensureColumn('room_players', 'bot_takeover', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('room_players', 'kicked', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('room_players', 'original_name', 'TEXT');
+
   return db;
 }

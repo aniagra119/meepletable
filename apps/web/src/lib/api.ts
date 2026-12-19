@@ -150,4 +150,40 @@ export const api = {
       { method: 'POST' },
       token,
     ),
+  stepOutToBot: (token: string, code: string) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/step-out`,
+      { method: 'POST' },
+      token,
+    ),
+  setBotStandIn: (token: string, code: string, targetPlayerId: string, enabled: boolean) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/stand-in`,
+      { method: 'POST', body: JSON.stringify({ targetPlayerId, enabled }) },
+      token,
+    ),
+  reclaimSeat: (token: string, code: string) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/reclaim`,
+      { method: 'POST' },
+      token,
+    ),
+  voteKick: (token: string, code: string, targetPlayerId: string) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/vote-kick`,
+      { method: 'POST', body: JSON.stringify({ targetPlayerId }) },
+      token,
+    ),
+  cancelKickVote: (token: string, code: string) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/vote-kick`,
+      { method: 'DELETE' },
+      token,
+    ),
+  transferHost: (token: string, code: string, targetPlayerId: string) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/host`,
+      { method: 'POST', body: JSON.stringify({ targetPlayerId }) },
+      token,
+    ),
 };

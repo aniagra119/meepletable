@@ -945,4 +945,176 @@ describe('MeepleTable Server Integration', () => {
     closed = true;
     await restartNotice;
   });
+
+  it('supports vote-out to bot (with 2p online guard), self step-out/reclaim, and offline host claim', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-vote-'));
+    const dbPath = join(dir, 'vote.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0 });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}`;
+
+    const mkGuest = async (name: string, avatar: string, color: string) =>
+      (await (
+        await fetch(`${base}/api/guest`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, avatar, color }),
+        })
+      ).json()) as { token: string; profile: { id: string } };
+
+    const g1 = await mkGuest('HostA', '🦊', '#f59e0b');
+    const g2 = await mkGuest('PlayerB', '🐼', '#3b82f6');
+    const g3 = await mkGuest('PlayerC', '🦉', '#10b981');
+
+    // A) 2-player game: online target blocked (409), offline target allowed (replaces with bot + blocks kicked player)
+    const r2 = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${r2.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    await fetch(`${base}/api/rooms/${r2.room.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ seed: 11 }),
+    });
+
+    const ws1 = new WebSocket(`${wsBase}/ws?room=${r2.room.code}&token=${g1.token}`);
+    const ws2 = new WebSocket(`${wsBase}/ws?room=${r2.room.code}&token=${g2.token}`);
+    cleanups.push(() => {
+      ws1.terminate();
+      ws2.terminate();
+    });
+    await Promise.all([
+      nextWsMessage(ws1, (m) => m.type === 'room_state'),
+      nextWsMessage(ws2, (m) => m.type === 'room_state'),
+    ]);
+
+    // Blocked while g1 is online
+    const blockedKick = await fetch(`${base}/api/rooms/${r2.room.code}/vote-kick`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ targetPlayerId: g1.profile.id }),
+    });
+    expect(blockedKick.status).toBe(409);
+
+    // Offline host: g2 can claim host AND vote out offline host g1
+    ws1.terminate();
+    await new Promise((r) => setTimeout(r, 40));
+
+    const claimRes = await fetch(`${base}/api/rooms/${r2.room.code}/host`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ targetPlayerId: g2.profile.id }),
+    });
+    expect(claimRes.status).toBe(200);
+    expect(((await claimRes.json()) as { room: { hostId: string } }).room.hostId).toBe(g2.profile.id);
+
+    const offlineKick = await fetch(`${base}/api/rooms/${r2.room.code}/vote-kick`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ targetPlayerId: g1.profile.id }),
+    });
+    expect(offlineKick.status).toBe(200);
+    const kickedRoom = ((await offlineKick.json()) as {
+      room: { players: Array<{ id: string; isBot: boolean; kicked?: boolean }> };
+    }).room;
+    const g1Seat = kickedRoom.players.find((p) => p.id === g1.profile.id)!;
+    expect(g1Seat.isBot).toBe(true);
+    expect(g1Seat.kicked).toBe(true);
+
+    // Kicked user cannot reclaim or dispatch actions (403)
+    const reclaimDenied = await fetch(`${base}/api/rooms/${r2.room.code}/reclaim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    expect(reclaimDenied.status).toBe(403);
+
+    const actDenied = await fetch(`${base}/api/rooms/${r2.room.code}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ action: { type: 'SUBMIT_BID', bid: 0 } }),
+    });
+    expect(actDenied.status).toBe(403);
+
+    // B) 3-human game: step-out + reclaim, and 2/2 majority vote-out
+    const r3 = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${r3.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    await fetch(`${base}/api/rooms/${r3.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g3.token}` },
+    });
+    await fetch(`${base}/api/rooms/${r3.room.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ seed: 22 }),
+    });
+
+    const stepOut = await fetch(`${base}/api/rooms/${r3.room.code}/step-out`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    expect(stepOut.status).toBe(200);
+    const afterStepOut = ((await stepOut.json()) as {
+      room: { players: Array<{ id: string; isBot: boolean; botTakeover?: boolean }> };
+    }).room;
+    expect(afterStepOut.players.find((p) => p.id === g2.profile.id)?.botTakeover).toBe(true);
+
+    const reclaimed = await fetch(`${base}/api/rooms/${r3.room.code}/reclaim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    expect(reclaimed.status).toBe(200);
+    expect(
+      ((await reclaimed.json()) as { room: { players: Array<{ id: string; isBot: boolean }> } })
+        .room.players.find((p) => p.id === g2.profile.id)?.isBot,
+    ).toBe(false);
+
+    // 3-human majority vote-kick on g3: 1st vote keeps g3 human, 2nd vote replaces with bot
+    const v1 = (await (
+      await fetch(`${base}/api/rooms/${r3.room.code}/vote-kick`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ targetPlayerId: g3.profile.id }),
+      })
+    ).json()) as { room: { kickVote: { voterIds: string[]; requiredVotes: number } | null } };
+    expect(v1.room.kickVote?.requiredVotes).toBe(2);
+    expect(v1.room.kickVote?.voterIds).toHaveLength(1);
+
+    const v2 = (await (
+      await fetch(`${base}/api/rooms/${r3.room.code}/vote-kick`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+        body: JSON.stringify({ targetPlayerId: g3.profile.id }),
+      })
+    ).json()) as {
+      room: {
+        kickVote: null;
+        players: Array<{ id: string; isBot: boolean; kicked?: boolean }>;
+      };
+    };
+    expect(v2.room.kickVote).toBeNull();
+    expect(v2.room.players.find((p) => p.id === g3.profile.id)?.kicked).toBe(true);
+    expect(v2.room.players.find((p) => p.id === g3.profile.id)?.isBot).toBe(true);
+  });
 });

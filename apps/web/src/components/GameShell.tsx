@@ -74,6 +74,8 @@ export function GameShell({
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [toastText, setToastText] = useState<string | null>(null);
   const [actionPending, setActionPending] = useState(false);
+  const [seatActionBusy, setSeatActionBusy] = useState(false);
+  const [seatActionError, setSeatActionError] = useState<string | null>(null);
   const [hintsEnabled, setHintsEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(HINTS_KEY);
@@ -208,6 +210,30 @@ export function GameShell({
     onRoomUpdated(res.room);
   };
 
+  const runSeatAction = async (fn: () => Promise<{ room: RoomDetail }>) => {
+    setSeatActionBusy(true);
+    setSeatActionError(null);
+    try {
+      const res = await fn();
+      onRoomUpdated(res.room);
+    } catch (err) {
+      setSeatActionError(err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setSeatActionBusy(false);
+    }
+  };
+
+  const isHost = room.hostId === viewerId;
+  const hostSeat = room.players.find((p) => p.id === room.hostId);
+  const hostOffline = Boolean(hostSeat && !hostSeat.isBot && !hostSeat.connected);
+  const activeKickVote = room.kickVote ?? null;
+  const kickVoteTarget = activeKickVote
+    ? room.players.find((p) => p.id === activeKickVote.targetPlayerId)
+    : null;
+  const canClaimHost = Boolean(
+    !isHost && hostOffline && viewerSeat && !viewerSeat.isBot && !viewerSeat.kicked,
+  );
+
   const dispatchWithSound = (action: unknown) => {
     if (!canActNow) return;
     setActionPending(true);
@@ -230,48 +256,155 @@ export function GameShell({
         <div className="space-y-1.5">
           {room.players.map((p) => {
             const active = room.activePlayerIds.includes(p.id) && room.status === 'playing';
+            const isMe = p.id === viewerId;
+            const isSeatHost = p.id === room.hostId;
+            const canVoteOut =
+              room.status === 'playing' &&
+              !isMe &&
+              !p.isBot &&
+              !p.kicked &&
+              Boolean(viewerSeat && !viewerSeat.isBot && !viewerSeat.kicked);
+            const canStandIn =
+              room.status === 'playing' && isHost && !isMe && !p.kicked && ((!p.isBot && !p.connected) || p.botTakeover);
+            const canTransferHost = isHost && !isMe && !p.isBot && !p.kicked;
             return (
               <div
                 key={p.id}
-                className={`flex items-center justify-between rounded-xl px-2.5 py-2 border transition ${
+                className={`rounded-xl px-2.5 py-2 border transition space-y-1.5 ${
                   active
                     ? 'bg-amber-500/15 border-amber-400/60'
                     : 'bg-slate-950/60 border-slate-800/80'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="w-1 h-5 rounded-full shrink-0"
-                    style={{ backgroundColor: p.color }}
-                  />
-                  <span className="text-base shrink-0">{p.avatar}</span>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">
-                      {p.name}
-                      {p.id === viewerId && <span className="text-amber-300 ml-1">(You)</span>}
-                    </div>
-                    <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          p.connected ? 'bg-emerald-400' : 'bg-slate-600'
-                        }`}
-                      />
-                      <span>{p.isBot ? 'Bot' : p.connected ? 'Online' : 'Offline'}</span>
-                      {p.team && (
-                        <span className="uppercase font-bold text-violet-300">• {p.team}</span>
-                      )}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-1 h-5 rounded-full shrink-0"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    <span className="text-base shrink-0">{p.avatar}</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-white truncate flex items-center gap-1">
+                        <span className="truncate">{p.name}</span>
+                        {isMe && <span className="text-amber-300 shrink-0">(You)</span>}
+                        {isSeatHost && (
+                          <span className="text-[9px] font-bold px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 shrink-0">
+                            HOST
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            p.connected ? 'bg-emerald-400' : 'bg-slate-600'
+                          }`}
+                        />
+                        <span>
+                          {p.kicked
+                            ? 'Voted out (Bot)'
+                            : p.botTakeover
+                              ? 'Bot stand-in'
+                              : p.isBot
+                                ? 'Bot'
+                                : p.connected
+                                  ? 'Online'
+                                  : 'Offline'}
+                        </span>
+                        {p.team && (
+                          <span className="uppercase font-bold text-violet-300">• {p.team}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  {active && (
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 shrink-0">
+                      ACTIVE
+                    </span>
+                  )}
                 </div>
-                {active && (
-                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 shrink-0">
-                    ACTIVE
-                  </span>
+
+                {/* Seat control actions */}
+                {(room.status === 'playing' || canTransferHost || (canClaimHost && isMe)) && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {isMe && room.status === 'playing' && !p.isBot && !p.kicked && (
+                      <button
+                        type="button"
+                        disabled={seatActionBusy}
+                        onClick={() => void runSeatAction(() => api.stepOutToBot(token, room.code))}
+                        className="px-2 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-[10px] font-medium text-zinc-200 cursor-pointer"
+                      >
+                        Step Out → Bot
+                      </button>
+                    )}
+                    {isMe && p.botTakeover && !p.kicked && (
+                      <button
+                        type="button"
+                        disabled={seatActionBusy}
+                        onClick={() => void runSeatAction(() => api.reclaimSeat(token, room.code))}
+                        className="px-2 py-0.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[10px] font-semibold text-emerald-200 cursor-pointer"
+                      >
+                        Reclaim Seat
+                      </button>
+                    )}
+                    {canStandIn && (
+                      <button
+                        type="button"
+                        disabled={seatActionBusy}
+                        onClick={() =>
+                          void runSeatAction(() =>
+                            api.setBotStandIn(token, room.code, p.id, !p.botTakeover),
+                          )
+                        }
+                        className="px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[10px] font-medium text-sky-200 cursor-pointer"
+                      >
+                        {p.botTakeover ? 'Restore Human' : 'Bot Stand-In'}
+                      </button>
+                    )}
+                    {canVoteOut && (
+                      <button
+                        type="button"
+                        disabled={seatActionBusy}
+                        onClick={() => void runSeatAction(() => api.voteKick(token, room.code, p.id))}
+                        className="px-2 py-0.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-[10px] font-medium text-rose-200 cursor-pointer"
+                      >
+                        Vote Out
+                      </button>
+                    )}
+                    {canTransferHost && (
+                      <button
+                        type="button"
+                        disabled={seatActionBusy}
+                        onClick={() =>
+                          void runSeatAction(() => api.transferHost(token, room.code, p.id))
+                        }
+                        className="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[10px] font-medium text-amber-200 cursor-pointer"
+                      >
+                        Make Host
+                      </button>
+                    )}
+                    {isMe && canClaimHost && (
+                      <button
+                        type="button"
+                        disabled={seatActionBusy}
+                        onClick={() =>
+                          void runSeatAction(() => api.transferHost(token, room.code, viewerId))
+                        }
+                        className="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-[10px] font-semibold text-amber-200 cursor-pointer"
+                      >
+                        Claim Host
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             );
           })}
         </div>
+        {seatActionError && (
+          <div className="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2 py-1">
+            {seatActionError}
+          </div>
+        )}
       </div>
 
       {/* Live Move History */}
@@ -663,13 +796,79 @@ export function GameShell({
         </div>
       )}
 
-      {socketError && (
+      {(socketError || seatActionError) && (
         <div className="max-w-7xl mx-auto w-full px-3 pt-2">
           <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2">
-            <span>{socketError}</span>
-            <button type="button" onClick={onClearError} className="p-1">
+            <span>{socketError ?? seatActionError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                onClearError();
+                setSeatActionError(null);
+              }}
+              className="p-1 cursor-pointer"
+            >
               <X className="w-3.5 h-3.5" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {viewerSeat?.botTakeover && !viewerSeat.kicked && room.status === 'playing' && (
+        <div className="max-w-7xl mx-auto w-full px-3 pt-2">
+          <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/40 px-3 py-2 text-xs text-emerald-100 flex flex-wrap items-center justify-between gap-2">
+            <span>A bot is currently playing your seat.</span>
+            <button
+              type="button"
+              disabled={seatActionBusy}
+              onClick={() => void runSeatAction(() => api.reclaimSeat(token, room.code))}
+              className="px-3 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold text-xs cursor-pointer"
+            >
+              Tap to Reclaim Seat
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeKickVote && kickVoteTarget && (
+        <div className="max-w-7xl mx-auto w-full px-3 pt-2">
+          <div className="rounded-xl bg-rose-950/75 border border-rose-400/45 px-3 py-2 text-xs text-rose-100 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Vote to replace <strong>{kickVoteTarget.name}</strong> with a bot:{' '}
+              <strong className="font-mono">
+                {activeKickVote.voterIds.length}/{activeKickVote.requiredVotes}
+              </strong>
+            </span>
+            <div className="flex items-center gap-1.5">
+              {viewerSeat &&
+                !viewerSeat.isBot &&
+                !viewerSeat.kicked &&
+                viewerId !== activeKickVote.targetPlayerId &&
+                !activeKickVote.voterIds.includes(viewerId) && (
+                  <button
+                    type="button"
+                    disabled={seatActionBusy}
+                    onClick={() =>
+                      void runSeatAction(() =>
+                        api.voteKick(token, room.code, activeKickVote.targetPlayerId),
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-rose-400 hover:bg-rose-300 text-slate-950 font-semibold text-xs cursor-pointer"
+                  >
+                    Vote to Replace with Bot
+                  </button>
+                )}
+              {(viewerId === activeKickVote.initiatedBy || isHost) && (
+                <button
+                  type="button"
+                  disabled={seatActionBusy}
+                  onClick={() => void runSeatAction(() => api.cancelKickVote(token, room.code))}
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-zinc-200 font-medium text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

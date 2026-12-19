@@ -6,13 +6,16 @@ import {
   PLAYER_AVATARS,
   PLAYER_COLORS,
   type ActiveTableItem,
+  type BotDifficulty,
   type ChatMessage,
   type GuestProfile,
+  type KickVoteState,
   type PlayerSeat,
   type RoomDetail,
   type RoomMode,
   type RoomSummary,
   type RunnerSnapshot,
+  type SessionStanding,
 } from '@meepletable/engine';
 import type { Repository, RoomRecord } from '../db/repository.js';
 import {
@@ -204,6 +207,7 @@ export class RoomManager {
         status: room.status,
         options: room.options,
         allowUndo: room.allowUndo,
+        botDifficulty: room.botDifficulty ?? 'tactical',
         turnTimeoutHours: room.turnTimeoutHours,
         turnDeadlineAt: room.turnDeadlineAt,
         hasWebhook: Boolean(room.webhookUrl),
@@ -211,6 +215,8 @@ export class RoomManager {
         version: room.version,
         activePlayerIds: room.activePlayerIds,
         canUndo,
+        kickVote: room.kickVote ?? null,
+        sessionStandings: room.sessionStandings ?? [],
         view,
         scores,
         log,
@@ -630,6 +636,17 @@ export class RoomManager {
       if (room.status !== 'playing' || room.state === null) {
         throw new ConflictError('Game is not active');
       }
+      const callerSeat = room.players.find((p) => p.id === playerId);
+      if (!callerSeat) {
+        throw new ForbiddenError('Only seated players can perform actions');
+      }
+      if (callerSeat.isBot) {
+        throw new ForbiddenError(
+          callerSeat.kicked
+            ? 'You were voted out of this table'
+            : 'Bot currently controls this seat — reclaim it first',
+        );
+      }
       const snap = this.buildSnapshot(room);
       if (expectedVersion !== undefined && expectedVersion !== room.version) {
         const versionDiff = room.version - expectedVersion;
@@ -756,6 +773,289 @@ export class RoomManager {
     const clean = text.trim().slice(0, 400);
     if (!clean) throw new ValidationError('Empty chat message');
     return this.repo.appendChat(room.code, channel, playerId, playerName, clean, Date.now());
+  }
+
+  private promoteNextHostIfNeeded(room: RoomRecord): string | null {
+    const currentHost = room.players.find((p) => p.id === room.hostId);
+    if (currentHost && !currentHost.isBot && !currentHost.kicked) {
+      return null;
+    }
+    const candidates = room.players.filter((p) => !p.isBot && !p.kicked);
+    const connectedCandidate = candidates.find(
+      (p) => this.presenceChecker?.(room.code, p.id) ?? false,
+    );
+    const nextHost = connectedCandidate ?? candidates[0];
+    if (nextHost) {
+      room.hostId = nextHost.id;
+      return nextHost.name;
+    }
+    return null;
+  }
+
+  private appendSystemChat(code: string, text: string): void {
+    this.repo.appendChat(code, 'public', 'system', 'Table', text, Date.now());
+  }
+
+  async stepOutToBot(code: string, playerId: string): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      if (room.status !== 'playing') {
+        throw new ConflictError('Can only hand seat to a bot while a game is playing');
+      }
+      const seat = room.players.find((p) => p.id === playerId);
+      if (!seat || seat.isBot) {
+        throw new ValidationError('Player is not actively controlling a human seat');
+      }
+      const prevVersion = room.version;
+      const origName = seat.originalName ?? seat.name;
+      seat.originalName = origName;
+      seat.name = `${origName} (Bot)`;
+      seat.isBot = true;
+      seat.botTakeover = true;
+      if (room.kickVote?.targetPlayerId === playerId) {
+        room.kickVote = null;
+      }
+      const promoted = this.promoteNextHostIfNeeded(room);
+      room.updatedAt = Date.now();
+      this.repo.saveRoom(room, { expectedVersion: prevVersion });
+      this.appendSystemChat(
+        room.code,
+        `${origName} stepped out — a bot is holding the seat.${promoted ? ` ${promoted} is now Host.` : ''}`,
+      );
+      this.bots.scheduleOrRunSync(room.code);
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, playerId)!;
+    });
+  }
+
+  async setBotStandIn(
+    code: string,
+    hostId: string,
+    targetPlayerId: string,
+    enabled: boolean,
+  ): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      if (room.hostId !== hostId) {
+        throw new ForbiddenError('Only host can manage bot stand-ins');
+      }
+      if (room.status !== 'playing') {
+        throw new ConflictError('Bot stand-in is only available during an active game');
+      }
+      const seat = room.players.find((p) => p.id === targetPlayerId);
+      if (!seat) throw new NotFoundError('Player not at table');
+
+      const prevVersion = room.version;
+      if (enabled) {
+        if (seat.isBot) {
+          return this.getRoomDetail(room.code, hostId)!;
+        }
+        const isOnline = this.presenceChecker?.(room.code, targetPlayerId) ?? false;
+        if (isOnline) {
+          throw new ConflictError('Cannot replace an online player without a vote');
+        }
+        const origName = seat.originalName ?? seat.name;
+        seat.originalName = origName;
+        seat.name = `${origName} (Bot)`;
+        seat.isBot = true;
+        seat.botTakeover = true;
+        if (room.kickVote?.targetPlayerId === targetPlayerId) {
+          room.kickVote = null;
+        }
+        room.updatedAt = Date.now();
+        this.repo.saveRoom(room, { expectedVersion: prevVersion });
+        this.appendSystemChat(room.code, `Bot stand-in enabled for offline player ${origName}.`);
+        this.bots.scheduleOrRunSync(room.code);
+      } else {
+        if (!seat.botTakeover || seat.kicked) {
+          throw new ForbiddenError('Only non-kicked bot stand-in seats can be restored');
+        }
+        this.bots.cancel(room.code);
+        const origName = seat.originalName ?? seat.name.replace(/\s*\(Bot\)$/, '');
+        seat.name = origName;
+        seat.isBot = false;
+        seat.botTakeover = false;
+        room.updatedAt = Date.now();
+        this.repo.saveRoom(room, { expectedVersion: prevVersion });
+        this.appendSystemChat(room.code, `${origName}'s seat was restored to human control.`);
+        this.bots.scheduleOrRunSync(room.code);
+      }
+
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, hostId)!;
+    });
+  }
+
+  async reclaimSeat(code: string, playerId: string): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      const seat = room.players.find((p) => p.id === playerId);
+      if (!seat) throw new NotFoundError('Player not at table');
+      if (seat.kicked) {
+        throw new ForbiddenError('You were voted out of this table');
+      }
+      if (!seat.botTakeover) {
+        return this.getRoomDetail(room.code, playerId)!;
+      }
+
+      this.bots.cancel(room.code);
+      const prevVersion = room.version;
+      const origName = seat.originalName ?? seat.name.replace(/\s*\(Bot\)$/, '');
+      seat.name = origName;
+      seat.isBot = false;
+      seat.botTakeover = false;
+      room.updatedAt = Date.now();
+      this.repo.saveRoom(room, { expectedVersion: prevVersion });
+      this.appendSystemChat(room.code, `${origName} is back and reclaimed their seat.`);
+      this.bots.scheduleOrRunSync(room.code);
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, playerId)!;
+    });
+  }
+
+  async castKickVote(code: string, voterId: string, targetPlayerId: string): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      if (voterId === targetPlayerId) {
+        throw new ValidationError('You cannot vote yourself out — use Step Out instead');
+      }
+      const voter = room.players.find((p) => p.id === voterId);
+      if (!voter || voter.isBot || voter.kicked) {
+        throw new ForbiddenError('Only active human players can vote');
+      }
+      const target = room.players.find((p) => p.id === targetPlayerId);
+      if (!target || target.isBot || target.kicked) {
+        throw new ValidationError('Target is not an active human player');
+      }
+
+      const eligible = room.players.filter(
+        (p) => !p.isBot && !p.kicked && p.id !== targetPlayerId,
+      );
+      const targetOnline = this.presenceChecker?.(room.code, targetPlayerId) ?? false;
+      if (eligible.length === 1 && targetOnline) {
+        throw new ConflictError('Cannot vote out the other player while they are online in a 2-player game');
+      }
+      const requiredVotes = eligible.length === 1 ? 1 : Math.floor(eligible.length / 2) + 1;
+      const now = Date.now();
+
+      let vote: KickVoteState | null = room.kickVote ?? null;
+      if (vote && vote.targetPlayerId !== targetPlayerId) {
+        if (now - vote.createdAt < 90_000) {
+          throw new ConflictError('Another vote-out is currently active at this table');
+        }
+        vote = null;
+      }
+
+      if (!vote) {
+        vote = {
+          targetPlayerId,
+          initiatedBy: voterId,
+          voterIds: [voterId],
+          requiredVotes,
+          createdAt: now,
+        };
+      } else {
+        const validSet = new Set(eligible.map((p) => p.id));
+        const nextVoters = new Set(vote.voterIds.filter((id) => validSet.has(id)));
+        nextVoters.add(voterId);
+        vote = {
+          ...vote,
+          voterIds: Array.from(nextVoters),
+          requiredVotes,
+        };
+      }
+
+      const prevVersion = room.version;
+      const origTargetName = target.originalName ?? target.name;
+
+      if (vote.voterIds.length >= vote.requiredVotes) {
+        room.kickVote = null;
+        if (room.status === 'lobby') {
+          room.players = room.players.filter((p) => p.id !== targetPlayerId);
+          const promoted = this.promoteNextHostIfNeeded(room);
+          room.updatedAt = now;
+          this.repo.saveRoom(room, { expectedVersion: prevVersion });
+          this.appendSystemChat(
+            room.code,
+            `${origTargetName} was voted out of the lobby.${promoted ? ` ${promoted} is now Host.` : ''}`,
+          );
+        } else {
+          target.originalName = origTargetName;
+          target.name = `${origTargetName} (Bot)`;
+          target.isBot = true;
+          target.botTakeover = true;
+          target.kicked = true;
+          const promoted = this.promoteNextHostIfNeeded(room);
+          room.updatedAt = now;
+          this.repo.saveRoom(room, { expectedVersion: prevVersion });
+          this.appendSystemChat(
+            room.code,
+            `${origTargetName} was voted out and replaced by a bot.${promoted ? ` ${promoted} is now Host.` : ''}`,
+          );
+          this.bots.scheduleOrRunSync(room.code);
+        }
+      } else {
+        room.kickVote = vote;
+        room.updatedAt = now;
+        this.repo.saveRoom(room, { expectedVersion: prevVersion });
+        this.appendSystemChat(
+          room.code,
+          `${voter.name} voted to replace ${origTargetName} with a bot (${vote.voterIds.length}/${vote.requiredVotes}).`,
+        );
+      }
+
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, voterId)!;
+    });
+  }
+
+  async cancelKickVote(code: string, requesterId: string): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      if (!room.kickVote) return this.getRoomDetail(room.code, requesterId)!;
+      if (room.kickVote.initiatedBy !== requesterId && room.hostId !== requesterId) {
+        throw new ForbiddenError('Only the vote initiator or host can cancel the vote');
+      }
+      const prevVersion = room.version;
+      room.kickVote = null;
+      room.updatedAt = Date.now();
+      this.repo.saveRoom(room, { expectedVersion: prevVersion });
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, requesterId)!;
+    });
+  }
+
+  async transferHost(code: string, requesterId: string, targetPlayerId: string): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      const target = room.players.find((p) => p.id === targetPlayerId);
+      if (!target || target.isBot || target.kicked) {
+        throw new ValidationError('Target must be an active human player');
+      }
+
+      const hostOnline = this.presenceChecker?.(room.code, room.hostId) ?? false;
+      const isHostTransfer = room.hostId === requesterId;
+      const isOfflineClaim =
+        !hostOnline && targetPlayerId === requesterId && !room.players.find((p) => p.id === requesterId)?.isBot;
+
+      if (!isHostTransfer && !isOfflineClaim) {
+        throw new ForbiddenError('Only the host can transfer host (or claim when host is offline)');
+      }
+
+      const prevVersion = room.version;
+      room.hostId = target.id;
+      room.updatedAt = Date.now();
+      this.repo.saveRoom(room, { expectedVersion: prevVersion });
+      this.appendSystemChat(room.code, `${target.name} is now the table host.`);
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, requesterId)!;
+    });
   }
 
   ensureBotsScheduled(code: string): void {
