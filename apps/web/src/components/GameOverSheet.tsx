@@ -1,25 +1,76 @@
-import React from 'react';
-import { Award, Crown, Medal, RotateCcw, Trophy } from 'lucide-react';
-import type { GameScore, PlayerSeat } from '@meepletable/engine';
+import React, { useState } from 'react';
+import {
+  Award,
+  Check,
+  Crown,
+  Medal,
+  RotateCcw,
+  Share2,
+  Shuffle,
+  Trophy,
+} from 'lucide-react';
+import type { GameMeta, GameScore, PlayerSeat, SessionStanding } from '@meepletable/engine';
 import { PlayerBadge } from './ui/PlayerBadge';
 
 interface GameOverSheetProps {
+  gameName: string;
   scores: GameScore[];
   players: PlayerSeat[];
+  sessionStandings?: SessionStanding[];
+  availableGames?: GameMeta[];
+  currentGameId?: string;
   isHost: boolean;
   onRematch: () => void;
+  onSwitchGame?: (gameId: string) => void;
   onBackHome: () => void;
 }
 
 export function GameOverSheet({
+  gameName,
   scores,
   players,
+  sessionStandings = [],
+  availableGames = [],
+  currentGameId,
   isHost,
   onRematch,
+  onSwitchGame,
   onBackHome,
 }: GameOverSheetProps) {
+  const [copied, setCopied] = useState(false);
+  const [showSwitchMenu, setShowSwitchMenu] = useState(false);
   const winnerScore = scores.find((s) => s.rank === 1) ?? scores[0];
   const winnerSeat = winnerScore ? players.find((p) => p.id === winnerScore.playerId) : null;
+
+  const handleShareResults = async () => {
+    const medalFor = (rank: number) =>
+      rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+    const lines = scores.map((s) => {
+      const seat = players.find((p) => p.id === s.playerId);
+      return `${medalFor(s.rank)} ${seat?.avatar ?? '🎲'} ${seat?.name ?? s.playerId} — ${s.score} pts`;
+    });
+    const text = [
+      `🎲 ${gameName} on MeepleTable`,
+      ...lines,
+      `Play live: ${window.location.origin}`,
+    ].join('\n');
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${gameName} Results`, text });
+        return;
+      } catch {
+        // Fallback to clipboard copy
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   return (
     <div className="rounded-3xl bg-[#141519]/96 border border-white/[0.10] p-5 sm:p-6 shadow-2xl space-y-4">
@@ -34,13 +85,26 @@ export function GameOverSheet({
             </h2>
             {winnerSeat && winnerScore ? (
               <p className="text-xs text-zinc-400">
-                Champion: <strong className="text-[#d4b982]">{winnerSeat.avatar} {winnerSeat.name}</strong> ({winnerScore.score} pts)
+                Champion:{' '}
+                <strong className="text-[#d4b982]">
+                  {winnerSeat.avatar} {winnerSeat.name}
+                </strong>{' '}
+                ({winnerScore.score} pts)
               </p>
             ) : (
               <p className="text-xs text-zinc-400">Final Standings &amp; Breakdown</p>
             )}
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => void handleShareResults()}
+          className="h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+        >
+          {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+          {copied ? 'Copied!' : 'Share Results'}
+        </button>
       </div>
 
       <div className="space-y-2">
@@ -99,6 +163,36 @@ export function GameOverSheet({
         })}
       </div>
 
+      {sessionStandings.length > 0 && (
+        <div className="rounded-2xl bg-black/25 border border-white/[0.08] p-3.5 space-y-2">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#d4b982]">
+            <span className="flex items-center gap-1.5">
+              <Crown className="w-3.5 h-3.5" /> Tonight&apos;s Crown Standings
+            </span>
+            <span className="font-mono text-zinc-500">
+              {Math.max(...sessionStandings.map((s) => s.gamesPlayed))} match
+              {Math.max(...sessionStandings.map((s) => s.gamesPlayed)) === 1 ? '' : 'es'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {sessionStandings.slice(0, 6).map((st, idx) => (
+              <div
+                key={st.playerId}
+                className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5 text-xs"
+              >
+                <span className="truncate text-zinc-200">
+                  <span className="text-zinc-500 font-mono mr-1.5">#{idx + 1}</span>
+                  {st.avatar} {st.name}
+                </span>
+                <span className="font-mono text-[11px] text-[#d4b982] shrink-0">
+                  {st.wins}W · {st.totalScore}pt
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-2 pt-1">
         {isHost && (
           <button
@@ -109,6 +203,15 @@ export function GameOverSheet({
             <RotateCcw className="w-4 h-4" /> Rematch
           </button>
         )}
+        {isHost && onSwitchGame && availableGames.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setShowSwitchMenu((v) => !v)}
+            className="flex-1 h-11 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <Shuffle className="w-4 h-4" /> Play Another Game
+          </button>
+        )}
         <button
           type="button"
           onClick={onBackHome}
@@ -117,6 +220,31 @@ export function GameOverSheet({
           Back to Shelf
         </button>
       </div>
+
+      {isHost && onSwitchGame && showSwitchMenu && (
+        <div className="rounded-2xl bg-black/35 border border-white/[0.09] p-3 space-y-2">
+          <div className="text-[11px] font-medium text-zinc-400">
+            Keep this crew &amp; tonight&apos;s standings — pick the next game:
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {availableGames
+              .filter((g) => g.id !== currentGameId)
+              .map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => onSwitchGame(g.id)}
+                  className="rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.10] px-2.5 py-2 text-left text-xs text-zinc-100 transition cursor-pointer"
+                >
+                  <div className="font-semibold truncate">{g.name}</div>
+                  <div className="text-[10px] text-zinc-400">
+                    {g.minPlayers}–{g.maxPlayers}p · {g.estimatedMinutes}m
+                  </div>
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

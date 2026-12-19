@@ -1,5 +1,11 @@
 import { SeededRNG } from './rng.js';
-import type { ActionLogEntry, GameDefinition, GameScore, PlayerSeat } from './types.js';
+import type {
+  ActionLogEntry,
+  BotDifficulty,
+  GameDefinition,
+  GameScore,
+  PlayerSeat,
+} from './types.js';
 
 export interface UndoSnapshot<TState> {
   state: TState;
@@ -183,6 +189,7 @@ export class GameRunner<
     snapshot: RunnerSnapshot<TState>,
     botId: string,
     seedOffset = 0,
+    difficulty: BotDifficulty = 'tactical',
   ): TAction | null {
     if (this.game.isGameOver(snapshot.state)) {
       return null;
@@ -191,7 +198,10 @@ export class GameRunner<
     if (!active.includes(botId)) {
       return null;
     }
-    const botRng = new SeededRNG((snapshot.rngState ^ (seedOffset * 2654435761)) >>> 0);
+    const difficultyMask = difficulty === 'chill' ? 0x9e3779b9 : 0;
+    const botRng = new SeededRNG(
+      (snapshot.rngState ^ (seedOffset * 2654435761) ^ difficultyMask) >>> 0,
+    );
     return this.game.botAction(snapshot.state, botId, botRng);
   }
 }

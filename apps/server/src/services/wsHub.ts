@@ -15,7 +15,12 @@ interface SocketMeta {
   isAlive: boolean;
   msgCount: number;
   msgResetAt: number;
+  lastReactionAt: number;
 }
+
+const ALLOWED_REACTIONS = new Set(['🔥', '💀', '🤯', '😂', '👏', '👀', '🎉', '👑']);
+const REACTION_COOLDOWN_MS = 1_500;
+const NUDGE_COOLDOWN_MS = 25_000;
 
 const MAX_WS_PAYLOAD_BYTES = 16 * 1024;
 const MAX_SOCKETS_PER_IP = 16;
@@ -59,6 +64,7 @@ export class WsHub {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_PAYLOAD_BYTES });
   private readonly rooms = new Map<string, Set<SocketMeta>>();
   private readonly socketsByIp = new Map<string, number>();
+  private readonly lastNudgeByRoom = new Map<string, number>();
   private totalSockets = 0;
   private readonly heartbeatTimer: ReturnType<typeof setInterval>;
   private readonly enforceMsgRateLimit: boolean;
@@ -170,6 +176,7 @@ export class WsHub {
         isAlive: true,
         msgCount: 0,
         msgResetAt: Date.now() + WS_MSG_WINDOW_MS,
+        lastReactionAt: 0,
       };
       this.wss.emit('connection', ws, req, meta);
     });
@@ -287,6 +294,49 @@ export class WsHub {
           msg.channel ?? 'public',
         );
         this.broadcastChat(meta.roomCode, chatMsg);
+      } else if (msg.type === 'reaction') {
+        if (!ALLOWED_REACTIONS.has(msg.emoji)) {
+          this.send(meta.ws, { type: 'error', message: 'Unsupported reaction emoji' });
+          return;
+        }
+        const now = Date.now();
+        if (now - meta.lastReactionAt < REACTION_COOLDOWN_MS) {
+          return;
+        }
+        meta.lastReactionAt = now;
+        this.broadcastAll(meta.roomCode, {
+          type: 'reaction',
+          playerId: meta.playerId,
+          playerName: meta.playerName,
+          emoji: msg.emoji,
+          timestamp: now,
+        });
+      } else if (msg.type === 'nudge') {
+        const now = Date.now();
+        const last = this.lastNudgeByRoom.get(meta.roomCode) ?? 0;
+        if (now - last < NUDGE_COOLDOWN_MS) {
+          this.send(meta.ws, {
+            type: 'error',
+            message: 'Nudge on cooldown — give them a moment',
+          });
+          return;
+        }
+        const detail = this.manager.getRoomDetail(meta.roomCode, meta.playerId);
+        if (
+          !detail ||
+          !detail.players.some((p) => p.id === meta.playerId && !p.isBot) ||
+          !detail.activePlayerIds.includes(msg.targetPlayerId)
+        ) {
+          return;
+        }
+        this.lastNudgeByRoom.set(meta.roomCode, now);
+        this.broadcastAll(meta.roomCode, {
+          type: 'nudge',
+          fromPlayerId: meta.playerId,
+          fromPlayerName: meta.playerName,
+          targetPlayerId: msg.targetPlayerId,
+          timestamp: now,
+        });
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Action failed';
@@ -325,6 +375,17 @@ export class WsHub {
         (seat?.team && message.channel === `team:${seat.team}`);
       if (allowed) {
         this.send(sock.ws, { type: 'chat_message', message });
+      }
+    }
+  }
+
+  private broadcastAll(roomCode: string, payload: ServerMessage): void {
+    const code = roomCode.toUpperCase();
+    const set = this.rooms.get(code);
+    if (!set || set.size === 0) return;
+    for (const sock of set) {
+      if (sock.ws.readyState === WebSocket.OPEN) {
+        this.send(sock.ws, payload);
       }
     }
   }

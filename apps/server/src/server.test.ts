@@ -1117,4 +1117,98 @@ describe('MeepleTable Server Integration', () => {
     expect(v2.room.players.find((p) => p.id === g3.profile.id)?.kicked).toBe(true);
     expect(v2.room.players.find((p) => p.id === g3.profile.id)?.isBot).toBe(true);
   });
+
+  it('supports switch-game keep-crew, session standings, WS reactions/nudge, and botDifficulty', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-fun-'));
+    const dbPath = join(dir, 'fun.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0 });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}`;
+
+    const mkGuest = async (name: string, avatar: string, color: string) =>
+      (await (
+        await fetch(`${base}/api/guest`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, avatar, color }),
+        })
+      ).json()) as { token: string; profile: { id: string } };
+
+    const g1 = await mkGuest('Host', '🦊', '#f59e0b');
+    const g2 = await mkGuest('Mate', '🐼', '#3b82f6');
+
+    const created = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king', botDifficulty: 'chill' }),
+      })
+    ).json()) as { room: { code: string; botDifficulty: string } };
+    expect(created.room.botDifficulty).toBe('chill');
+
+    await fetch(`${base}/api/rooms/${created.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+
+    const settingsRes = await fetch(`${base}/api/rooms/${created.room.code}/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ botDifficulty: 'tactical' }),
+    });
+    expect(((await settingsRes.json()) as { room: { botDifficulty: string } }).room.botDifficulty).toBe('tactical');
+
+    await fetch(`${base}/api/rooms/${created.room.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ seed: 7 }),
+    });
+
+    const ws1 = new WebSocket(`${wsBase}/ws?room=${created.room.code}&token=${g1.token}`);
+    const ws2 = new WebSocket(`${wsBase}/ws?room=${created.room.code}&token=${g2.token}`);
+    cleanups.push(() => {
+      ws1.terminate();
+      ws2.terminate();
+    });
+    await Promise.all([
+      nextWsMessage(ws1, (m) => m.type === 'room_state'),
+      nextWsMessage(ws2, (m) => m.type === 'room_state'),
+    ]);
+
+    // WS Reaction broadcast
+    const reactionPromise = nextWsMessage(ws2, (m) => m.type === 'reaction' && m.emoji === '🔥');
+    ws1.send(JSON.stringify({ type: 'reaction', emoji: '🔥' }));
+    await reactionPromise;
+
+    // WS Nudge broadcast + cooldown
+    const nudgePromise = nextWsMessage(ws2, (m) => m.type === 'nudge' && m.targetPlayerId === g2.profile.id);
+    ws1.send(JSON.stringify({ type: 'nudge', targetPlayerId: g2.profile.id }));
+    await nudgePromise;
+
+    const cooldownErr = nextWsMessage(ws1, (m) => m.type === 'error' && m.message.includes('cooldown'));
+    ws1.send(JSON.stringify({ type: 'nudge', targetPlayerId: g2.profile.id }));
+    await cooldownErr;
+
+    // Switch game keeps both human players & resets into new lobby
+    const switched = await fetch(`${base}/api/rooms/${created.room.code}/switch-game`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ gameId: 'jungo' }),
+    });
+    expect(switched.status).toBe(200);
+    const switchedBody = (await switched.json()) as {
+      room: { game: { id: string }; status: string; players: Array<{ id: string }> };
+    };
+    expect(switchedBody.room.game.id).toBe('jungo');
+    expect(switchedBody.room.status).toBe('lobby');
+    expect(switchedBody.room.players.map((p) => p.id).sort()).toEqual(
+      [g1.profile.id, g2.profile.id].sort(),
+    );
+  });
 });

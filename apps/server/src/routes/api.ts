@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { GameRegistry, GuestProfile, RoomMode } from '@meepletable/engine';
+import type { BotDifficulty, GameRegistry, GuestProfile, RoomMode } from '@meepletable/engine';
 import { AppError, UnauthorizedError } from '../errors.js';
 import type { IdentityService } from '../services/identity.js';
 import type { RoomManager } from '../services/roomManager.js';
@@ -119,6 +119,7 @@ export function registerApiRoutes(
       gameId: string;
       mode?: RoomMode;
       allowUndo?: boolean;
+      botDifficulty?: BotDifficulty;
       turnTimeoutHours?: number | null;
       webhookUrl?: string | null;
       passcode?: string;
@@ -221,6 +222,7 @@ export function registerApiRoutes(
     Body: {
       mode?: RoomMode;
       allowUndo?: boolean;
+      botDifficulty?: BotDifficulty;
       turnTimeoutHours?: number | null;
       webhookUrl?: string | null;
       options?: Record<string, unknown>;
@@ -285,6 +287,24 @@ export function registerApiRoutes(
       return handleRouteError(reply, err, 'Rematch failed');
     }
   });
+
+  app.post<{ Params: { code: string }; Body: { gameId: string; options?: Record<string, unknown> } }>(
+    '/api/rooms/:code/switch-game',
+    async (req, reply) => {
+      const guest = requireGuest(req);
+      try {
+        const room = await deps.rooms.switchGame(
+          req.params.code,
+          guest.id,
+          req.body.gameId,
+          req.body.options,
+        );
+        return { room };
+      } catch (err) {
+        return handleRouteError(reply, err, 'Switch game failed');
+      }
+    },
+  );
 
   app.post<{ Params: { code: string } }>('/api/rooms/:code/step-out', async (req, reply) => {
     const guest = requireGuest(req);

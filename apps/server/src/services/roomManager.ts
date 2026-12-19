@@ -24,7 +24,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../errors.js';
-import { BotScheduler } from './botScheduler.js';
+import { BotScheduler, mergeSessionStandings } from './botScheduler.js';
 import { WebhookNotifier } from './webhookNotifier.js';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -282,6 +282,7 @@ export class RoomManager {
       gameId: string;
       mode?: RoomMode;
       allowUndo?: boolean;
+      botDifficulty?: BotDifficulty;
       turnTimeoutHours?: number | null;
       webhookUrl?: string | null;
       options?: Record<string, unknown>;
@@ -312,6 +313,7 @@ export class RoomManager {
       status: 'lobby',
       options: { ...game.defaultOptions, ...(input.options ?? {}) },
       allowUndo: input.allowUndo ?? true,
+      botDifficulty: input.botDifficulty === 'chill' ? 'chill' : 'tactical',
       turnTimeoutHours: mode === 'async' ? (input.turnTimeoutHours ?? 24) : null,
       webhookUrl: this.webhooks.validateUrl(input.webhookUrl),
       state: null,
@@ -547,6 +549,7 @@ export class RoomManager {
     patch: {
       mode?: RoomMode;
       allowUndo?: boolean;
+      botDifficulty?: BotDifficulty;
       turnTimeoutHours?: number | null;
       webhookUrl?: string | null;
       options?: Record<string, unknown>;
@@ -564,6 +567,9 @@ export class RoomManager {
 
       if (patch.mode) room.mode = patch.mode;
       if (patch.allowUndo !== undefined) room.allowUndo = patch.allowUndo;
+      if (patch.botDifficulty === 'chill' || patch.botDifficulty === 'tactical') {
+        room.botDifficulty = patch.botDifficulty;
+      }
       if (patch.turnTimeoutHours !== undefined) room.turnTimeoutHours = patch.turnTimeoutHours;
       if (patch.webhookUrl !== undefined) {
         room.webhookUrl = this.webhooks.validateUrl(patch.webhookUrl);
@@ -670,13 +676,22 @@ export class RoomManager {
       if (!res.ok) throw new ValidationError(res.error);
 
       const prevVersion = room.version;
+      const wasPlaying = room.status === 'playing';
       const nextActive = runner.getActivePlayers(res.snapshot);
+      const finished = runner.isGameOver(res.snapshot);
       room.state = res.snapshot.state;
       room.rngState = res.snapshot.rngState;
       room.version = res.snapshot.version;
       room.undoStack = res.snapshot.undoStack;
       room.activePlayerIds = nextActive;
-      room.status = runner.isGameOver(res.snapshot) ? 'finished' : 'playing';
+      room.status = finished ? 'finished' : 'playing';
+      if (finished && wasPlaying) {
+        room.sessionStandings = mergeSessionStandings(
+          room.sessionStandings,
+          room.players,
+          runner.getScores(res.snapshot),
+        );
+      }
       room.turnDeadlineAt =
         room.status === 'playing' && room.mode === 'async' && room.turnTimeoutHours
           ? Date.now() + room.turnTimeoutHours * 3_600_000
@@ -751,6 +766,79 @@ export class RoomManager {
 
       this.repo.saveRoom(room, { expectedVersion: prevVersion, replaceLog: [] });
       this.bots.scheduleOrRunSync(room.code);
+      this.onRoomChanged?.(room.code);
+      return this.getRoomDetail(room.code, requesterId)!;
+    });
+  }
+
+  async switchGame(
+    code: string,
+    requesterId: string,
+    nextGameId: string,
+    options?: Record<string, unknown>,
+  ): Promise<RoomDetail> {
+    return this.withLock(code, () => {
+      const room = this.repo.getRoom(code);
+      if (!room) throw new NotFoundError('Room not found');
+      if (room.hostId !== requesterId) {
+        throw new ForbiddenError('Only host can switch games');
+      }
+      if (!this.registry.has(nextGameId)) {
+        throw new ValidationError(`Unknown game: ${nextGameId}`);
+      }
+      this.bots.cancel(room.code);
+
+      const newGame = this.registry.get(nextGameId);
+      const humans = room.players
+        .filter((p) => !p.kicked && (!p.isBot || p.botTakeover))
+        .map((p) => ({
+          ...p,
+          isBot: false,
+          botTakeover: false,
+          kicked: false,
+          name: p.originalName ?? p.name.replace(/\s*\(Bot\)$/, ''),
+          originalName: undefined,
+        }));
+
+      if (humans.length > newGame.meta.maxPlayers) {
+        throw new ConflictError(
+          `${newGame.meta.name} supports up to ${newGame.meta.maxPlayers} players (${humans.length} seated)`,
+        );
+      }
+
+      const existingBots = room.players.filter((p) => p.isBot && !p.botTakeover);
+      const keptBots = existingBots.slice(
+        0,
+        Math.max(0, newGame.meta.maxPlayers - humans.length),
+      );
+      const combined: PlayerSeat[] = this.dedupeSeats([...humans, ...keptBots]).map((p, idx) => ({
+        ...p,
+        team: newGame.meta.supportsTeams
+          ? idx % 2 === 0
+            ? ('white' as const)
+            : ('black' as const)
+          : undefined,
+      }));
+
+      const prevVersion = room.version;
+      room.gameId = newGame.meta.id;
+      room.options = { ...newGame.defaultOptions, ...(options ?? {}) };
+      room.players = combined;
+      room.status = 'lobby';
+      room.state = null;
+      room.rngState = null;
+      room.undoStack = [];
+      room.activePlayerIds = [];
+      room.kickVote = null;
+      room.turnDeadlineAt = null;
+      room.version = room.version + 1;
+      room.updatedAt = Date.now();
+
+      this.repo.saveRoom(room, { expectedVersion: prevVersion, replaceLog: [] });
+      this.appendSystemChat(
+        room.code,
+        `Switched table to ${newGame.meta.name} — session standings preserved!`,
+      );
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, requesterId)!;
     });

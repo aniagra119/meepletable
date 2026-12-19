@@ -14,7 +14,8 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { RoomDetail } from '@meepletable/engine';
+import type { GameMeta, RoomDetail } from '@meepletable/engine';
+import type { FloatingReaction, TurnNudgeEvent } from '../lib/useRoomSocket';
 import { GameOverSheet } from './GameOverSheet';
 import { getGameBoard } from '../games/registry';
 import { api } from '../lib/api';
@@ -33,11 +34,18 @@ interface GameShellProps {
   viewerId: string;
   token: string;
   connected: boolean;
+  restarting?: boolean;
   socketError: string | null;
+  reactions?: FloatingReaction[];
+  lastNudge?: TurnNudgeEvent | null;
+  availableGames?: GameMeta[];
   onClearError: () => void;
+  onClearNudge?: () => void;
   onAction: (action: unknown) => void;
   onUndo: () => void;
   onChat: (text: string, channel: string) => void;
+  onReaction?: (emoji: string) => void;
+  onNudge?: (targetPlayerId: string) => void;
   onBack: () => void;
   onRoomUpdated: (room: RoomDetail) => void;
 }
@@ -59,11 +67,18 @@ export function GameShell({
   viewerId,
   token,
   connected,
+  restarting = false,
   socketError,
+  reactions = [],
+  lastNudge = null,
+  availableGames = [],
   onClearError,
+  onClearNudge,
   onAction,
   onUndo,
   onChat,
+  onReaction,
+  onNudge,
   onBack,
   onRoomUpdated,
 }: GameShellProps) {
@@ -205,8 +220,19 @@ export function GameShell({
     setChatInput('');
   };
 
+  useEffect(() => {
+    if (lastNudge && lastNudge.targetPlayerId === viewerId) {
+      playTurnChime();
+    }
+  }, [lastNudge?.id, lastNudge?.targetPlayerId, viewerId]);
+
   const handleRematch = async () => {
     const res = await api.rematch(token, room.code);
+    onRoomUpdated(res.room);
+  };
+
+  const handleSwitchGame = async (gameId: string) => {
+    const res = await api.switchGame(token, room.code, gameId);
     onRoomUpdated(res.room);
   };
 
@@ -317,9 +343,21 @@ export function GameShell({
                     </div>
                   </div>
                   {active && (
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 shrink-0">
-                      ACTIVE
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!isMe && !p.isBot && onNudge && (
+                        <button
+                          type="button"
+                          onClick={() => onNudge(p.id)}
+                          title={`Nudge ${p.name}`}
+                          className="px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.12] text-[10px] text-amber-200 cursor-pointer"
+                        >
+                          🔔
+                        </button>
+                      )}
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
+                        ACTIVE
+                      </span>
+                    </div>
                   )}
                 </div>
 
@@ -492,6 +530,24 @@ export function GameShell({
             <Send className="w-4 h-4" />
           </button>
         </form>
+        {onReaction && (
+          <div className="flex items-center justify-between gap-1 pt-2 mt-2 border-t border-white/[0.07]">
+            <span className="text-[10px] text-zinc-500 uppercase tracking-wider">React</span>
+            <div className="flex items-center gap-1">
+              {['🔥', '💀', '🤯', '😂', '👏'].map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => onReaction(em)}
+                  aria-label={`React ${em}`}
+                  className="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.14] border border-white/[0.08] flex items-center justify-center text-sm transition cursor-pointer"
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -796,6 +852,43 @@ export function GameShell({
         </div>
       )}
 
+      {restarting && (
+        <div className="max-w-7xl mx-auto w-full px-3 pt-2">
+          <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 px-3 py-2 text-xs text-amber-100 text-center">
+            Server updating — reconnecting automatically…
+          </div>
+        </div>
+      )}
+
+      {lastNudge && lastNudge.targetPlayerId === viewerId && (
+        <div className="max-w-7xl mx-auto w-full px-3 pt-2">
+          <div className="rounded-xl bg-amber-500/20 border border-amber-400/45 px-3 py-2 text-xs text-amber-100 flex items-center justify-between gap-2">
+            <span>
+              🔔 <strong>{lastNudge.fromPlayerName}</strong> nudged you — it&apos;s your turn!
+            </span>
+            {onClearNudge && (
+              <button type="button" onClick={onClearNudge} className="p-0.5 cursor-pointer">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {reactions.length > 0 && (
+        <div className="fixed bottom-16 right-4 z-40 flex flex-col items-end gap-1.5 pointer-events-none">
+          {reactions.slice(-4).map((r) => (
+            <div
+              key={r.id}
+              className="animate-toast-in rounded-full bg-[#141519]/92 border border-white/[0.14] px-3 py-1 text-xs text-zinc-100 shadow-xl flex items-center gap-1.5"
+            >
+              <span className="text-base leading-none">{r.emoji}</span>
+              <span className="font-medium text-zinc-300">{r.playerName}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {(socketError || seatActionError) && (
         <div className="max-w-7xl mx-auto w-full px-3 pt-2">
           <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2">
@@ -884,10 +977,15 @@ export function GameShell({
         <div className="min-w-0 space-y-4">
           {room.status === 'finished' && room.scores && (
             <GameOverSheet
+              gameName={room.game.name}
               scores={room.scores}
               players={room.players}
+              sessionStandings={room.sessionStandings}
+              availableGames={availableGames}
+              currentGameId={room.game.id}
               isHost={room.hostId === viewerId}
               onRematch={handleRematch}
+              onSwitchGame={(gid) => void handleSwitchGame(gid)}
               onBackHome={onBack}
             />
           )}

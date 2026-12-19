@@ -1,5 +1,45 @@
-import { GameRegistry, GameRunner, type RunnerSnapshot } from '@meepletable/engine';
+import {
+  GameRegistry,
+  GameRunner,
+  type GameScore,
+  type RunnerSnapshot,
+  type SessionStanding,
+} from '@meepletable/engine';
 import type { Repository, RoomRecord } from '../db/repository.js';
+
+export function mergeSessionStandings(
+  existing: SessionStanding[] | undefined,
+  players: RoomRecord['players'],
+  scores: GameScore[],
+): SessionStanding[] {
+  const byId = new Map<string, SessionStanding>();
+  for (const s of existing ?? []) {
+    byId.set(s.playerId, { ...s });
+  }
+  for (const score of scores) {
+    const seat = players.find((p) => p.id === score.playerId);
+    const displayName = seat?.originalName ?? seat?.name ?? score.playerId;
+    const cur = byId.get(score.playerId) ?? {
+      playerId: score.playerId,
+      name: displayName,
+      avatar: seat?.avatar ?? '🎲',
+      color: seat?.color ?? '#f59e0b',
+      wins: 0,
+      gamesPlayed: 0,
+      totalScore: 0,
+    };
+    cur.name = displayName;
+    cur.avatar = seat?.avatar ?? cur.avatar;
+    cur.color = seat?.color ?? cur.color;
+    cur.gamesPlayed += 1;
+    if (score.rank === 1) cur.wins += 1;
+    cur.totalScore += score.score;
+    byId.set(score.playerId, cur);
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => b.wins - a.wins || b.totalScore - a.totalScore,
+  );
+}
 
 export interface BotSchedulerDeps {
   repo: Repository;
@@ -60,12 +100,17 @@ export class BotScheduler {
     );
     if (!hasActiveBot) return;
 
+    const delayMs =
+      room.botDifficulty === 'chill'
+        ? Math.max(this.deps.botDelayMs, 1100)
+        : this.deps.botDelayMs;
+
     const timer = setTimeout(() => {
       this.timers.delete(key);
       void this.deps.withLock(key, () => {
         this.stepOneBotTurn(key);
       });
-    }, this.deps.botDelayMs);
+    }, delayMs);
     this.timers.set(key, timer);
   }
 
@@ -88,20 +133,34 @@ export class BotScheduler {
     const game = this.deps.registry.get(room.gameId);
     const runner = new GameRunner(game);
     const snap = this.deps.buildSnapshot(room);
-    const action = runner.suggestBotAction(snap, botSeat.id, room.version);
+    const action = runner.suggestBotAction(
+      snap,
+      botSeat.id,
+      room.version,
+      room.botDifficulty ?? 'tactical',
+    );
     if (!action) return false;
 
     const res = runner.dispatch(snap, botSeat.id, action, false);
     if (!res.ok) return false;
 
     const prevVersion = room.version;
+    const wasPlaying = room.status === 'playing';
     const nextActive = runner.getActivePlayers(res.snapshot);
+    const finished = runner.isGameOver(res.snapshot);
     room.state = res.snapshot.state;
     room.rngState = res.snapshot.rngState;
     room.version = res.snapshot.version;
     room.undoStack = [];
     room.activePlayerIds = nextActive;
-    room.status = runner.isGameOver(res.snapshot) ? 'finished' : 'playing';
+    room.status = finished ? 'finished' : 'playing';
+    if (finished && wasPlaying) {
+      room.sessionStandings = mergeSessionStandings(
+        room.sessionStandings,
+        room.players,
+        runner.getScores(res.snapshot),
+      );
+    }
     room.updatedAt = Date.now();
 
     this.deps.repo.saveRoom(room, { expectedVersion: prevVersion, appendLog: res.entry });

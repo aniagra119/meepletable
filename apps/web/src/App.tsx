@@ -28,11 +28,17 @@ export function App() {
     room,
     setRoom,
     connected,
+    restarting,
     error: socketError,
+    reactions,
+    lastNudge,
     clearError,
+    clearNudge,
     sendAction,
     sendUndo,
     sendChat,
+    sendReaction,
+    sendNudge,
   } = useRoomSocket(session ? activeCode : null, session?.token ?? null);
 
   // Sync browser back/forward navigation
@@ -139,11 +145,18 @@ export function App() {
         viewerId={session.profile.id}
         token={session.token}
         connected={connected}
+        restarting={restarting}
         socketError={socketError}
+        reactions={reactions}
+        lastNudge={lastNudge}
+        availableGames={games}
         onClearError={clearError}
+        onClearNudge={clearNudge}
         onAction={(action) => sendAction(action, room.version)}
         onUndo={sendUndo}
         onChat={sendChat}
+        onReaction={sendReaction}
+        onNudge={sendNudge}
         onBack={() => {
           refreshTables();
           navigateToRoom(null);

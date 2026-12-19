@@ -577,6 +577,34 @@ export function LobbyView({
                 />
               </label>
 
+              <div className="space-y-1.5 pt-2 border-t border-white/[0.07]">
+                <div className="text-xs font-medium text-zinc-400">Bot Difficulty &amp; Pace</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(['chill', 'tactical'] as const).map((tier) => {
+                    const active = (room.botDifficulty ?? 'tactical') === tier;
+                    return (
+                      <button
+                        key={tier}
+                        type="button"
+                        disabled={!isHost || busy}
+                        onClick={() =>
+                          void run(() =>
+                            api.updateSettings(token, room.code, { botDifficulty: tier }),
+                          )
+                        }
+                        className={`px-3 py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${
+                          active
+                            ? 'bg-[#f2ede2] text-[#121316] border-[#f2ede2]'
+                            : 'bg-black/25 border-white/[0.08] text-zinc-300 hover:border-white/[0.18] disabled:opacity-60'
+                        }`}
+                      >
+                        {tier === 'chill' ? 'Chill Bots' : 'Tactical Bots'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {room.optionFields.map((field) => {
                 const opts = field.options ?? [];
                 const curVal = String(room.options[field.key] ?? '');

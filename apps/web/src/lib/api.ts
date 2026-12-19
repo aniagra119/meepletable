@@ -1,5 +1,6 @@
 import type {
   ActiveTableItem,
+  BotDifficulty,
   GameMeta,
   GuestProfile,
   RoomDetail,
@@ -116,6 +117,7 @@ export const api = {
     patch: {
       mode?: RoomMode;
       allowUndo?: boolean;
+      botDifficulty?: BotDifficulty;
       turnTimeoutHours?: number | null;
       webhookUrl?: string | null;
       options?: Record<string, unknown>;
@@ -148,6 +150,12 @@ export const api = {
     request<{ room: RoomDetail }>(
       `/api/rooms/${encodeURIComponent(code)}/rematch`,
       { method: 'POST' },
+      token,
+    ),
+  switchGame: (token: string, code: string, gameId: string, options?: Record<string, unknown>) =>
+    request<{ room: RoomDetail }>(
+      `/api/rooms/${encodeURIComponent(code)}/switch-game`,
+      { method: 'POST', body: JSON.stringify({ gameId, options }) },
       token,
     ),
   stepOutToBot: (token: string, code: string) =>
