@@ -106,6 +106,13 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   }, config.cleanupIntervalMs ?? 6 * 60 * 60 * 1000);
   cleanupTimer.unref();
 
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    return payload;
+  });
+
   app.setErrorHandler((err, _req, reply) => {
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     const message = err instanceof Error ? err.message : 'Internal server error';
@@ -124,6 +131,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
       root: staticDir,
       prefix: '/',
       wildcard: false,
+      cacheControl: false,
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
           res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -131,6 +139,8 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else if (filePath.includes('/art/') || filePath.includes('/sfx/')) {
           res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
         }
       },
     });
