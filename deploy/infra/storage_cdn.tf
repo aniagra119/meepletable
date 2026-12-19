@@ -88,8 +88,26 @@ data "aws_cloudfront_cache_policy" "caching_optimized" {
   name = "Managed-CachingOptimized"
 }
 
-data "aws_cloudfront_response_headers_policy" "simple_cors" {
-  name = "Managed-SimpleCORS"
+resource "aws_cloudfront_response_headers_policy" "always_cors" {
+  name    = "meepletable-always-cors"
+  comment = "Always send ACAO * for static art and SFX (fixes Web Audio fetch CORS)"
+
+  cors_config {
+    access_control_allow_credentials = false
+    origin_override                  = true
+
+    access_control_allow_headers {
+      items = ["*"]
+    }
+
+    access_control_allow_methods {
+      items = ["GET", "HEAD", "OPTIONS"]
+    }
+
+    access_control_allow_origins {
+      items = ["*"]
+    }
+  }
 }
 
 resource "aws_cloudfront_distribution" "assets" {
@@ -112,7 +130,7 @@ resource "aws_cloudfront_distribution" "assets" {
     cached_methods             = ["GET", "HEAD"]
     compress                   = true
     cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.simple_cors.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.always_cors.id
   }
 
   restrictions {

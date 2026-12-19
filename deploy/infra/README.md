@@ -19,6 +19,7 @@ terraform init
 terraform import aws_s3_bucket.backups meepletable-backups-058264095790
 terraform import aws_s3_bucket.assets meepletable-assets-058264095790
 terraform import aws_cloudfront_origin_access_control.assets E35HLV0UYHJOX6
+terraform import aws_cloudfront_response_headers_policy.always_cors 5ccf9a86-dfe3-4cc7-a3fa-866e33db00cf
 terraform import aws_cloudfront_distribution.assets EYKLZ0WB6I6XY
 terraform import aws_dynamodb_table.matches meepletable-matches
 
