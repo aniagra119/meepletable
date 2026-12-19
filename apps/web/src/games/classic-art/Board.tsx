@@ -607,7 +607,7 @@ export function ClassicArtBoard({
                         src={ex.artUrl}
                         alt={ex.name}
                         className="w-10 h-10 rounded-xl object-cover border-2 border-[#d3b37a]/80 shadow shrink-0"
-                      />
+                       loading="lazy" decoding="async"/>
                       <div className="min-w-0 flex-1">
                         <div className="font-display font-bold text-sm text-amber-50 group-hover:text-amber-300 truncate leading-tight">
                           {ex.name}
@@ -661,7 +661,7 @@ export function ClassicArtBoard({
                                 className={`w-5 h-6 rounded-sm object-cover shrink-0 ${getCardFocalClass(c)} ${
                                   c.value < 0 ? 'sepia-[0.5]' : ''
                                 }`}
-                              />
+                               loading="lazy" decoding="async"/>
                               <span className="truncate">
                                 {c.value > 0 ? '+1' : '−1'} {c.title}
                                 {c.artist ? ` · ${c.artist}` : ''}

@@ -90,7 +90,7 @@ export function TokenTray({
                 src="/art/decrypto/token-intercept.webp"
                 alt="Interception token"
                 className="w-full h-full object-cover animate-cube-pop"
-              />
+               loading="lazy" decoding="async"/>
             ) : (
               <span className="w-2 h-2 rounded-full bg-emerald-400/20" />
             )}
@@ -116,7 +116,7 @@ export function TokenTray({
                 src="/art/decrypto/token-miscomm.webp"
                 alt="Miscommunication token"
                 className="w-full h-full object-cover animate-cube-pop"
-              />
+               loading="lazy" decoding="async"/>
             ) : (
               <span className="w-2 h-2 rounded-full bg-rose-400/20" />
             )}
@@ -191,7 +191,7 @@ export function KeywordVisorCard({
             src="/art/decrypto/card-back-classified.webp"
             alt="Classified card back"
             className="absolute inset-0 w-full h-full object-cover"
-          />
+           loading="lazy" decoding="async"/>
           <div className="absolute inset-0 bg-[#181410]/82" />
 
           <div className="relative z-10 flex items-center justify-between text-[10px]">

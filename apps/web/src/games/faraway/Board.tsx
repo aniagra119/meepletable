@@ -209,7 +209,7 @@ export function FarawayBoard({
                 src="/art/faraway/back-region.webp"
                 alt="Region Deck"
                 className="absolute inset-0 w-full h-full object-cover"
-              />
+               loading="lazy" decoding="async"/>
               <div className="relative z-10 w-full rounded-lg bg-[#08151d]/88 border border-cyan-200/25 px-1.5 py-1 text-center">
                 <div className="font-mono font-extrabold text-xs text-amber-200">
                   {view.regionDeckCount}

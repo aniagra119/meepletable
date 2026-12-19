@@ -218,7 +218,7 @@ export class RoomManager {
       options: { ...game.defaultOptions, ...(input.options ?? {}) },
       allowUndo: input.allowUndo ?? true,
       turnTimeoutHours: mode === 'async' ? (input.turnTimeoutHours ?? 24) : null,
-      webhookUrl: input.webhookUrl?.trim() || null,
+      webhookUrl: this.validateWebhookUrl(input.webhookUrl),
       state: null,
       rngState: null,
       version: 1,
@@ -360,7 +360,9 @@ export class RoomManager {
       if (patch.mode) room.mode = patch.mode;
       if (patch.allowUndo !== undefined) room.allowUndo = patch.allowUndo;
       if (patch.turnTimeoutHours !== undefined) room.turnTimeoutHours = patch.turnTimeoutHours;
-      if (patch.webhookUrl !== undefined) room.webhookUrl = patch.webhookUrl?.trim() || null;
+      if (patch.webhookUrl !== undefined) {
+        room.webhookUrl = this.validateWebhookUrl(patch.webhookUrl);
+      }
       if (patch.options) room.options = { ...room.options, ...patch.options };
       room.updatedAt = Date.now();
       this.repo.saveRoom(room);
@@ -627,12 +629,60 @@ export class RoomManager {
     return true;
   }
 
+  private validateWebhookUrl(raw: string | null | undefined): string | null {
+    const trimmed = raw?.trim() ?? '';
+    if (!trimmed) return null;
+    if (process.env.ALLOW_WEBHOOKS !== '1') {
+      throw new Error('Outbound webhooks are disabled on this server');
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new Error('Invalid webhook URL');
+    }
+    if (parsed.protocol !== 'https:') {
+      throw new Error('Webhook URL must use HTTPS');
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error('Webhook URL must not include credentials');
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host.includes(':')) {
+      throw new Error('Webhook URL cannot target private or internal hosts');
+    }
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host)) {
+      const octets = host.split('.').map(Number);
+      const isPrivateV4 =
+        octets.length === 4 &&
+        octets.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) &&
+        (octets[0] === 0 ||
+          octets[0] === 10 ||
+          octets[0] === 127 ||
+          (octets[0] === 169 && octets[1] === 254) ||
+          (octets[0] === 172 && octets[1]! >= 16 && octets[1]! <= 31) ||
+          (octets[0] === 192 && octets[1] === 168));
+      if (isPrivateV4) {
+        throw new Error('Webhook URL cannot target private or internal hosts');
+      }
+    }
+    return parsed.toString();
+  }
+
   private notifyAsyncWebhook(
     room: RoomRecord,
     prevActive: string[],
     nextActive: string[],
   ): void {
+    if (process.env.ALLOW_WEBHOOKS !== '1') return;
     if (room.mode !== 'async' || !room.webhookUrl) return;
+    let safeUrl: string | null = null;
+    try {
+      safeUrl = this.validateWebhookUrl(room.webhookUrl);
+    } catch {
+      return;
+    }
+    if (!safeUrl) return;
     const newlyActive = nextActive.filter((id) => !prevActive.includes(id));
     if (newlyActive.length === 0) return;
 
@@ -648,7 +698,7 @@ export class RoomManager {
       : `Room ${room.code}`;
     const content = `🎲 **${game.meta.name}** (${room.code}): It's ${names.join(', ')}'s turn! ${url}`;
 
-    void fetch(room.webhookUrl, {
+    void fetch(safeUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content, roomCode: room.code, gameId: room.gameId, activePlayers: names }),

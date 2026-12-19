@@ -441,7 +441,7 @@ export function SkullCardTile({
                       ? 'object-center bg-[#f4ebd8]'
                       : 'object-top'
                   } pointer-events-none opacity-88`}
-                />
+                 loading="lazy" decoding="async"/>
                 <div
                   className={`absolute inset-0 pointer-events-none ${
                     card.kind === 'number'

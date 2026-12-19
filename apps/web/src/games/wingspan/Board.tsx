@@ -607,7 +607,7 @@ export function WingspanBoard({
               src="/art/wingspan/birdfeeder.webp"
               alt="Wooden Birdhouse Feeder"
               className="w-16 h-16 rounded-xl object-cover border border-[#cbb998] shadow-sm shrink-0"
-            />
+             loading="lazy" decoding="async"/>
             <div className="flex-1 flex flex-wrap gap-1.5">
               {view.birdfeeder.map((die, idx) => {
                 const allowed = !step || step.kind !== 'PICK_FEEDER_DICE' || !step.allowed
@@ -713,7 +713,7 @@ export function WingspanBoard({
                 src="/art/wingspan/back-bird.webp"
                 alt="Bird Deck"
                 className="absolute inset-0 w-full h-full object-cover"
-              />
+               loading="lazy" decoding="async"/>
               <div className="relative z-10 w-full rounded-lg bg-[#1d1710]/85 text-amber-100 px-1.5 py-1 text-center border border-amber-200/20">
                 <div className="font-mono font-extrabold text-xs">{view.birdDeckCount}</div>
                 <div className="text-[9px] font-semibold leading-tight">

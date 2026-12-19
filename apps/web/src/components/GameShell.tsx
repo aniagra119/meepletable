@@ -716,17 +716,25 @@ export function GameShell({
           )}
 
           {room.view && BoardComponent ? (
-            <BoardComponent
-              view={room.view}
-              viewerId={viewerId}
-              players={room.players}
-              activePlayerIds={room.activePlayerIds}
-              isYourTurn={canActNow}
-              game={room.game}
-              hintsEnabled={hintsEnabled}
-              onOpenRules={() => setShowRules(true)}
-              onAction={dispatchWithSound}
-            />
+            <React.Suspense
+              fallback={
+                <div className="min-h-[45vh] flex items-center justify-center text-sm text-amber-200/80 font-mono">
+                  Loading game table…
+                </div>
+              }
+            >
+              <BoardComponent
+                view={room.view}
+                viewerId={viewerId}
+                players={room.players}
+                activePlayerIds={room.activePlayerIds}
+                isYourTurn={canActNow}
+                game={room.game}
+                hintsEnabled={hintsEnabled}
+                onOpenRules={() => setShowRules(true)}
+                onAction={dispatchWithSound}
+              />
+            </React.Suspense>
           ) : (
             <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 text-center text-sm text-slate-400">
               Loading game table...

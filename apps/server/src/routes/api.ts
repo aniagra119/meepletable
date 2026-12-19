@@ -96,10 +96,24 @@ export function registerApiRoutes(
       allowUndo?: boolean;
       turnTimeoutHours?: number | null;
       webhookUrl?: string | null;
+      passcode?: string;
       options?: Record<string, unknown>;
     };
   }>('/api/rooms', async (req, reply) => {
     const guest = requireGuest(req);
+    const requiredPasscode = process.env.ROOM_CREATE_PASSCODE?.trim();
+    if (requiredPasscode) {
+      const headerCode = req.headers['x-room-passcode'];
+      const provided =
+        typeof headerCode === 'string'
+          ? headerCode.trim()
+          : typeof req.body?.passcode === 'string'
+            ? req.body.passcode.trim()
+            : '';
+      if (provided !== requiredPasscode) {
+        return reply.code(403).send({ error: 'Valid room creation passcode required' });
+      }
+    }
     try {
       const room = deps.rooms.createRoom(guest, req.body);
       return reply.code(201).send({ room });

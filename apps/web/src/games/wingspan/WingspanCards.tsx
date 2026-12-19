@@ -415,7 +415,7 @@ export function WingspanBirdCard({
                 alt={card.name}
                 loading="lazy"
                 className="w-full h-full object-cover object-center"
-              />
+               decoding="async"/>
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#fbf6ea] to-transparent" />
               {highlighted && !disabled && (
                 <span className="absolute top-1 left-1.5 px-1.5 py-0.5 rounded-full bg-emerald-600/95 text-white text-[9px] font-extrabold shadow">
@@ -599,7 +599,7 @@ export function PlacedBirdSlot({
                 alt={placed.card.name}
                 loading="lazy"
                 className="w-full h-full object-cover object-center opacity-90"
-              />
+               decoding="async"/>
               <div className="absolute inset-0 bg-gradient-to-t from-[#fbf6ea] via-[#fbf6ea]/35 to-black/25" />
               <div className="absolute top-1 left-1.5 right-1.5 flex items-center justify-between gap-1">
                 <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[#fbf6ea]/90 shadow-sm">

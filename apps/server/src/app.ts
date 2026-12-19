@@ -6,10 +6,11 @@ import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { createDefaultRegistry } from '@meepletable/games';
 import { openDatabase } from './db/schema.js';
-import { Repository } from './db/repository.js';
+import { Repository, type PruneOptions, type PruneResult } from './db/repository.js';
 import { IdentityService } from './services/identity.js';
 import { RoomManager } from './services/roomManager.js';
 import { WsHub } from './services/wsHub.js';
+import { IpRateLimiter } from './services/rateLimit.js';
 import { registerApiRoutes } from './routes/api.js';
 
 export interface ServerConfig {
@@ -18,6 +19,9 @@ export interface ServerConfig {
   publicBaseUrl?: string;
   staticDir?: string;
   logger?: boolean;
+  rateLimit?: boolean;
+  cleanupIntervalMs?: number;
+  pruneOptions?: PruneOptions;
 }
 
 export interface ServerContext {
@@ -25,6 +29,7 @@ export interface ServerContext {
   rooms: RoomManager;
   identity: IdentityService;
   wsHub: WsHub;
+  runCleanup: (override?: PruneOptions) => PruneResult;
   close: () => Promise<void>;
 }
 
@@ -33,8 +38,11 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   const db = openDatabase(dbPath);
   const repo = new Repository(db);
   const registry = createDefaultRegistry();
+  const enableRateLimit =
+    config.rateLimit ??
+    (process.env.NODE_ENV === 'production' || process.env.ENABLE_RATE_LIMIT === '1');
   const identity = new IdentityService(repo);
-  const wsHub = new WsHub(identity);
+  const wsHub = new WsHub(identity, { enforceMsgRateLimit: enableRateLimit });
 
   const rooms = new RoomManager(repo, registry, {
     botDelayMs: config.botDelayMs ?? 900,
@@ -44,8 +52,59 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   });
   wsHub.attachManager(rooms);
 
-  const app = Fastify({ logger: config.logger ?? false, trustProxy: true });
+  const app = Fastify({ logger: config.logger ?? false, trustProxy: true, bodyLimit: 64 * 1024 });
   await app.register(cors, { origin: true });
+
+  const rateLimiter = new IpRateLimiter();
+
+  if (enableRateLimit) {
+    app.addHook('onRequest', async (req, reply) => {
+      const pathOnly = (req.url ?? '').split('?')[0] ?? '/';
+      const ip = req.ip || 'unknown';
+
+      let bucket: { key: string; limit: number; windowMs: number } | null = null;
+      if (
+        req.method === 'POST' &&
+        (pathOnly === '/api/guest' || pathOnly === '/api/guest/recover')
+      ) {
+        bucket = { key: `guest:${ip}`, limit: 15, windowMs: 60_000 };
+      } else if (req.method === 'POST' && pathOnly === '/api/rooms') {
+        bucket = { key: `rooms:${ip}`, limit: 20, windowMs: 60_000 };
+      } else if (pathOnly.startsWith('/api/')) {
+        bucket = { key: `api:${ip}`, limit: 180, windowMs: 60_000 };
+      } else if (pathOnly.startsWith('/art/') || pathOnly.startsWith('/sfx/')) {
+        bucket = { key: `media:${ip}`, limit: 400, windowMs: 60_000 };
+      }
+
+      if (!bucket) return;
+      const res = rateLimiter.check(bucket.key, bucket.limit, bucket.windowMs);
+      if (!res.allowed) {
+        reply.header('Retry-After', String(res.retryAfterSec));
+        return reply.code(429).send({ error: 'Too many requests, please slow down.' });
+      }
+    });
+  }
+
+  const runCleanup = (override?: PruneOptions): PruneResult =>
+    repo.pruneData({
+      ...config.pruneOptions,
+      ...override,
+      protectedRoomCodes: override?.protectedRoomCodes ?? wsHub.getActiveRoomCodes(),
+    });
+
+  // Run initial sweep on boot and periodically thereafter
+  runCleanup();
+  const cleanupTimer = setInterval(() => {
+    try {
+      const res = runCleanup();
+      if (res.deletedByTtl + res.deletedByFifo + res.deletedGuests > 0 && config.logger) {
+        app.log.info({ prune: res }, 'Cleaned up stale SQLite data');
+      }
+    } catch (err) {
+      app.log.error({ err }, 'SQLite cleanup sweep failed');
+    }
+  }, config.cleanupIntervalMs ?? 6 * 60 * 60 * 1000);
+  cleanupTimer.unref();
 
   app.setErrorHandler((err, _req, reply) => {
     const status = (err as { statusCode?: number }).statusCode ?? 500;
@@ -66,12 +125,12 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
       prefix: '/',
       wildcard: false,
       setHeaders: (res, filePath) => {
-        if (filePath.endsWith('index.html')) {
-          res.setHeader('Cache-Control', 'no-cache');
+        if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+          res.setHeader('Cache-Control', 'no-cache, must-revalidate');
         } else if (filePath.includes('/assets/')) {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else if (filePath.includes('/art/') || filePath.includes('/sfx/')) {
-          res.setHeader('Cache-Control', 'public, max-age=604800');
+          res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
         }
       },
     });
@@ -93,7 +152,10 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     rooms,
     identity,
     wsHub,
+    runCleanup,
     close: async () => {
+      clearInterval(cleanupTimer);
+      rateLimiter.close();
       wsHub.closeAll();
       await app.close();
       db.close();

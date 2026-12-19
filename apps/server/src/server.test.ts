@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import type { ServerMessage } from '@meepletable/engine';
 import { createServer, type ServerContext } from './app.js';
+import { openDatabase } from './db/schema.js';
+import { Repository } from './db/repository.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -176,5 +178,122 @@ describe('MeepleTable Server Integration', () => {
     };
     expect(reloaded.room.status).toBe('playing');
     expect(reloaded.room.players).toHaveLength(2);
+  });
+
+  it('prunes expired rooms by TTL, respects protected rooms, enforces FIFO maxRooms, and drops old orphan guests', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-prune-'));
+    const dbPath = join(dir, 'prune.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const db = openDatabase(dbPath);
+    cleanups.push(() => db.close());
+    const repo = new Repository(db);
+
+    const now = 1_800_000_000_000;
+    const H = 60 * 60 * 1000;
+    const D = 24 * H;
+
+    repo.createGuest({ id: 'g-old-orphan', tokenHash: 'h1', recoveryCode: 'R1', name: 'Old', avatar: 'A', color: '#000', createdAt: now - 95 * D });
+    repo.createGuest({ id: 'g-old-active', tokenHash: 'h2', recoveryCode: 'R2', name: 'Act', avatar: 'B', color: '#111', createdAt: now - 95 * D });
+    repo.createGuest({ id: 'g-fresh', tokenHash: 'h3', recoveryCode: 'R3', name: 'New', avatar: 'C', color: '#222', createdAt: now - 5 * D });
+
+    const makeRoom = (code: string, status: 'lobby' | 'playing' | 'finished', updatedAt: number, hostId: string) => {
+      repo.saveRoom({
+        code,
+        gameId: 'jungo',
+        hostId,
+        mode: 'live',
+        status,
+        options: {},
+        allowUndo: true,
+        turnTimeoutHours: null,
+        webhookUrl: null,
+        state: null,
+        rngState: null,
+        version: 1,
+        undoStack: [],
+        activePlayerIds: [],
+        turnDeadlineAt: null,
+        createdAt: updatedAt,
+        updatedAt,
+        players: [{ id: hostId, name: hostId, avatar: 'A', color: '#000', isBot: false, connected: false }],
+      });
+      repo.appendLog(code, { seq: 1, playerId: hostId, summary: 'init', timestamp: updatedAt });
+      repo.appendChat(code, 'public', hostId, 'Host', 'hi', updatedAt);
+    };
+
+    makeRoom('LOBOLD', 'lobby', now - 25 * H, 'g-fresh');
+    makeRoom('LOBPRO', 'lobby', now - 25 * H, 'g-old-active'); // protected
+    makeRoom('PLYOLD', 'playing', now - 15 * D, 'g-fresh');
+    makeRoom('FINOLD', 'finished', now - 31 * D, 'g-fresh');
+    makeRoom('FINNEW', 'finished', now - 2 * D, 'g-fresh');
+    makeRoom('PLYNEW', 'playing', now - 1 * D, 'g-fresh');
+    makeRoom('LOBNEW', 'lobby', now - 1 * H, 'g-fresh');
+
+    const res = repo.pruneData({
+      now,
+      protectedRoomCodes: new Set(['LOBPRO']),
+      maxRooms: 3, // LOBPRO (protected) + FINNEW (evicted by FIFO as oldest finished) + PLYNEW + LOBNEW -> keep 3
+      runMaintenance: false,
+    });
+
+    expect(res.deletedByTtl).toBe(3); // LOBOLD, PLYOLD, FINOLD
+    expect(res.deletedByFifo).toBe(1); // FINNEW evicted first among remaining non-protected
+    expect(res.deletedGuests).toBe(1); // g-old-orphan only
+
+    expect(repo.getRoom('LOBOLD')).toBeNull();
+    expect(repo.getRoom('PLYOLD')).toBeNull();
+    expect(repo.getRoom('FINOLD')).toBeNull();
+    expect(repo.getRoom('FINNEW')).toBeNull();
+    expect(repo.getRoom('LOBPRO')).not.toBeNull();
+    expect(repo.getRoom('PLYNEW')).not.toBeNull();
+    expect(repo.getRoom('LOBNEW')).not.toBeNull();
+    expect(repo.getLog('LOBOLD')).toHaveLength(0);
+    expect(repo.findGuestByTokenHash('h1')).toBeNull();
+    expect(repo.findGuestByTokenHash('h2')).not.toBeNull();
+    expect(repo.findGuestByTokenHash('h3')).not.toBeNull();
+  });
+
+  it('enforces per-IP rate limiting and blocks SSRF webhook URLs', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-sec-'));
+    const dbPath = join(dir, 'sec.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0, rateLimit: true });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    let lastToken = '';
+    for (let i = 0; i < 15; i++) {
+      const r = await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: `Player ${i}` }),
+      });
+      expect(r.status).toBe(201);
+      lastToken = ((await r.json()) as { token: string }).token;
+    }
+
+    const blocked = await fetch(`${base}/api/guest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Spammer' }),
+    });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+
+    const ssrf = await fetch(`${base}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${lastToken}` },
+      body: JSON.stringify({
+        gameId: 'jungo',
+        mode: 'async',
+        webhookUrl: 'http://169.254.169.254/latest/meta-data/',
+      }),
+    });
+    expect(ssrf.status).toBe(400);
   });
 });

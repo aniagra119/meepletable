@@ -324,7 +324,7 @@ export function MiniGalleryWall({
                 alt={c.title}
                 loading="lazy"
                 className={`w-full h-full object-cover ${getCardFocalClass(c)}`}
-              />
+               decoding="async"/>
               {isCancelled && (
                 <div className="absolute inset-0 bg-rose-950/65 flex items-center justify-center text-[11px] font-black text-rose-200">
                   ✕
@@ -359,7 +359,7 @@ export function MiniGalleryWall({
                 alt={c.title}
                 loading="lazy"
                 className={`w-full h-full object-cover ${getCardFocalClass(c)} sepia-[0.55] contrast-110 brightness-90`}
-              />
+               decoding="async"/>
               <div className="absolute inset-0 bg-rose-950/35 pointer-events-none" />
               <span className="absolute top-0.5 right-0.5 px-0.5 rounded bg-rose-600 text-white font-mono font-black text-[7.5px] leading-none shadow">
                 −1
@@ -457,7 +457,7 @@ export function MuseumArtworkCard({
                 className={`w-full h-full object-cover ${getCardFocalClass(card)} ${
                   isCritique ? 'sepia-[0.55] contrast-110 brightness-90' : ''
                 }`}
-              />
+               decoding="async"/>
               {/* Inset gilded gallery frame line */}
               <div
                 className={`absolute inset-1 rounded-lg border pointer-events-none ${
@@ -649,7 +649,7 @@ export function MuseumArtworkLightbox({
             className={`max-h-[58vh] w-auto max-w-full rounded-lg border-2 ${
               isCritique ? 'border-rose-400/70 sepia-[0.4]' : 'border-[#d3b37a]/85'
             } object-contain shadow-xl`}
-          />
+           decoding="async"/>
           <button
             type="button"
             onClick={onClose}

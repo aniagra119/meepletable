@@ -178,7 +178,7 @@ export function GameCoverBanner({
         src={art.bg}
         alt=""
         className="absolute inset-0 w-full h-full object-cover object-center opacity-85"
-      />
+       loading="lazy" decoding="async"/>
       <div className={`absolute inset-0 bg-gradient-to-b ${art.wash}`} />
 
       {/* Fanned mini-card showcase anchored top-right clear of bottom titles/buttons */}
@@ -188,17 +188,17 @@ export function GameCoverBanner({
             src={art.cards[0]}
             alt=""
             className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-amber-200/45 shadow-lg -rotate-12 -mr-2.5 opacity-90"
-          />
+           loading="lazy" decoding="async"/>
           <img
             src={art.cards[1]}
             alt=""
             className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md object-cover border border-amber-200/65 shadow-2xl z-10"
-          />
+           loading="lazy" decoding="async"/>
           <img
             src={art.cards[2]}
             alt=""
             className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-amber-200/45 shadow-lg rotate-12 -ml-2.5 opacity-90"
-          />
+           loading="lazy" decoding="async"/>
         </div>
       )}
     </div>

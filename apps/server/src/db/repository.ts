@@ -39,6 +39,26 @@ export interface RoomRecord {
   players: PlayerSeat[];
 }
 
+export interface PruneOptions {
+  now?: number;
+  protectedRoomCodes?: ReadonlySet<string>;
+  lobbyTtlMs?: number;       // default 24h
+  playingTtlMs?: number;     // default 14d
+  finishedTtlMs?: number;    // default 30d
+  maxRooms?: number;         // default 500 (FIFO cap)
+  orphanGuestTtlMs?: number; // default 90d
+  runMaintenance?: boolean;  // default true (wal_checkpoint + optimize if rows deleted)
+}
+
+export interface PruneResult {
+  deletedByTtl: number;
+  deletedByFifo: number;
+  deletedGuests: number;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
 export class Repository {
   constructor(private readonly db: DatabaseSync) {}
 
@@ -316,5 +336,85 @@ export class Repository {
         timestamp: Number(r.created_at),
       }))
       .reverse();
+  }
+
+  pruneData(opts: PruneOptions = {}): PruneResult {
+    const now = opts.now ?? Date.now();
+    const protectedCodes = opts.protectedRoomCodes ?? new Set<string>();
+    const lobbyCutoff = now - (opts.lobbyTtlMs ?? 24 * HOUR_MS);
+    const playingCutoff = now - (opts.playingTtlMs ?? 14 * DAY_MS);
+    const finishedCutoff = now - (opts.finishedTtlMs ?? 30 * DAY_MS);
+    const maxRooms = opts.maxRooms ?? 500;
+    const orphanGuestCutoff = now - (opts.orphanGuestTtlMs ?? 90 * DAY_MS);
+
+    let deletedByTtl = 0;
+    let deletedByFifo = 0;
+    let deletedGuests = 0;
+
+    this.db.exec('BEGIN');
+    try {
+      const ttlRows = this.db
+        .prepare(
+          `SELECT code FROM rooms
+           WHERE (status = 'lobby' AND updated_at < ?)
+              OR (status = 'playing' AND updated_at < ?)
+              OR (status = 'finished' AND updated_at < ?)`,
+        )
+        .all(lobbyCutoff, playingCutoff, finishedCutoff) as Array<{ code: string }>;
+
+      const deleteRoom = this.db.prepare(`DELETE FROM rooms WHERE code = ?`);
+      for (const row of ttlRows) {
+        if (protectedCodes.has(row.code)) continue;
+        const info = deleteRoom.run(row.code);
+        deletedByTtl += Number(info.changes ?? 0);
+      }
+
+      const remainingRows = this.db
+        .prepare(
+          `SELECT code FROM rooms
+           ORDER BY CASE status WHEN 'finished' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END ASC,
+                    updated_at ASC`,
+        )
+        .all() as Array<{ code: string }>;
+
+      if (remainingRows.length > maxRooms) {
+        let excess = remainingRows.length - maxRooms;
+        for (const row of remainingRows) {
+          if (excess <= 0) break;
+          if (protectedCodes.has(row.code)) continue;
+          const info = deleteRoom.run(row.code);
+          if (Number(info.changes ?? 0) > 0) {
+            deletedByFifo += 1;
+            excess -= 1;
+          }
+        }
+      }
+
+      const guestInfo = this.db
+        .prepare(
+          `DELETE FROM guests
+           WHERE created_at < ?
+             AND NOT EXISTS (SELECT 1 FROM room_players rp WHERE rp.player_id = guests.id)
+             AND NOT EXISTS (SELECT 1 FROM rooms r WHERE r.host_id = guests.id)`,
+        )
+        .run(orphanGuestCutoff);
+      deletedGuests = Number(guestInfo.changes ?? 0);
+
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    if (deletedByTtl + deletedByFifo + deletedGuests > 0 && opts.runMaintenance !== false) {
+      try {
+        this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+        this.db.exec('PRAGMA optimize;');
+      } catch {
+        // Ignore on :memory: databases or read-only WAL conditions
+      }
+    }
+
+    return { deletedByTtl, deletedByFifo, deletedGuests };
   }
 }

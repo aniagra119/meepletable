@@ -1,24 +1,34 @@
-import type React from 'react';
+import React from 'react';
 import type { GameBoardProps } from './types';
-import { CenturyBoard } from './century-spice-road/Board';
-import { JungoBoard } from './jungo/Board';
-import { SkullKingBoard } from './skull-king/Board';
-import { FarawayBoard } from './faraway/Board';
-import { DecryptoBoard } from './decrypto/Board';
-import { ClassicArtBoard } from './classic-art/Board';
-import { DixitBoard } from './dixit/Board';
-import { WingspanBoard } from './wingspan/Board';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const BOARD_REGISTRY: Record<string, React.ComponentType<GameBoardProps<any>>> = {
-  'century-spice-road': CenturyBoard,
-  jungo: JungoBoard,
-  'skull-king': SkullKingBoard,
-  faraway: FarawayBoard,
-  decrypto: DecryptoBoard,
-  'classic-art': ClassicArtBoard,
-  dixit: DixitBoard,
-  wingspan: WingspanBoard,
+type AnyBoardComponent = React.ComponentType<GameBoardProps<any>>;
+
+const BOARD_REGISTRY: Record<string, React.LazyExoticComponent<AnyBoardComponent>> = {
+  'century-spice-road': React.lazy(() =>
+    import('./century-spice-road/Board').then((m) => ({ default: m.CenturyBoard as AnyBoardComponent })),
+  ),
+  jungo: React.lazy(() =>
+    import('./jungo/Board').then((m) => ({ default: m.JungoBoard as AnyBoardComponent })),
+  ),
+  'skull-king': React.lazy(() =>
+    import('./skull-king/Board').then((m) => ({ default: m.SkullKingBoard as AnyBoardComponent })),
+  ),
+  faraway: React.lazy(() =>
+    import('./faraway/Board').then((m) => ({ default: m.FarawayBoard as AnyBoardComponent })),
+  ),
+  decrypto: React.lazy(() =>
+    import('./decrypto/Board').then((m) => ({ default: m.DecryptoBoard as AnyBoardComponent })),
+  ),
+  'classic-art': React.lazy(() =>
+    import('./classic-art/Board').then((m) => ({ default: m.ClassicArtBoard as AnyBoardComponent })),
+  ),
+  dixit: React.lazy(() =>
+    import('./dixit/Board').then((m) => ({ default: m.DixitBoard as AnyBoardComponent })),
+  ),
+  wingspan: React.lazy(() =>
+    import('./wingspan/Board').then((m) => ({ default: m.WingspanBoard as AnyBoardComponent })),
+  ),
 };
 
 export function getGameBoard(gameId: string) {

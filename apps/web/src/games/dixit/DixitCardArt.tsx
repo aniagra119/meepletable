@@ -75,7 +75,7 @@ export function DixitCardArt({
           src={artSrc}
           alt={`Dreamscape card ${card.num}`}
           className="w-full h-full object-cover object-center pointer-events-none"
-        />
+         loading="lazy" decoding="async"/>
         <div className={`absolute inset-0 bg-gradient-to-b ${skyOverlay} pointer-events-none`} />
         {/* Delicate Art Nouveau inner gold border */}
         <div className="absolute inset-[5px] rounded-xl border border-[#f5d88f]/35 pointer-events-none" />

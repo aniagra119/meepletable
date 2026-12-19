@@ -272,7 +272,7 @@ export function FarawayRegionCard({
                 alt={`${card.biome} region`}
                 loading="lazy"
                 className="w-full h-full object-cover object-center"
-              />
+               decoding="async"/>
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/30" />
 
               {/* Top row: Duration seal + biome/night/clue */}
@@ -431,7 +431,7 @@ export function FarawaySanctuaryCard({
           alt="Alula Sanctuary"
           loading="lazy"
           className="w-full h-full object-cover object-center"
-        />
+         decoding="async"/>
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
         <div className="absolute top-1 left-1.5 right-1.5 flex items-center justify-between">
           {sanctuary.biome ? (

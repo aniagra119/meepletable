@@ -980,7 +980,7 @@ export function CenturyBoard({
                     alt=""
                     draggable={false}
                     className="w-4 h-5 rounded object-cover border border-amber-300/40"
-                  />
+                   loading="lazy" decoding="async"/>
                   <span>
                     Face-Down Claimed Goals: <strong>{me.claimedCount}</strong>/{view.targetPointCards}
                   </span>

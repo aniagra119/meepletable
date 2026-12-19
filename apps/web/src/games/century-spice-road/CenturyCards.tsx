@@ -217,10 +217,10 @@ export function MetalCoinStack({
           <img
             src={isGold ? '/art/century/coin-gold.webp' : '/art/century/coin-silver.webp'}
             alt=""
-            loading="eager"
+            loading="lazy"
             draggable={false}
             className="w-full h-full object-cover scale-[1.34]"
-          />
+           decoding="async"/>
         </div>
         <span
           className={`font-mono text-[10px] font-extrabold leading-none ${
@@ -266,10 +266,10 @@ export function DeckStack({
       <img
         src={isPoint ? '/art/century/back-point.webp' : '/art/century/back-merchant.webp'}
         alt=""
-        loading="eager"
+        loading="lazy"
         draggable={false}
         className="w-full h-full object-cover"
-      />
+       decoding="async"/>
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/25" />
       <div className="absolute inset-x-0 bottom-2.5 flex flex-col items-center">
         <div className="px-2 py-0.5 rounded-full bg-black/70 border border-amber-200/30 font-mono text-sm font-extrabold text-amber-50 leading-none shadow">
@@ -338,10 +338,10 @@ export function PointCardTile({
                 <img
                   src={`/art/century/point-${artIdx}.webp`}
                   alt=""
-                  loading="eager"
+                  loading="lazy"
                   draggable={false}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
+                 decoding="async"/>
                 <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15" />
 
                 <div className="absolute top-2 left-2 w-9 h-9 rounded-full bg-gradient-to-br from-amber-200 via-amber-500 to-amber-800 border-2 border-[#fff7ed] shadow-lg flex items-center justify-center">
@@ -532,10 +532,10 @@ export function MerchantCardTile({
             <img
               src={`/art/century/merchant-${artIdx}.webp`}
               alt=""
-              loading="eager"
+              loading="lazy"
               draggable={false}
               className="absolute inset-0 w-full h-full object-cover object-right"
-            />
+             decoding="async"/>
             <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
 
             {/* Left Vertical Action Icon Banner */}

@@ -168,7 +168,7 @@ export function JungoCardTile({
               src={tier.art}
               alt={isDual ? `${card.values[0]}/${card.values[1]} Dual` : tier.creature}
               className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none opacity-85"
-            />
+             loading="lazy" decoding="async"/>
             <div
               className={`absolute inset-0 bg-gradient-to-b ${
                 isDual
@@ -314,7 +314,7 @@ export function JungoDeckStack({
         src="/art/jungo/card-back.webp"
         alt="Jungo Draw Pile"
         className="absolute inset-0 w-full h-full object-cover"
-      />
+       loading="lazy" decoding="async"/>
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/65" />
       <div className="relative z-10 h-full flex flex-col items-center justify-between p-2 text-center">
         <span className="px-1.5 py-0.5 rounded-full bg-black/75 border border-amber-300/40 text-[9px] font-black text-amber-200 tabular-nums">
