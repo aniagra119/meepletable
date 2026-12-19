@@ -5,9 +5,28 @@
 		format json
 	}
 	header {
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		X-Frame-Options "SAMEORIGIN"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?X-Frame-Options "SAMEORIGIN"
+		?Content-Security-Policy "default-src 'self'; script-src 'self' {$CDN_ORIGIN}; style-src 'self' {$CDN_ORIGIN} 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' {$CDN_ORIGIN} data: blob:; media-src 'self' {$CDN_ORIGIN}; connect-src 'self' {$CDN_ORIGIN} ws: wss:; frame-ancestors 'self'"
 	}
-	reverse_proxy meepletable:3001
+
+	@backend path /api/* /ws
+	handle @backend {
+		reverse_proxy meepletable:3001
+	}
+
+	@pwa path /sw.js /manifest.json /icon.svg
+	handle @pwa {
+		reverse_proxy {$CDN_ORIGIN} {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle {
+		rewrite * /index.html
+		reverse_proxy {$CDN_ORIGIN} {
+			header_up Host {upstream_hostport}
+		}
+	}
 }

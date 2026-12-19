@@ -8,10 +8,11 @@ This guide documents the live **\$0/month AWS Free-Tier platform architecture** 
 
 ```mermaid
 flowchart TB
-    USER["Player Browser / Mobile PWA"] -->|"HTTPS /art/* & /sfx/*"| CF["CloudFront CDN (OAC SigV4)<br/>d3oz0x0nryfxe9.cloudfront.net"]
-    CF --> S3A["S3 Private Assets Bucket<br/>(immutable 1y cache)"]
-    USER -->|"HTTPS & WSS /api/* /ws"| CADDY["EC2 + Caddy 2 Auto-TLS<br/>rollnight.duckdns.org (80/443 only)"]
-    CADDY --> APP["Fastify 5 + WebSocket Container<br/>(Node.js 22, non-root)"]
+    USER["Player Browser / Mobile PWA"] -->|"HTTPS /assets/*, /art/*, /sfx/*"| CF["CloudFront CDN (OAC SigV4)<br/>d3oz0x0nryfxe9.cloudfront.net"]
+    CF --> S3A["S3 Private Assets Bucket<br/>(SPA shell + immutable bundles & media)"]
+    USER -->|"HTTPS & WSS /api/*, /ws, /"| CADDY["EC2 + Caddy 2 Edge Router<br/>rollnight.duckdns.org (80/443 only)"]
+    CADDY -->|"Proxy / & /sw.js"| CF
+    CADDY -->|"Proxy /api/* & /ws"| APP["Fastify 5 + WebSocket Container<br/>(server-runner, API/WS only)"]
     APP -->|"Hot live state (WAL + CAS)"| SQLITE["EBS SQLite Database<br/>/opt/meepletable/data/meepletable.sqlite"]
     APP -.->|"Cold GAME_OVER archive (3s timeout)"| DDB["DynamoDB meepletable-matches<br/>(Provisioned 5R/5W + GSI by-game 5R/5W)"]
     APP -->|"awslogs (non-blocking, 7d TTL)"| CWL["CloudWatch Logs<br/>/meepletable/app & /meepletable/caddy"]
@@ -29,19 +30,25 @@ flowchart TB
 
 ---
 
-## 2. Zero-SSH CI/CD Pipeline (GitHub Actions OIDC + SSM)
+## 2. Decoupled Zero-SSH CI/CD Pipelines (GitHub Actions OIDC + S3/CF + SSM)
 
 Every pull request and push to `main` runs two parallel quality gates:
 - **`verify`:** `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck`, `pnpm lint` (Biome), and `pnpm test` (Vitest engine, game contracts, bot AI, match archive, and server/WS E2E suite).
 - **`mobile-ui`:** Playwright `375×812` Chromium smoke & 3D card containment checks (`pnpm test:mobile`).
 
-On pushes to `main` (or manual `workflow_dispatch`), once **both** gates pass, the `deploy` job runs under `concurrency.group: deploy-production` (`cancel-in-progress: false`) against the `production` GitHub Environment:
+On pushes to `main` (or manual `workflow_dispatch`), a lightweight `changes` job routes deployment to **two independent OIDC jobs** (`meepletable-github-deploy`, **zero AWS keys and zero SSH keys**):
 
-1. **GitHub OIDC Auth:** Calls `aws-actions/configure-aws-credentials@v4` to assume `meepletable-github-deploy` via `sts:AssumeRoleWithWebIdentity` — **zero long-lived AWS access keys and zero SSH keys stored in GitHub**.
-2. **CDN Asset Sync:** Reads `cdn_url`, `assets_bucket`, and `backup_bucket` from SSM Parameter Store (`/meepletable/*`), syncs `apps/web/public/art` and `apps/web/public/sfx` to S3 with `Cache-Control: public, max-age=31536000, immutable`, and passes `VITE_CDN_URL` into the Docker build.
-3. **Artifact Handoff & SSM Deploy:** Packages `git archive HEAD` to `s3://<backup_bucket>/releases/meepletable-<sha>.tar.gz` (auto-expired after 3 days) and executes `AWS-RunShellScript` via **AWS Systems Manager (`ssm:SendCommand`)** on EC2.
-4. **Hot Backup, Rebuild & Auto-Rollback:** EC2 takes a hot `sqlite3 .backup`, uploads it to S3 (automatically triggering `meepletable-backup-verifier`!), tags the running image `:previous`, rebuilds Docker Compose with `awslogs` shipping enabled, and polls `GET https://rollnight.duckdns.org/api/health` for 60 seconds. Any failure rolls back to `:previous` (`up -d --no-build`) and fails the workflow.
-5. **Post-Deploy Verification:** Invalidates CloudFront `/art/*` cache only when needed (immutable filenames keep cache hits high). On `SIGTERM`, the container broadcasts `server_restarting` over WebSockets and executes `PRAGMA wal_checkpoint(PASSIVE)` before shutdown.
+1. **`deploy-web` (Frontend → S3 + CloudFront, Zero EC2 Restart):**
+   - Triggered by changes under `apps/web/**`, `packages/engine/**`, `packages/games/**`, or lockfile/workflow changes.
+   - Builds `@meepletable/web` with `VITE_CDN_URL=https://d3oz0x0nryfxe9.cloudfront.net` (rewriting Vite `base`, `/art/*` including Classic Art paintings via domain `artSlug`, and `/sfx/*` straight to CloudFront).
+   - Uploads immutable `/assets/*`, `/art/*`, and `/sfx/*` first (`Cache-Control: public, max-age=31536000, immutable`), then uploads mutable shell files (`index.html`, `sw.js`, `manifest.json`, `icon.svg`) with `no-cache, must-revalidate`, and invalidates `/index.html`, `/sw.js`, and `/manifest.json`.
+   - **Frontend-only edits ship with zero EC2 container rebuild and zero WebSocket disconnects.**
+2. **`deploy-server` (Backend → Slim `server-runner` Container via SSM):**
+   - Triggered by changes under `apps/server/**`, `packages/**`, `Dockerfile`, `deploy/Caddyfile`, `deploy/docker-compose.aws.yml`, or lockfile/workflow changes (waits for `deploy-web` if both run so S3 already serves the new bundle before Caddy reloads).
+   - Packages `git archive HEAD` to `s3://<backup_bucket>/releases/<sha>.tar.gz` (3-day lifecycle) and invokes `AWS-RunShellScript` (`bash`) via **AWS Systems Manager (`ssm:SendCommand`)** on EC2.
+   - Snapshots SQLite via `sqlite3 .backup` to S3 (automatically triggering `meepletable-backup-verifier`), tags `:previous`, rebuilds only the slim `target: server-runner` API/WS image (no frontend build on EC2!), reloads Caddy, and polls BOTH `https://rollnight.duckdns.org/api/health` and the CDN-backed SPA HTML (`cloudfront.net/assets/`). Any failure rolls back to `:previous`.
+
+On `SIGTERM`, the container broadcasts `server_restarting` over WebSockets and executes `PRAGMA wal_checkpoint(PASSIVE)` before shutdown.
 
 ---
 
@@ -81,8 +88,8 @@ On pushes to `main` (or manual `workflow_dispatch`), once **both** gates pass, t
 | `/opt/meepletable/app` | Extracted release tarball from S3 + `deploy/.env` |
 | `/opt/meepletable/data/meepletable.sqlite` | Persistent EBS SQLite database (`WAL` mode) mounted at `/app/data` |
 | `/opt/meepletable/backups/` | Rolling local hot SQLite snapshots (`pre-deploy-<sha>.sqlite`, last 10 retained) |
-| `meepletable` container | Node.js 22 + Fastify 5 + `ws` on internal port `3001` (`awslogs` → `/meepletable/app`) |
-| `caddy` container | Caddy 2 (`caddy:2-alpine`) auto-TLS + JSON stdout (`awslogs` → `/meepletable/caddy`) |
+| `meepletable` container | Slim `server-runner` image (Node.js 22 + Fastify 5 + `ws` API/WS only, no static web bundle) on internal port `3001` (`awslogs` → `/meepletable/app`) |
+| `caddy` container | Caddy 2 (`caddy:2-alpine`) auto-TLS + edge router (`/api/*` & `/ws` → backend, `/` & PWA metadata → CloudFront OAC) + JSON stdout (`awslogs` → `/meepletable/caddy`) |
 
 ### Security Group Inbound Rules (`sg-09939135715e232d6`)
 

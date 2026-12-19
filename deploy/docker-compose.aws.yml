@@ -3,8 +3,7 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-      args:
-        VITE_CDN_URL: ${CDN_ORIGIN:-}
+      target: server-runner
     restart: unless-stopped
     environment:
       - NODE_ENV=production
@@ -37,6 +36,7 @@ services:
       - "443:443/udp"
     environment:
       - DOMAIN=${DOMAIN}
+      - CDN_ORIGIN=${CDN_ORIGIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

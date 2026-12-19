@@ -11,6 +11,37 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.detect.outputs.web }}
+      server: ${{ steps.detect.outputs.server }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: detect
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse HEAD~1 >/dev/null 2>&1; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only HEAD~1 HEAD)"
+          echo "Changed files:"
+          echo "$CHANGED"
+          WEB=false
+          SERVER=false
+          if echo "$CHANGED" | grep -qE '^(apps/web/|packages/engine/|packages/games/|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
+            WEB=true
+          fi
+          if echo "$CHANGED" | grep -qE '^(apps/server/|packages/engine/|packages/games/|Dockerfile$|deploy/Caddyfile$|deploy/docker-compose\.aws\.yml$|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
+            SERVER=true
+          fi
+          echo "web=${WEB}" >> "$GITHUB_OUTPUT"
+          echo "server=${SERVER}" >> "$GITHUB_OUTPUT"
+
   verify:
     runs-on: ubuntu-latest
     concurrency:
@@ -50,15 +81,81 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:mobile
 
-  deploy:
-    needs: [verify, mobile-ui]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+  deploy-web:
+    needs: [verify, mobile-ui, changes]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     concurrency:
-      group: deploy-production
+      group: deploy-web-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_URL }}
+    env:
+      AWS_REGION: ap-south-1
+      ASSETS_BUCKET: meepletable-assets-058264095790
+      CLOUDFRONT_DIST_ID: EYKLZ0WB6I6XY
+      VITE_CDN_URL: https://d3oz0x0nryfxe9.cloudfront.net
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install & build frontend bundle targeting CloudFront CDN
+        run: |
+          pnpm install --frozen-lockfile --filter @meepletable/web...
+          pnpm --filter @meepletable/engine build
+          pnpm --filter @meepletable/web build
+
+      - name: Configure AWS credentials via GitHub OIDC (no static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
+          aws-region: ap-south-1
+
+      - name: Upload immutable assets (/assets, /art, /sfx) to S3 first
+        run: |
+          aws s3 sync apps/web/dist/assets "s3://${ASSETS_BUCKET}/assets" \
+            --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          aws s3 sync apps/web/dist/art "s3://${ASSETS_BUCKET}/art" \
+            --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          aws s3 sync apps/web/dist/sfx "s3://${ASSETS_BUCKET}/sfx" \
+            --cache-control "public, max-age=31536000, immutable" --only-show-errors
+
+      - name: Upload SPA shell & PWA metadata to S3 (no-cache)
+        run: |
+          aws s3 cp apps/web/dist/index.html "s3://${ASSETS_BUCKET}/index.html" \
+            --cache-control "no-cache, must-revalidate" --content-type "text/html; charset=utf-8" --only-show-errors
+          aws s3 cp apps/web/dist/sw.js "s3://${ASSETS_BUCKET}/sw.js" \
+            --cache-control "no-cache, must-revalidate" --content-type "application/javascript; charset=utf-8" --only-show-errors
+          aws s3 cp apps/web/dist/manifest.json "s3://${ASSETS_BUCKET}/manifest.json" \
+            --cache-control "no-cache, must-revalidate" --content-type "application/manifest+json; charset=utf-8" --only-show-errors
+          aws s3 cp apps/web/dist/icon.svg "s3://${ASSETS_BUCKET}/icon.svg" \
+            --cache-control "public, max-age=86400" --content-type "image/svg+xml" --only-show-errors
+
+      - name: Invalidate mutable SPA shell paths on CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${CLOUDFRONT_DIST_ID}" \
+            --paths "/index.html" "/sw.js" "/manifest.json"
+
+  deploy-server:
+    needs: [verify, mobile-ui, changes, deploy-web]
+    if: always() && needs.verify.result == 'success' && needs.mobile-ui.result == 'success' && (needs.deploy-web.result == 'success' || needs.deploy-web.result == 'skipped') && needs.changes.outputs.server == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-server-production
       cancel-in-progress: false
     environment:
       name: production
@@ -66,9 +163,7 @@ jobs:
     env:
       AWS_REGION: ap-south-1
       EC2_INSTANCE_ID: i-00156e982885b97b1
-      ASSETS_BUCKET: meepletable-assets-058264095790
       BACKUP_BUCKET: meepletable-backups-058264095790
-      CLOUDFRONT_DIST_ID: EYKLZ0WB6I6XY
     steps:
       - uses: actions/checkout@v4
 
@@ -77,13 +172,6 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
           aws-region: ap-south-1
-
-      - name: Sync static media (/art, /sfx) to S3 for CloudFront OAC
-        run: |
-          aws s3 sync apps/web/public/art "s3://${ASSETS_BUCKET}/art" \
-            --cache-control "public, max-age=31536000, immutable" --only-show-errors
-          aws s3 sync apps/web/public/sfx "s3://${ASSETS_BUCKET}/sfx" \
-            --cache-control "public, max-age=31536000, immutable" --only-show-errors
 
       - name: Upload release tarball to S3
         run: |
@@ -94,7 +182,7 @@ jobs:
           echo "RELEASE_KEY=releases/${SHORT}.tar.gz" >> "$GITHUB_ENV"
           echo "SHORT_SHA=${SHORT}" >> "$GITHUB_ENV"
 
-      - name: Deploy & verify on EC2 via SSM (zero inbound SSH)
+      - name: Deploy slim backend container & Caddy edge on EC2 via SSM (zero inbound SSH)
         run: |
           cat > /tmp/ssm-deploy.sh <<'SCRIPT'
           set -euo pipefail
@@ -117,16 +205,19 @@ jobs:
           printf 'DOMAIN=%s\nPUBLIC_BASE_URL=%s\nCDN_ORIGIN=%s\nMATCH_ARCHIVE_TABLE=%s\nAWS_REGION=%s\n' \
             "$DOMAIN" "$PUBLIC_BASE_URL" "$CDN_ORIGIN" "$MATCH_ARCHIVE_TABLE" "__AWS_REGION__" > /opt/meepletable/app/deploy/.env
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml up -d --build
+          # Reload Caddy cleanly in case only Caddyfile changed
+          cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
           for i in $(seq 1 30); do
             BODY=$(curl -fsS "https://${DOMAIN}/api/health" 2>/dev/null || true)
-            if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -q '"gamesCount":8'; then
-              echo "Health check passed: $BODY"
+            HTML=$(curl -fsS "https://${DOMAIN}/" 2>/dev/null || true)
+            if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -q '"gamesCount":8' && echo "$HTML" | grep -q 'cloudfront.net/assets/'; then
+              echo "Health & CDN shell check passed: $BODY"
               docker image prune -f >/dev/null 2>&1 || true
               exit 0
             fi
             sleep 2
           done
-          echo "Health check failed; rolling back to :previous"
+          echo "Health or CDN shell check failed; rolling back to :previous"
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml logs --tail=40 || true
           if docker image inspect deploy-meepletable:previous >/dev/null 2>&1; then
             docker tag deploy-meepletable:previous deploy-meepletable:latest && docker compose -f deploy/docker-compose.aws.yml up -d --no-build
@@ -157,7 +248,7 @@ jobs:
           CMD_ID="$(aws ssm send-command \
             --instance-ids "${EC2_INSTANCE_ID}" \
             --document-name "AWS-RunShellScript" \
-            --comment "Deploy ${SHORT_SHA}" \
+            --comment "Deploy server ${SHORT_SHA}" \
             --parameters file:///tmp/ssm-commands.json \
             --query "Command.CommandId" --output text)"
           echo "SSM CommandId: ${CMD_ID}"
