@@ -8,7 +8,7 @@ This guide documents the live **AWS EC2 + DuckDNS + Caddy 2 (Auto-TLS) + GitHub 
 
 ```mermaid
 flowchart LR
-    DEV["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 89 tests)"]
+    DEV["Push / PR to main"] --> VERIFY["GitHub Actions: verify<br/>(build, typecheck, Biome lint, 93 tests)"]
     VERIFY -->|"main push or<br/>workflow_dispatch"| BACKUP["SSH (Strict Host Key)<br/>Hot sqlite3 .backup +<br/>docker tag :previous"]
     BACKUP --> STREAM["Stream HEAD via git archive<br/>to /opt/meepletable/app"]
     STREAM --> COMPOSE["AWS EC2 Docker Compose<br/>(Fastify 5 + WS + EBS SQLite WAL)"]
@@ -95,7 +95,7 @@ Every pull request and push to `main` runs the `verify` job:
 - `pnpm build`
 - `pnpm typecheck`
 - `pnpm lint` (Biome)
-- `pnpm test` (**89** automated tests across engine, games, and server/WS E2E)
+- `pnpm test` (**93** automated tests across engine, games, and server/WS E2E)
 
 On pushes to `main` and manual `workflow_dispatch` triggers, the `deploy` job runs serialized under `concurrency.group: deploy-production` (`cancel-in-progress: false`) against the `production` GitHub Environment.
 

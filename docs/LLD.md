@@ -94,7 +94,44 @@ for (const sock of set) {
 
 ---
 
-## 5. Deterministic RNG & Undo Invalidation
+## 5. Concurrency, Atomicity & Authorization Model
+
+### Two-Layer Serialization & Atomicity
+
+1. **Layer 1 — In-Process Per-Room Mutex (`RoomManager.withLock`):**
+   Every room mutation (`joinRoom`, `switchTeam`, `updateSeat`, `syncGuestProfile`, `addBot`, `removePlayer`, `updateSettings`, `startGame`, `dispatchAction`, `undoAction`, `rematch`) and every async `BotScheduler` tick executes sequentially through a per-room Promise chain. When the tail promise settles, `withLock()` evicts the room key (`if (this.locks.get(key) === tail) this.locks.delete(key)`) so idle rooms never leak memory (`getActiveLockCount()`).
+2. **Layer 2 — Atomic SQLite Transaction + Optimistic Version CAS (`Repository.saveRoom`):**
+   With `PRAGMA journal_mode = WAL` and `PRAGMA busy_timeout = 5000`, every room mutation and its matching `action_log` write (`appendLog` or `replaceLog`) commit inside a single `BEGIN IMMEDIATE` transaction guarded by a DB-level compare-and-swap (`UPDATE rooms ... WHERE code = ? AND version = ?`). Any version mismatch throws `ConflictError` (`409`) and rolls back both `rooms` and `action_log` atomically.
+
+### Simultaneous-Phase Version Reconciliation
+
+`dispatchAction()` rejects stale `expectedVersion` values with `409 CONFLICT` on sequential turns, while allowing concurrent simultaneous-phase submissions (e.g., Skull King bidding, Faraway drafting, Dixit voting) **only** when the caller is still in `activePlayerIds` and has not already acted in the intervening `versionDiff` `action_log` entries.
+
+### Server-Enforced Authorization Matrix
+
+All permissions are enforced server-side (`403 ForbiddenError` or game rule rejection — client UI checks are purely advisory):
+
+| Action | Authorized Actor | Enforcement Point |
+| :--- | :--- | :--- |
+| `addBot`, `updateSettings` (incl. `allowUndo`), `startGame`, `rematch` | **Host only** (`room.hostId === requesterId`) | `RoomManager` (`403 ForbiddenError`) |
+| `removePlayer` | **Host** (any seat) or **self** (leave lobby) | `RoomManager` (`403 ForbiddenError`) |
+| `dispatchAction` | **Active player(s) only** (`activePlayerIds.includes(playerId)`) | `GameRunner.dispatch()` |
+| `undoAction` | **Last mover only** (`last.actorId === requesterId`), when `allowUndo` is enabled and no hidden info was revealed | `GameRunner.undo()` |
+| `NEXT_ROUND` / `START_NEXT_ROUND` | **Designated round-controller per game** (Decrypto: Round Master / seat 0; Dixit: Storyteller; Skull King: Round Starter; Jungo: current `turnIndex` player) | Per-game `validateAction()` |
+| Spectators (`viewerId === null`) | **Read-only** sanitized public view (`maskState(state, null)`) | `WsHub` + REST routes |
+
+### Bot Cancellation & Conflict-Safe Profile Sync
+
+- **Bot timer safety:** `undoAction()` and `rematch()` explicitly call `this.bots.cancel(room.code)` inside `withLock()` before rewinding or re-initializing state so a stale bot tick never lands on the new state.
+- **Conflict-safe lobby sync:** `PATCH /api/guest/me` updates only the `guests` table first, then calls `RoomManager.syncGuestProfile()` which re-reads each `'lobby'` room inside `withLock()` and applies avatar/color updates only if they do not collide with another seated player.
+
+### Single-Node Design Choice & Horizontal Scaling Path
+
+MeepleTable deliberately runs as a single Node.js 22 process + EBS-backed SQLite (`WAL` mode) for zero external database cost and sub-millisecond in-process serialization on EC2. Scaling horizontally across multiple replicas requires replacing `withLock()` with distributed locks (e.g., Redis `SET NX EX` / fencing tokens) + Pub/Sub WS fan-out and migrating storage to PostgreSQL while retaining the exact same `WHERE code = ? AND version = ?` CAS contract.
+
+---
+
+## 6. Deterministic RNG & Undo Invalidation
 
 Randomness flows strictly through `SeededRNG` (Mulberry32). `GameRunner` snapshots `rngState` before every action and stores it alongside `state` in SQLite:
 - Same initial seed + identical action sequence = byte-for-byte identical state (verified in `packages/games/src/contract.test.ts`).
@@ -102,19 +139,18 @@ Randomness flows strictly through `SeededRNG` (Mulberry32). `GameRunner` snapsho
 
 ---
 
-## 6. Persistence, Production Hardening & Caching
+## 7. Persistence, Production Hardening & Caching
 
 - **SQLite (`node:sqlite`, `WAL` mode, `busy_timeout = 5000`):** Tables for `guests` (SHA-256 token hash + 6-char recovery PIN), `rooms`, `room_players`, `action_log`, and `chat_messages`. Every room mutation and its corresponding `action_log` append/replace commit atomically inside a single `BEGIN IMMEDIATE` transaction guarded by a DB-level optimistic `version` compare-and-swap (`WHERE code = ? AND version = ?`).
-- **Room Lock Hygiene & Profile Sync:** `RoomManager.withLock()` serializes per-room mutations and automatically evicts idle room keys when the tail promise settles. Global profile edits (`PATCH /api/guest/me`) update `guests` first and propagate into active lobbies via `syncGuestProfile()` under the room lock without creating duplicate seat avatars or colors.
 - **TTL & FIFO Janitor (`Repository.pruneData`):** Runs on boot and every 6 hours while protecting rooms with active WebSocket connections. Removes expired lobbies/finished/inactive rooms, enforces a FIFO room cap, and prunes orphaned guests.
-- **WebSocket Liveness & Proxy IP Hygiene:** `WsHub` tracks `isAlive` per socket across 25s `ping`/`pong` heartbeats and terminates unresponsive half-open connections so `MAX_TOTAL_SOCKETS` cannot leak. `extractClientIp` and Fastify's `trustProxy` predicate (`hop === 0 && isTrustedProxyAddress(address)`) trust only a single loopback/RFC1918 proxy hop (rightmost `X-Forwarded-For`), preventing spoofed leftmost headers from bypassing rate limits.
+- **WebSocket Liveness, Limits & Proxy IP Hygiene (`WsHub`):** Tracks `isAlive` per socket across 25s `ping`/`pong` heartbeats and terminates unresponsive half-open connections so `MAX_TOTAL_SOCKETS` (`120`) cannot leak. Enforces `16 KB` max message payload, `16` sockets per IP, and per-socket sliding-window throttling (`40` msgs / 10s). `extractClientIp` and Fastify's `trustProxy` predicate (`hop === 0 && isTrustedProxyAddress(address)`) trust only a single loopback/RFC1918 proxy hop (rightmost `X-Forwarded-For`), preventing spoofed leftmost headers from bypassing rate limits.
 - **Usage & Cost Guards:** Per-IP sliding-window HTTP rate limits (`guest`, `rooms`, `api`, `media`), optional `ROOM_CREATE_PASSCODE`, 64 KB REST body limit, WebSocket payload cap (`16 KB`), per-IP/total socket caps, and per-socket message throttling.
 - **Static Headers & Client Caching:** `fastify-static` sets `immutable` 1-year caching for hashed `/assets/*`, 30-day `stale-while-revalidate` for `/art/*` & `/sfx/*`, and `no-cache` for `index.html` & `sw.js`, backed by lazy-loaded game bundles and image `loading="lazy" decoding="async"`.
 - **Async Hook:** Live-only mode is presented in the UI to keep game nights focused; backend `mode: 'async'`, `turn_timeout_hours`, and `webhook_url` remain available behind `ALLOW_WEBHOOKS=1` for future Discord/Slack reminders.
 
 ---
 
-## 7. Frontend Architecture (`apps/web`)
+## 8. Frontend Architecture (`apps/web`)
 
 - **Semantic `@theme` tokens** (`apps/web/src/index.css`): Shared Gallery Slate & Warm Linen palette (`--color-obsidian`, `--color-surface`, `--color-surface-elevated`, `--color-ink`, `--color-champagne`, `--color-linen`, `--color-hairline`).
 - **Shared UI primitives** (`apps/web/src/components/ui/`): Reusable `Modal`, `CardLightbox` (with `Escape` and backdrop dismiss), and `PlayerBadge` components consumed across shared chrome and individual game boards.
@@ -122,7 +158,7 @@ Randomness flows strictly through `SeededRNG` (Mulberry32). `GameRunner` snapsho
 
 ---
 
-## 8. How to Add a New Game (Step-by-Step)
+## 9. How to Add a New Game (Step-by-Step)
 
 1. **Create the Rules Plugin:**
    Add `packages/games/src/<your-game>/`:
