@@ -94,6 +94,7 @@ export class BotScheduler {
     const res = runner.dispatch(snap, botSeat.id, action, false);
     if (!res.ok) return false;
 
+    const prevVersion = room.version;
     const nextActive = runner.getActivePlayers(res.snapshot);
     room.state = res.snapshot.state;
     room.rngState = res.snapshot.rngState;
@@ -103,8 +104,7 @@ export class BotScheduler {
     room.status = runner.isGameOver(res.snapshot) ? 'finished' : 'playing';
     room.updatedAt = Date.now();
 
-    this.deps.repo.appendLog(room.code, res.entry);
-    this.deps.repo.saveRoom(room);
+    this.deps.repo.saveRoom(room, { expectedVersion: prevVersion, appendLog: res.entry });
     this.deps.onRoomChanged?.(room.code);
     if (reschedule) {
       this.scheduleOrRunSync(code);

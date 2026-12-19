@@ -103,7 +103,8 @@ Randomness flows strictly through `SeededRNG` (Mulberry32). `GameRunner` snapsho
 
 ## 6. Persistence, Production Hardening & Caching
 
-- **SQLite (`node:sqlite`, `WAL` mode):** Tables for `guests` (SHA-256 token hash + 6-char recovery PIN), `rooms`, `room_players`, `action_log`, and `chat_messages`.
+- **SQLite (`node:sqlite`, `WAL` mode, `busy_timeout = 5000`):** Tables for `guests` (SHA-256 token hash + 6-char recovery PIN), `rooms`, `room_players`, `action_log`, and `chat_messages`. Every room mutation and its corresponding `action_log` append/replace commit atomically inside a single `BEGIN IMMEDIATE` transaction guarded by a DB-level optimistic `version` compare-and-swap (`WHERE code = ? AND version = ?`).
+- **Room Lock Hygiene & Profile Sync:** `RoomManager.withLock()` serializes per-room mutations and automatically evicts idle room keys when the tail promise settles. Global profile edits (`PATCH /api/guest/me`) update `guests` first and propagate into active lobbies via `syncGuestProfile()` under the room lock without creating duplicate seat avatars or colors.
 - **TTL & FIFO Janitor (`Repository.pruneData`):** Runs on boot and every 6 hours while protecting rooms with active WebSocket connections. Removes expired lobbies/finished/inactive rooms, enforces a FIFO room cap, and prunes orphaned guests.
 - **Usage & Cost Guards:** Per-IP sliding-window HTTP rate limits (`guest`, `rooms`, `api`, `media`), optional `ROOM_CREATE_PASSCODE`, 64 KB REST body limit, WebSocket payload cap (`16 KB`), per-IP/total socket caps, and per-socket message throttling.
 - **Static Headers & Client Caching:** `fastify-static` sets `immutable` 1-year caching for hashed `/assets/*`, 30-day `stale-while-revalidate` for `/art/*` & `/sfx/*`, and `no-cache` for `index.html` & `sw.js`, backed by lazy-loaded game bundles and image `loading="lazy" decoding="async"`.

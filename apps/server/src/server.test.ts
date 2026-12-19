@@ -7,6 +7,7 @@ import type { ServerMessage } from '@meepletable/engine';
 import { createServer, type ServerContext } from './app.js';
 import { openDatabase } from './db/schema.js';
 import { Repository } from './db/repository.js';
+import { ConflictError } from './errors.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -579,5 +580,136 @@ describe('MeepleTable Server Integration', () => {
     });
     expect(startForbidden.status).toBe(403);
     expect(((await startForbidden.json()) as { code?: string }).code).toBe('FORBIDDEN');
+  });
+
+  it('enforces atomic room+log transactions with version CAS, lock eviction, and conflict-safe profile sync', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-cas-'));
+    const dbPath = join(dir, 'cas.sqlite');
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+
+    const ctx = await createServer({ dbPath, botDelayMs: 0 });
+    cleanups.push(() => ctx.close());
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected address object');
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    const g1 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Alice', avatar: '🦊', color: '#f59e0b' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+    const g2 = (await (
+      await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Bob', avatar: '🐼', color: '#3b82f6' }),
+      })
+    ).json()) as { token: string; profile: { id: string } };
+
+    // 1. Create room & join in lobby
+    const created = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'skull-king' }),
+      })
+    ).json()) as { room: { code: string; version: number } };
+    const roomCode = created.room.code;
+
+    const joinRes = await fetch(`${base}/api/rooms/${roomCode}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    expect(joinRes.status).toBe(200);
+
+    // 2. PATCH /api/guest/me with Alice's avatar & color must update Bob's name
+    //    globally & in lobby without introducing duplicate seat avatars/colors.
+    const patchRes = await fetch(`${base}/api/guest/me`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ name: 'Bobby', avatar: '🦊', color: '#f59e0b' }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patchBody = (await patchRes.json()) as {
+      profile: { name: string; avatar: string; color: string };
+    };
+    expect(patchBody.profile.name).toBe('Bobby');
+    expect(patchBody.profile.avatar).toBe('🦊');
+
+    const lobbyAfterPatch = (await (
+      await fetch(`${base}/api/rooms/${roomCode}`)
+    ).json()) as { room: { players: Array<{ id: string; name: string; avatar: string; color: string }> } };
+    const bobSeat = lobbyAfterPatch.room.players.find((p) => p.id === g2.profile.id)!;
+    expect(bobSeat.name).toBe('Bobby');
+    expect(bobSeat.avatar).toBe('🐼');
+    expect(bobSeat.color.toLowerCase()).toBe('#3b82f6');
+    expect(new Set(lobbyAfterPatch.room.players.map((p) => p.avatar)).size).toBe(2);
+    expect(new Set(lobbyAfterPatch.room.players.map((p) => p.color.toLowerCase())).size).toBe(2);
+
+    // 3. Direct DB-level CAS mismatch must throw ConflictError and roll back action_log
+    const casDb = openDatabase(dbPath);
+    cleanups.push(() => casDb.close());
+    const casRepo = new Repository(casDb);
+
+    const rawRoom = casRepo.getRoom(roomCode)!;
+    expect(() =>
+      casRepo.saveRoom(
+        { ...rawRoom, version: rawRoom.version + 1 },
+        {
+          expectedVersion: 999,
+          appendLog: { seq: 1, playerId: g1.profile.id, summary: 'Should roll back', timestamp: Date.now() },
+        },
+      ),
+    ).toThrow(ConflictError);
+    expect(casRepo.getLog(roomCode)).toHaveLength(0);
+    expect(casRepo.getRoom(roomCode)!.version).toBe(rawRoom.version);
+
+    // 4. Simultaneous Skull King bids serialize cleanly with matching log count & lock eviction
+    const startRes = await fetch(`${base}/api/rooms/${roomCode}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ seed: 42 }),
+    });
+    expect(startRes.status).toBe(200);
+    const startVersion = ((await startRes.json()) as { room: { version: number } }).room.version;
+
+    const [b1, b2] = await Promise.all([
+      fetch(`${base}/api/rooms/${roomCode}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ action: { type: 'SUBMIT_BID', bid: 0 }, expectedVersion: startVersion }),
+      }),
+      fetch(`${base}/api/rooms/${roomCode}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+        body: JSON.stringify({ action: { type: 'SUBMIT_BID', bid: 0 }, expectedVersion: startVersion }),
+      }),
+    ]);
+    expect(b1.status).toBe(200);
+    expect(b2.status).toBe(200);
+    expect(casRepo.getLog(roomCode)).toHaveLength(2);
+    expect(casRepo.getRoom(roomCode)!.version).toBe(startVersion + 2);
+    await new Promise((r) => setImmediate(r));
+    expect(ctx.rooms.getActiveLockCount()).toBe(0);
+
+    // 5. Stale expectedVersion on sequential turn returns 409 CONFLICT
+    const activeRoom = casRepo.getRoom(roomCode)!;
+    const activeId = activeRoom.activePlayerIds[0]!;
+    const activeToken = activeId === g1.profile.id ? g1.token : g2.token;
+    const staleRes = await fetch(`${base}/api/rooms/${roomCode}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeToken}` },
+      body: JSON.stringify({
+        action: { type: 'PLAY_CARD', cardId: 'missing' },
+        expectedVersion: startVersion,
+      }),
+    });
+    expect(staleRes.status).toBe(409);
+    expect(((await staleRes.json()) as { code?: string }).code).toBe('CONFLICT');
+    await new Promise((r) => setImmediate(r));
+    expect(ctx.rooms.getActiveLockCount()).toBe(0);
   });
 });

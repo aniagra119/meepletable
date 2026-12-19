@@ -75,6 +75,9 @@ export function registerApiRoutes(
       const guest = requireGuest(req);
       deps.identity.updateProfile(guest.id, req.body ?? {});
       const updated = deps.identity.authenticateToken(extractBearer(req));
+      if (updated) {
+        await deps.rooms.syncGuestProfile(updated);
+      }
       return { profile: updated };
     },
   );

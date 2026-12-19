@@ -7,6 +7,7 @@ import type {
   RoomStatus,
   UndoSnapshot,
 } from '@meepletable/engine';
+import { ConflictError } from '../errors.js';
 
 export interface GuestRow {
   id: string;
@@ -56,6 +57,12 @@ export interface PruneResult {
   deletedGuests: number;
 }
 
+export interface SaveRoomOptions {
+  expectedVersion?: number;
+  appendLog?: ActionLogEntry;
+  replaceLog?: readonly ActionLogEntry[];
+}
+
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -101,9 +108,6 @@ export class Repository {
     this.db
       .prepare(`UPDATE guests SET name = ?, avatar = ?, color = ? WHERE id = ?`)
       .run(name, avatar, color, guestId);
-    this.db
-      .prepare(`UPDATE room_players SET name = ?, avatar = ?, color = ? WHERE player_id = ?`)
-      .run(name, avatar, color, guestId);
   }
 
   private mapGuest(r: Record<string, unknown>): GuestRow {
@@ -118,51 +122,99 @@ export class Repository {
     };
   }
 
-  saveRoom(room: RoomRecord): void {
-    this.db.exec('BEGIN');
+  saveRoom(room: RoomRecord, opts?: SaveRoomOptions): void {
+    this.db.exec('BEGIN IMMEDIATE');
     try {
-      this.db
-        .prepare(
-          `INSERT INTO rooms (
-            code, game_id, host_id, mode, status, options_json, allow_undo,
-            turn_timeout_hours, webhook_url, state_json, rng_state, version,
-            undo_stack_json, active_player_ids_json, turn_deadline_at, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(code) DO UPDATE SET
-            host_id = excluded.host_id,
-            mode = excluded.mode,
-            status = excluded.status,
-            options_json = excluded.options_json,
-            allow_undo = excluded.allow_undo,
-            turn_timeout_hours = excluded.turn_timeout_hours,
-            webhook_url = excluded.webhook_url,
-            state_json = excluded.state_json,
-            rng_state = excluded.rng_state,
-            version = excluded.version,
-            undo_stack_json = excluded.undo_stack_json,
-            active_player_ids_json = excluded.active_player_ids_json,
-            turn_deadline_at = excluded.turn_deadline_at,
-            updated_at = excluded.updated_at`,
-        )
-        .run(
-          room.code,
-          room.gameId,
-          room.hostId,
-          room.mode,
-          room.status,
-          JSON.stringify(room.options),
-          room.allowUndo ? 1 : 0,
-          room.turnTimeoutHours,
-          room.webhookUrl,
-          room.state !== null ? JSON.stringify(room.state) : null,
-          room.rngState,
-          room.version,
-          JSON.stringify(room.undoStack),
-          JSON.stringify(room.activePlayerIds),
-          room.turnDeadlineAt,
-          room.createdAt,
-          room.updatedAt,
-        );
+      const optionsJson = JSON.stringify(room.options);
+      const stateJson = room.state !== null ? JSON.stringify(room.state) : null;
+      const undoStackJson = JSON.stringify(room.undoStack);
+      const activeIdsJson = JSON.stringify(room.activePlayerIds);
+
+      if (opts?.expectedVersion !== undefined) {
+        const info = this.db
+          .prepare(
+            `UPDATE rooms SET
+              host_id = ?,
+              mode = ?,
+              status = ?,
+              options_json = ?,
+              allow_undo = ?,
+              turn_timeout_hours = ?,
+              webhook_url = ?,
+              state_json = ?,
+              rng_state = ?,
+              version = ?,
+              undo_stack_json = ?,
+              active_player_ids_json = ?,
+              turn_deadline_at = ?,
+              updated_at = ?
+             WHERE code = ? AND version = ?`,
+          )
+          .run(
+            room.hostId,
+            room.mode,
+            room.status,
+            optionsJson,
+            room.allowUndo ? 1 : 0,
+            room.turnTimeoutHours,
+            room.webhookUrl,
+            stateJson,
+            room.rngState,
+            room.version,
+            undoStackJson,
+            activeIdsJson,
+            room.turnDeadlineAt,
+            room.updatedAt,
+            room.code,
+            opts.expectedVersion,
+          );
+        if (Number(info.changes ?? 0) !== 1) {
+          throw new ConflictError('Concurrent room state modification detected — please sync');
+        }
+      } else {
+        this.db
+          .prepare(
+            `INSERT INTO rooms (
+              code, game_id, host_id, mode, status, options_json, allow_undo,
+              turn_timeout_hours, webhook_url, state_json, rng_state, version,
+              undo_stack_json, active_player_ids_json, turn_deadline_at, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(code) DO UPDATE SET
+              host_id = excluded.host_id,
+              mode = excluded.mode,
+              status = excluded.status,
+              options_json = excluded.options_json,
+              allow_undo = excluded.allow_undo,
+              turn_timeout_hours = excluded.turn_timeout_hours,
+              webhook_url = excluded.webhook_url,
+              state_json = excluded.state_json,
+              rng_state = excluded.rng_state,
+              version = excluded.version,
+              undo_stack_json = excluded.undo_stack_json,
+              active_player_ids_json = excluded.active_player_ids_json,
+              turn_deadline_at = excluded.turn_deadline_at,
+              updated_at = excluded.updated_at`,
+          )
+          .run(
+            room.code,
+            room.gameId,
+            room.hostId,
+            room.mode,
+            room.status,
+            optionsJson,
+            room.allowUndo ? 1 : 0,
+            room.turnTimeoutHours,
+            room.webhookUrl,
+            stateJson,
+            room.rngState,
+            room.version,
+            undoStackJson,
+            activeIdsJson,
+            room.turnDeadlineAt,
+            room.createdAt,
+            room.updatedAt,
+          );
+      }
 
       this.db.prepare(`DELETE FROM room_players WHERE room_code = ?`).run(room.code);
       const insertSeat = this.db.prepare(
@@ -182,6 +234,31 @@ export class Repository {
           1,
         );
       });
+
+      if (opts?.replaceLog !== undefined) {
+        this.db.prepare(`DELETE FROM action_log WHERE room_code = ?`).run(room.code);
+        const logStmt = this.db.prepare(
+          `INSERT INTO action_log (room_code, seq, player_id, summary, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        );
+        for (const e of opts.replaceLog) {
+          logStmt.run(room.code, e.seq, e.playerId, e.summary, e.timestamp);
+        }
+      } else if (opts?.appendLog) {
+        this.db
+          .prepare(
+            `INSERT INTO action_log (room_code, seq, player_id, summary, created_at)
+             VALUES (?, ?, ?, ?, ?)`,
+          )
+          .run(
+            room.code,
+            opts.appendLog.seq,
+            opts.appendLog.playerId,
+            opts.appendLog.summary,
+            opts.appendLog.timestamp,
+          );
+      }
+
       this.db.exec('COMMIT');
     } catch (err) {
       this.db.exec('ROLLBACK');

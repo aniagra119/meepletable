@@ -67,11 +67,19 @@ export class RoomManager {
     const key = code.toUpperCase();
     const prev = this.locks.get(key) ?? Promise.resolve();
     const next = prev.then(() => fn());
-    this.locks.set(
-      key,
-      next.catch(() => undefined),
-    );
+    const tail = next
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.locks.get(key) === tail) {
+          this.locks.delete(key);
+        }
+      });
+    this.locks.set(key, tail);
     return next;
+  }
+
+  getActiveLockCount(): number {
+    return this.locks.size;
   }
 
   private generateRoomCode(): string {
@@ -342,7 +350,7 @@ export class RoomManager {
       };
       room.players.push(seat);
       room.updatedAt = Date.now();
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: room.version });
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, guest.id)!;
     });
@@ -359,7 +367,7 @@ export class RoomManager {
       if (!seat) throw new NotFoundError('Player not at table');
       seat.team = team;
       room.updatedAt = Date.now();
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: room.version });
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, playerId)!;
     });
@@ -406,10 +414,49 @@ export class RoomManager {
       }
 
       room.updatedAt = Date.now();
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: room.version });
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, playerId)!;
     });
+  }
+
+  async syncGuestProfile(guest: GuestProfile): Promise<void> {
+    const rooms = this.repo.listRoomsForPlayer(guest.id);
+    for (const candidate of rooms) {
+      if (candidate.status !== 'lobby') continue;
+      await this.withLock(candidate.code, () => {
+        const room = this.repo.getRoom(candidate.code);
+        if (!room || room.status !== 'lobby') return;
+        const seat = room.players.find((p) => p.id === guest.id);
+        if (!seat) return;
+
+        let changed = false;
+        if (seat.name !== guest.name) {
+          seat.name = guest.name;
+          changed = true;
+        }
+        const avatarTaken = room.players.some(
+          (p) => p.id !== guest.id && p.avatar === guest.avatar,
+        );
+        if (!avatarTaken && seat.avatar !== guest.avatar) {
+          seat.avatar = guest.avatar;
+          changed = true;
+        }
+        const colorTaken = room.players.some(
+          (p) => p.id !== guest.id && p.color.toLowerCase() === guest.color.toLowerCase(),
+        );
+        if (!colorTaken && seat.color.toLowerCase() !== guest.color.toLowerCase()) {
+          seat.color = guest.color;
+          changed = true;
+        }
+
+        if (changed) {
+          room.updatedAt = Date.now();
+          this.repo.saveRoom(room, { expectedVersion: room.version });
+          this.onRoomChanged?.(room.code);
+        }
+      });
+    }
   }
 
   async addBot(code: string, requesterId: string, team?: 'white' | 'black'): Promise<RoomDetail> {
@@ -449,7 +496,7 @@ export class RoomManager {
       };
       room.players.push(botSeat);
       room.updatedAt = Date.now();
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: room.version });
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, requesterId)!;
     });
@@ -470,7 +517,7 @@ export class RoomManager {
       }
       room.players = room.players.filter((p) => p.id !== targetPlayerId);
       room.updatedAt = Date.now();
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: room.version });
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, requesterId)!;
     });
@@ -505,7 +552,7 @@ export class RoomManager {
       }
       if (patch.options) room.options = { ...room.options, ...patch.options };
       room.updatedAt = Date.now();
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: room.version });
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, requesterId)!;
     });
@@ -538,6 +585,7 @@ export class RoomManager {
       const snap = runner.init(room.players, room.options, actualSeed);
       const active = runner.getActivePlayers(snap);
 
+      const prevVersion = room.version;
       room.state = snap.state;
       room.rngState = snap.rngState;
       room.version = room.version + 1;
@@ -550,8 +598,7 @@ export class RoomManager {
           : null;
       room.updatedAt = Date.now();
 
-      this.repo.replaceLog(room.code, []);
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: prevVersion, replaceLog: [] });
       this.bots.scheduleOrRunSync(room.code);
       this.onRoomChanged?.(room.code);
       this.webhooks.notifyAsync(room, [], active);
@@ -593,6 +640,7 @@ export class RoomManager {
       const res = runner.dispatch(snap, playerId, action, room.allowUndo);
       if (!res.ok) throw new ValidationError(res.error);
 
+      const prevVersion = room.version;
       const nextActive = runner.getActivePlayers(res.snapshot);
       room.state = res.snapshot.state;
       room.rngState = res.snapshot.rngState;
@@ -606,8 +654,7 @@ export class RoomManager {
           : null;
       room.updatedAt = Date.now();
 
-      this.repo.appendLog(room.code, res.entry);
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: prevVersion, appendLog: res.entry });
       this.bots.scheduleOrRunSync(room.code);
       this.onRoomChanged?.(room.code);
       this.webhooks.notifyAsync(room, prevActive, nextActive);
@@ -633,6 +680,7 @@ export class RoomManager {
 
       this.bots.cancel(room.code);
 
+      const prevVersion = room.version;
       room.state = res.snapshot.state;
       room.rngState = res.snapshot.rngState;
       room.version = res.snapshot.version;
@@ -640,8 +688,7 @@ export class RoomManager {
       room.activePlayerIds = runner.getActivePlayers(res.snapshot);
       room.updatedAt = Date.now();
 
-      this.repo.replaceLog(room.code, res.snapshot.log);
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: prevVersion, replaceLog: res.snapshot.log });
       this.bots.scheduleOrRunSync(room.code);
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, playerId)!;
@@ -655,6 +702,8 @@ export class RoomManager {
       if (room.hostId !== requesterId) {
         throw new ForbiddenError('Only host can start rematch');
       }
+      this.bots.cancel(room.code);
+
       const game = this.registry.get(room.gameId);
       room.players = this.dedupeSeats(room.players);
 
@@ -662,6 +711,7 @@ export class RoomManager {
       const seed = randomInt(1, 2_147_483_647);
       const snap = runner.init(room.players, room.options, seed);
 
+      const prevVersion = room.version;
       room.state = snap.state;
       room.rngState = snap.rngState;
       room.version = room.version + 1;
@@ -670,8 +720,7 @@ export class RoomManager {
       room.activePlayerIds = runner.getActivePlayers(snap);
       room.updatedAt = Date.now();
 
-      this.repo.replaceLog(room.code, []);
-      this.repo.saveRoom(room);
+      this.repo.saveRoom(room, { expectedVersion: prevVersion, replaceLog: [] });
       this.bots.scheduleOrRunSync(room.code);
       this.onRoomChanged?.(room.code);
       return this.getRoomDetail(room.code, requesterId)!;
