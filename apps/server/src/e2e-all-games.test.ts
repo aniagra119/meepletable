@@ -528,7 +528,7 @@ describe('Complete Lobby, Turn Rotation & WebSocket E2E Verification', () => {
     { gameId: 'wingspan', bots: 0, maxTurns: 800 },
     { gameId: 'decrypto', options: { maxRounds: 8 }, bots: 2, maxTurns: 500 },
     { gameId: 'faraway', bots: 1, maxTurns: 500 },
-    { gameId: 'classic-art', bots: 1, maxTurns: 500 },
+    { gameId: 'classic-art', options: { mode: 'quick' }, bots: 1, maxTurns: 500 },
     { gameId: 'skull-king', options: { totalRounds: 5 }, bots: 1, maxTurns: 600 },
     { gameId: 'jungo', options: { targetWins: 1 }, bots: 1, maxTurns: 700 },
     { gameId: 'dixit', options: { targetScore: 20 }, bots: 1, maxTurns: 500 },

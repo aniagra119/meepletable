@@ -18,7 +18,7 @@ export interface ArtCard {
   focal?: 'top' | 'center';
 }
 
-export type BetSlotId = 'le2' | 'eq3' | 'eq4' | 'eq5' | 'eq6' | 'eq7' | 'ge8';
+export type BetSlotId = 'le1' | 'le2' | 'le3' | 'le4' | 'ge5' | 'ge6' | 'ge7' | 'ge8';
 
 export interface BetSlotDef {
   id: BetSlotId;
@@ -32,6 +32,7 @@ export interface PlacedBet {
   exhibition: ExhibitionId;
   slotId: BetSlotId;
   isHighRisk: boolean;
+  tokenCount?: 1 | 2;
   multiplier?: 1 | 2 | 3;
 }
 
@@ -42,12 +43,14 @@ export interface ClassicArtMoveRecord {
   playerName: string;
   playerAvatar: string;
   playerColor: string;
-  kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'NEXT_SEASON';
+  kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'FINAL_REVEAL' | 'NEXT_SEASON';
   cardsPlayed: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
+  houseCardsPlayed?: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
   betPlaced: {
     exhibition: ExhibitionId;
     slotId: BetSlotId;
     isHighRisk: boolean;
+    tokenCount?: 1 | 2;
     multiplier?: 1 | 2 | 3;
   } | null;
   discardedHidden?: boolean;
@@ -62,26 +65,42 @@ export interface ClassicArtPlayerState {
   tokensRemaining: number;
   highRiskAvailable: boolean;
   hasResolvedHighRisk: boolean;
+  usedDoubleDownThisSeason?: boolean;
+  pendingFinalPlay?: { cardIds: string[]; discardCardId: string } | null;
+  categoryPrestige?: Record<ExhibitionId, number>;
+  lastSeasonCategoryDeltas?: Record<ExhibitionId, number>;
+  rawPrestige?: number;
+  /** @deprecated Legacy alias kept for older serialized rooms. */
   hasDoubleChip?: boolean;
+  /** @deprecated Legacy alias kept for older serialized rooms. */
   doubleChipAvailable?: boolean;
   prestige: number;
   lastSeasonDelta: number;
 }
 
 export interface ClassicArtOptions {
-  seasons: number; // 2, 3 (standard), or 4
+  mode?: 'official' | 'quick';
+  /** @deprecated Legacy option retained for compatibility with serialized rooms. */
+  seasons?: number;
 }
 
-export type ClassicArtPhase = 'HIGH_RISK_BET' | 'SEASON_PLAY' | 'SEASON_SUMMARY' | 'GAME_OVER';
+export type ClassicArtPhase =
+  | 'HIGH_RISK_BET'
+  | 'SEASON_PLAY'
+  | 'FINAL_ROUND'
+  | 'SEASON_SUMMARY'
+  | 'GAME_OVER';
 
 export interface ClassicArtState {
   players: ClassicArtPlayerState[];
+  mode?: 'official' | 'quick';
   seasonNumber: number;
   totalSeasons: number;
   starterIndex: number;
   turnIndex: number;
   phase: ClassicArtPhase;
   gallery: Record<ExhibitionId, ArtCard[]>;
+  houseDeck?: ArtCard[];
   bets: PlacedBet[];
   hiddenRemovedCount: number;
   lastSeasonTotals: Record<ExhibitionId, number> | null;
@@ -99,7 +118,7 @@ export type ClassicArtAction =
   | { type: 'SKIP_HIGH_RISK' }
   | {
       type: 'PLAY_TURN';
-      cardIds: string[]; // 2 cards (on final 3-card turn, remaining 1 card is discarded hidden)
+      cardIds: string[]; // 2 cards (on final 3-card round, remaining 1 card is discarded hidden)
       discardCardId?: string;
       bet?: { exhibition: ExhibitionId; slotId: BetSlotId; useDoubleChip?: boolean };
     }
@@ -118,11 +137,19 @@ export interface ClassicArtView {
     hasResolvedHighRisk: boolean;
     hasDoubleChip: boolean;
     doubleChipAvailable: boolean;
+    doubleDownAvailable: boolean;
+    hasSubmittedFinal: boolean;
+    categoryPrestige: Record<ExhibitionId, number>;
+    lastSeasonCategoryDeltas: Record<ExhibitionId, number>;
+    rawPrestige: number;
     prestige: number;
     lastSeasonDelta: number;
   }>;
+  mode: 'official' | 'quick';
   seasonNumber: number;
-  totalSeasons: number;
+  totalSeasons: number | null;
+  categoriesQualifiedCount: number;
+  houseDeckCount: number;
   turnIndex: number;
   currentPlayerId: string | null;
   activePlayerIds: string[];

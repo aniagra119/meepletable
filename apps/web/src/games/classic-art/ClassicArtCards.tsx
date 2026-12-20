@@ -4,7 +4,7 @@ import { Modal } from '../../components/ui/Modal';
 import { playChipPlace } from '../../lib/sound';
 
 export type ExhibitionId = 'portraits' | 'landscapes' | 'still_life' | 'sculptures' | 'mythology';
-export type BetSlotId = 'le2' | 'eq3' | 'eq4' | 'eq5' | 'eq6' | 'eq7' | 'ge8';
+export type BetSlotId = 'le1' | 'le2' | 'le3' | 'le4' | 'ge5' | 'ge6' | 'ge7' | 'ge8';
 
 export interface ArtCard {
   id: string;
@@ -23,6 +23,7 @@ export interface PlacedBet {
   exhibition: ExhibitionId;
   slotId: BetSlotId;
   isHighRisk: boolean;
+  tokenCount?: 1 | 2;
   multiplier?: 1 | 2 | 3;
 }
 
@@ -33,12 +34,14 @@ export interface ClassicArtMoveRecord {
   playerName: string;
   playerAvatar: string;
   playerColor: string;
-  kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'NEXT_SEASON';
+  kind: 'PLACE_HIGH_RISK' | 'SKIP_HIGH_RISK' | 'PLAY_TURN' | 'FINAL_REVEAL' | 'NEXT_SEASON';
   cardsPlayed: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
+  houseCardsPlayed?: Array<{ id: string; exhibition: ExhibitionId; value: 1 | -1; title: string }>;
   betPlaced: {
     exhibition: ExhibitionId;
     slotId: BetSlotId;
     isHighRisk: boolean;
+    tokenCount?: 1 | 2;
     multiplier?: 1 | 2 | 3;
   } | null;
   discardedHidden?: boolean;
@@ -56,18 +59,26 @@ export interface ClassicArtPlayerView {
   hasResolvedHighRisk: boolean;
   hasDoubleChip?: boolean;
   doubleChipAvailable?: boolean;
+  doubleDownAvailable?: boolean;
+  hasSubmittedFinal?: boolean;
+  categoryPrestige?: Record<ExhibitionId, number>;
+  lastSeasonCategoryDeltas?: Record<ExhibitionId, number>;
+  rawPrestige?: number;
   prestige: number;
   lastSeasonDelta: number;
 }
 
 export interface ClassicArtView {
   players: ClassicArtPlayerView[];
+  mode?: 'official' | 'quick';
   seasonNumber: number;
-  totalSeasons: number;
+  totalSeasons: number | null;
+  categoriesQualifiedCount?: number;
+  houseDeckCount?: number;
   turnIndex: number;
   currentPlayerId: string | null;
   activePlayerIds: string[];
-  phase: 'HIGH_RISK_BET' | 'SEASON_PLAY' | 'SEASON_SUMMARY' | 'GAME_OVER';
+  phase: 'HIGH_RISK_BET' | 'SEASON_PLAY' | 'FINAL_ROUND' | 'SEASON_SUMMARY' | 'GAME_OVER';
   gallery: Record<ExhibitionId, { positive: number; negative: number; net: number; cards: ArtCard[] }>;
   bets: PlacedBet[];
   hiddenRemovedCount: number;
@@ -161,13 +172,14 @@ export const BET_SLOTS: Array<{
   zone: 'rare' | 'plentiful';
   matches: (n: number) => boolean;
 }> = [
-  { id: 'le2', label: '≤2', pts: 6, zone: 'rare', matches: (n) => n <= 2 },
-  { id: 'eq3', label: '3', pts: 4, zone: 'rare', matches: (n) => n === 3 },
-  { id: 'eq4', label: '4', pts: 2, zone: 'rare', matches: (n) => n === 4 },
-  { id: 'eq5', label: '5', pts: 2, zone: 'plentiful', matches: (n) => n === 5 },
-  { id: 'eq6', label: '6', pts: 3, zone: 'plentiful', matches: (n) => n === 6 },
-  { id: 'eq7', label: '7', pts: 5, zone: 'plentiful', matches: (n) => n === 7 },
-  { id: 'ge8', label: '≥8', pts: 7, zone: 'plentiful', matches: (n) => n >= 8 },
+  { id: 'le1', label: '1−', pts: 5, zone: 'rare', matches: (n) => n <= 1 },
+  { id: 'le2', label: '2−', pts: 3, zone: 'rare', matches: (n) => n <= 2 },
+  { id: 'le3', label: '3−', pts: 2, zone: 'rare', matches: (n) => n <= 3 },
+  { id: 'le4', label: '4−', pts: 1, zone: 'rare', matches: (n) => n <= 4 },
+  { id: 'ge5', label: '5+', pts: 1, zone: 'plentiful', matches: (n) => n >= 5 },
+  { id: 'ge6', label: '6+', pts: 2, zone: 'plentiful', matches: (n) => n >= 6 },
+  { id: 'ge7', label: '7+', pts: 3, zone: 'plentiful', matches: (n) => n >= 7 },
+  { id: 'ge8', label: '8+', pts: 5, zone: 'plentiful', matches: (n) => n >= 8 },
 ];
 
 export const CHIP_PALETTE = ['#d46a74', '#5a9bd4', '#5ea88a', '#d4a259', '#9c7fd4'];
@@ -213,12 +225,12 @@ export function PredictionChip({
     <div
       title={`${name}${
         effectiveMult === 3
-          ? ' (3× Triple Bet)'
+          ? ' (2 tokens + High-Risk · 3×)'
           : effectiveMult === 2
             ? isHighRisk
-              ? ' (2× Opening)'
-              : ' (2× Double Chip)'
-            : ''
+              ? ' (1 token + High-Risk · 2×)'
+              : ' (2 tokens Double Down · 2×)'
+            : ' (1 token · 1×)'
       }${
         outcomePts !== undefined && outcomePts !== null
           ? outcomePts > 0
@@ -304,7 +316,7 @@ export function MiniGalleryWall({
           const isCancelled = idx < cancelledPairs;
           const isNew = newCardIds.has(c.id);
           const tooltip = `${c.title}${c.artist ? ` — ${c.artist}` : ''}${c.year ? ` (${c.year})` : ''} (+1)${
-            isCancelled ? ' — Cancelled by Critique' : ''
+            isCancelled ? ' — Cancelled by Art on Loan' : ''
           }${isNew ? ' — Newly hung' : ''}`;
           return (
             <button
@@ -343,7 +355,7 @@ export function MiniGalleryWall({
 
         {negatives.map((c) => {
           const isNew = newCardIds.has(c.id);
-          const tooltip = `${c.title}${c.artist ? ` — ${c.artist}` : ''}${c.year ? ` (${c.year})` : ''} (Critique −1)`;
+          const tooltip = `${c.title}${c.artist ? ` — ${c.artist}` : ''}${c.year ? ` (${c.year})` : ''} (Art on Loan −1)`;
           return (
             <button
               key={c.id}
@@ -486,8 +498,8 @@ export function MuseumArtworkCard({
               </div>
 
               {isCritique && !selected && !willBeDiscarded && (
-                <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-rose-900/90 border border-rose-300/35 text-[8px] font-mono font-semibold tracking-wider text-rose-100">
-                  CRITIQUE
+                <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-rose-900/90 border border-rose-300/35 text-[7.5px] font-mono font-semibold tracking-wider text-rose-100">
+                  ART ON LOAN
                 </span>
               )}
               {selected && (
@@ -520,8 +532,8 @@ export function MuseumArtworkCard({
                   {card.artist
                     ? `${card.artist}${card.year ? ` · ${card.year}` : ''}`
                     : isCritique
-                      ? 'Critique (−1 Net)'
-                      : 'Exhibition Work (+1 Net)'}
+                      ? 'Art on Loan (−1)'
+                      : 'Exhibition Work (+1)'}
                 </div>
               </div>
               <div
@@ -670,7 +682,7 @@ export function MuseumArtworkLightbox({
                 : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
             }`}
           >
-            {isCritique ? '−1 Critique' : '+1 Masterpiece'}
+            {isCritique ? '−1 Art on Loan' : '+1 Artwork'}
           </span>
         </div>
         <h3 className="font-display font-bold text-lg text-zinc-50 leading-snug">

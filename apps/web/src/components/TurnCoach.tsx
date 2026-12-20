@@ -155,18 +155,20 @@ export const RICH_GAME_GUIDES: Record<string, RichGuide> = {
   },
   'classic-art': {
     howToPlay: [
-      'At the start of each season, optionally place one 2× High-Risk prediction on an open gallery slot (or skip).',
-      'On your turn, play 2 cards from your hand into their exhibitions and optionally place 1 prediction chip on an open slot.',
-      'Some cards are hidden out of play each season so exact totals stay tense.',
+      'Each season reveals 2 starter cards face-up into the Gallery and deals 11 cards (2–3p), 9 (4p), or 7 (5p). In 2p, 10 cards form a facedown House deck (1 card revealed every turn, last 2 on the final round). Leftover cards stay hidden out of play.',
+      'Opening High-Risk Wager (clockwise): optionally place 1 Prediction token (2×) or Double Down with 2 tokens (3×) alongside your High-Risk token on any unoccupied slot — or skip.',
+      'Regular turns (clockwise): hang 2 artworks from your hand (+1 House card in 2p) and optionally place 1 Prediction token (1×) or Double Down with 2 tokens (2×, once per season) on an open slot.',
+      'Final Round (3 cards left): simultaneously hide 1 card facedown and reveal your last 2 artworks (+2 House cards in 2p). Betting is closed.',
     ],
     iconsAndScoring: [
-      { badge: '+1 Artwork vs −1 Critique', text: 'Each −1 Critique card cancels one +1 Artwork in that exhibition (minimum net 0).' },
-      { badge: 'Exclusive Slots', text: 'Extreme counts (≤2 or ≥8) pay 6–7 Prestige; middle counts (4–5) pay 2 Prestige.' },
-      { badge: 'Chips & Catch-Up', text: 'Winning bets return your chip; missed bets forfeit it. If you drop to ≤1 chip at season end, you refill to 6!' },
+      { badge: '5 Exhibitions · 65 Cards (11 + 2)', text: 'Each of the 5 Exhibitions has 11 Artwork (+1) cards and 2 Art on Loan (−1) cards. Each Art on Loan cancels one Artwork in that Exhibition (minimum net 0).' },
+      { badge: 'Rarity Show (1−..4−) & Grand Exhibition (5+..8+)', text: 'Cumulative thresholds! 1−/8+ pay 5 Prestige, 2−/7+ pay 3, 3−/6+ pay 2, and 4−/5+ pay 1. Winning 1−..4− requires net ≤ your slot; 5+..8+ requires net ≥ your slot.' },
+      { badge: '5 Category Prestige Tracks (0–10, 5+ Counts!)', text: 'Official Rules: winning bets advance that Category track up to 10. Game ends after a season where EVERY Category has at least 1 curator at 5+! Only tracks at 5–10 count toward your final score (1–4 count as 0).' },
+      { badge: '6 Prediction Tokens & Recovery', text: 'Winning bets return your token(s); missed bets forfeit them; High-Risk always returns. Finish a season with ≤1 token left and you recover all 6!' },
     ],
     tips: [
-      'Hold −1 Critique cards until late in the season to sabotage an opponent’s High-Risk bet.',
-      'Track how many cards you hold in a suit before locking an early ≥7 or ≤2 bet.',
+      'Hold −1 Art on Loan cards until late in the season to swing a rival’s High-Risk or Double Down bet.',
+      'Push your 1–4 tracks past 5 before the fifth Category qualifies — stuck 4s score 0 at game end!',
     ],
   },
   'skull-king': {

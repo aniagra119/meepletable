@@ -30,6 +30,13 @@ const EX_ORDER: Record<ExhibitionId, number> = {
 
 function formatCompactMove(m: ClassicArtMoveRecord): string {
   if (m.kind === 'SKIP_HIGH_RISK') return 'Skipped opening bet';
+  if (m.kind === 'FINAL_REVEAL') {
+    const housePart =
+      m.houseCardsPlayed && m.houseCardsPlayed.length > 0
+        ? ` + ${m.houseCardsPlayed.length} House`
+        : '';
+    return `Revealed ${m.cardsPlayed.length} final works${housePart}`;
+  }
   if (m.kind === 'PLACE_HIGH_RISK' && m.betPlaced) {
     const ex = EX_META.find((e) => e.id === m.betPlaced!.exhibition);
     const sl = BET_SLOTS.find((s) => s.id === m.betPlaced!.slotId);
@@ -40,16 +47,25 @@ function formatCompactMove(m: ClassicArtMoveRecord): string {
     const ex = EX_META.find((e) => e.id === c.exhibition);
     return `${c.value > 0 ? '+1' : '−1'} ${ex?.short ?? c.exhibition}`;
   });
+  const housePart =
+    m.houseCardsPlayed && m.houseCardsPlayed.length > 0
+      ? ` · House: ${m.houseCardsPlayed
+          .map((c) => {
+            const ex = EX_META.find((e) => e.id === c.exhibition);
+            return `${c.value > 0 ? '+1' : '−1'} ${ex?.short ?? c.exhibition}`;
+          })
+          .join(', ')}`
+      : '';
   const discardPart = m.discardedHidden ? ' · Discarded 1' : '';
   const betPart = m.betPlaced
     ? (() => {
         const ex = EX_META.find((e) => e.id === m.betPlaced!.exhibition);
         const sl = BET_SLOTS.find((s) => s.id === m.betPlaced!.slotId);
         const mult = m.betPlaced.multiplier ?? 1;
-        return ` · ${mult === 2 ? '2× ' : ''}Bet ${ex?.short ?? m.betPlaced.exhibition} [${sl?.label ?? m.betPlaced.slotId}]`;
+        return ` · ${mult === 2 ? '2× DD ' : ''}Bet ${ex?.short ?? m.betPlaced.exhibition} [${sl?.label ?? m.betPlaced.slotId}]`;
       })()
     : '';
-  return `${cardParts.join(', ')}${discardPart}${betPart}`;
+  return `${cardParts.join(', ')}${housePart}${discardPart}${betPart}`;
 }
 
 export function ClassicArtBoard({
@@ -74,7 +90,18 @@ export function ClassicArtBoard({
   const me = (viewerId ? view.players.find((p) => p.id === viewerId) : null) ?? view.players[0]!;
   const hand = me.hand ?? [];
   const needCards = Math.min(2, hand.length);
-  const isFinalRound = view.phase === 'SEASON_PLAY' && hand.length <= 3;
+  const isFinalRound = view.phase === 'FINAL_ROUND';
+  const myFinalSubmitted = isFinalRound && Boolean(me.hasSubmittedFinal);
+  const ddAvailable = Boolean(me.doubleDownAvailable ?? me.doubleChipAvailable);
+  const isOfficialMode = (view.mode ?? 'official') === 'official';
+  const seasonLabel = view.totalSeasons
+    ? `Season ${view.seasonNumber}/${view.totalSeasons}`
+    : `Season ${view.seasonNumber}`;
+  const qualifiedTracks = view.categoriesQualifiedCount ?? 0;
+  const activeOpeningPlayer =
+    view.phase === 'HIGH_RISK_BET' && view.currentPlayerId
+      ? view.players.find((p) => p.id === view.currentPlayerId)
+      : null;
 
   // Audio feedback when season closes
   const prevPhaseRef = useRef(view.phase);
@@ -97,11 +124,11 @@ export function ClassicArtBoard({
   }, [view.seasonNumber, view.phase, view.currentPlayerId]);
 
   useEffect(() => {
-    if (!me.doubleChipAvailable) {
+    if (!ddAvailable) {
       setHighRiskUseDouble(false);
       setBetUseDouble(false);
     }
-  }, [me.doubleChipAvailable]);
+  }, [ddAvailable]);
 
   useEffect(() => {
     if (isFinalRound) {
@@ -138,6 +165,7 @@ export function ClassicArtBoard({
     const betsSet = new Set<string>();
     for (const m of since) {
       for (const c of m.cardsPlayed) cardsSet.add(c.id);
+      for (const c of m.houseCardsPlayed ?? []) cardsSet.add(c.id);
       if (m.betPlaced) {
         betsSet.add(`${m.betPlaced.exhibition}:${m.betPlaced.slotId}`);
       }
@@ -247,14 +275,22 @@ export function ClassicArtBoard({
               view.phase === 'HIGH_RISK_BET'
                 ? p.hasResolvedHighRisk
                   ? 'Ready'
-                  : 'Deciding…'
+                  : p.id === view.currentPlayerId
+                    ? 'Active'
+                    : 'Waiting'
                 : view.phase === 'SEASON_PLAY'
                   ? p.id === view.currentPlayerId
                     ? 'Active'
                     : 'Waiting'
-                  : view.phase === 'SEASON_SUMMARY'
-                    ? `+${p.lastSeasonDelta} pts`
-                    : `${p.prestige} pts`;
+                  : view.phase === 'FINAL_ROUND'
+                    ? p.hasSubmittedFinal
+                      ? 'Locked ✓'
+                      : 'Choosing…'
+                    : view.phase === 'SEASON_SUMMARY'
+                      ? `+${p.lastSeasonDelta} pts`
+                      : `${p.prestige} pts`;
+            const rawTotal = p.rawPrestige ?? p.prestige;
+            const pCanDD = Boolean(p.doubleDownAvailable ?? p.doubleChipAvailable);
 
             return (
               <div
@@ -278,13 +314,25 @@ export function ClassicArtBoard({
                       {p.id === viewerId && <span className="text-zinc-400 font-normal ml-1">(You)</span>}
                     </span>
                   </div>
-                  <span className="font-mono font-semibold text-xs text-[#d4b982] shrink-0">
+                  <span
+                    title={
+                      isOfficialMode && rawTotal > p.prestige
+                        ? `${p.prestige} qualified pts (5–10 tracks only) · ${rawTotal} raw across all 5 tracks`
+                        : `${p.prestige} Prestige`
+                    }
+                    className="font-mono font-semibold text-xs text-[#d4b982] shrink-0"
+                  >
                     {p.prestige} pts
+                    {isOfficialMode && rawTotal > p.prestige && (
+                      <span className="text-[9.5px] font-normal text-zinc-500 ml-1">
+                        ({rawTotal})
+                      </span>
+                    )}
                   </span>
                 </div>
 
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1" title={`${p.tokensRemaining} betting chips remaining`}>
+                  <div className="flex items-center gap-1" title={`${p.tokensRemaining}/6 Prediction tokens remaining`}>
                     {Array.from({ length: 6 }, (_, ci) => (
                       <span
                         key={ci}
@@ -296,12 +344,12 @@ export function ClassicArtBoard({
                         }`}
                       />
                     ))}
-                    {p.doubleChipAvailable && (
+                    {pCanDD && (
                       <span
-                        title="Double Chip available (2× regular bet, or 3× Opening bet)"
+                        title="Double Down available (stack 2 tokens: 2× regular, or 3× Opening with High-Risk)"
                         className="ml-1 px-1 py-px rounded bg-white/[0.07] border border-white/[0.12] font-mono font-semibold text-[8.5px] text-zinc-200"
                       >
-                        2×
+                        DD
                       </span>
                     )}
                   </div>
@@ -333,7 +381,7 @@ export function ClassicArtBoard({
             </span>
             {highlightMoves.length === 0 ? (
               <span className="truncate">
-                Season {view.seasonNumber} opened with 5 starter paintings. Place an opening wager or skip to begin.
+                Season {view.seasonNumber} opened with 2 starter artworks. Place an opening High-Risk wager clockwise or skip to begin.
               </span>
             ) : (
               <div className="flex flex-wrap gap-1.5">
@@ -383,18 +431,18 @@ export function ClassicArtBoard({
         )}
       </section>
 
-      {/* 3. OPENING HIGH-RISK / TRIPLE 3X WAGER BAR */}
+      {/* 3. OPENING HIGH-RISK / TRIPLE 3X WAGER BAR (CLOCKWISE) */}
       {view.phase === 'HIGH_RISK_BET' && (
         <section className="rounded-2xl bg-[#18191e]/95 border border-[#d4b982]/35 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-lg">
           <div className="text-xs space-y-0.5">
             <div className="font-semibold text-zinc-100 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#d4b982]" />
-              Opening Wager · Season {view.seasonNumber}/{view.totalSeasons}
+              Opening High-Risk Wager · {seasonLabel}
             </div>
             <div className="text-zinc-400">
               {!me.hasResolvedHighRisk && isYourTurn
-                ? `Choose ${highRiskUseDouble ? '3× Triple (uses Double chip)' : '2× Opening (standard chip)'}, then select an open slot below — or skip.`
-                : 'Waiting for other curators to place or skip their opening wager.'}
+                ? `Your turn: choose ${highRiskUseDouble ? 'Double Down (2 tokens + High-Risk = 3×)' : '1 token + High-Risk (2×)'}, then tap an open slot below — or skip.`
+                : `Waiting for ${activeOpeningPlayer?.name ?? 'next curator'}’s opening wager (clockwise).`}
             </div>
           </div>
 
@@ -413,10 +461,10 @@ export function ClassicArtBoard({
                       : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  2× Opening
+                  1 Token + HR (2×)
                 </button>
 
-                {me.doubleChipAvailable && me.tokensRemaining > 0 && (
+                {ddAvailable && (
                   <button
                     type="button"
                     onClick={() => {
@@ -429,7 +477,7 @@ export function ClassicArtBoard({
                         : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
-                    3× Triple · Double Chip
+                    2 Tokens + HR (3×)
                   </button>
                 )}
               </div>
@@ -449,18 +497,18 @@ export function ClassicArtBoard({
         </section>
       )}
 
-      {/* FINAL ROUND BANNER */}
+      {/* FINAL ROUND BANNER (SIMULTANEOUS SECRET PLAY) */}
       {isFinalRound && (
         <section className="rounded-2xl bg-[#1a1618]/95 border border-rose-400/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 text-rose-300 shrink-0" />
             <span className="font-semibold text-zinc-100">
-              Final Round · Season {view.seasonNumber}/{view.totalSeasons}
+              Final Simultaneous Round · {seasonLabel}
             </span>
             <span className="text-zinc-400">
-              {isYourTurn
-                ? 'Hang 2 works; your remaining 1 card will be discarded hidden.'
-                : 'Curators are hanging their final 2 artworks.'}
+              {myFinalSubmitted
+                ? 'Locked ✓ — waiting for remaining curators to reveal together.'
+                : `Secretly pick 2 works to hang; your last card is discarded facedown${(view.houseDeckCount ?? 0) > 0 ? ` (+${view.houseDeckCount} House cards reveal too)` : ''}.`}
             </span>
           </div>
           <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-[10.5px] font-medium text-rose-200">
@@ -476,9 +524,16 @@ export function ClassicArtBoard({
             <div>
               <div className="font-display font-bold text-base text-zinc-100">
                 Season {view.seasonNumber} Exhibition Closed
+                {isOfficialMode && (
+                  <span className="ml-2 text-xs font-mono font-semibold text-[#d4b982]">
+                    {qualifiedTracks}/5 Tracks ≥5
+                  </span>
+                )}
               </div>
               <p className="text-xs text-zinc-400">
-                Winning chips are highlighted in green. Curators below 2 chips automatically restock to 6.
+                {isOfficialMode
+                  ? 'Tracks cap at 10; game ends once every Category has a curator at 5+. Only 5–10 tracks count at endgame (≤1 token left recovers all 6).'
+                  : 'Winning tokens returned; curators with ≤1 token left automatically recover all 6.'}
               </p>
             </div>
             {isYourTurn && (
@@ -493,24 +548,31 @@ export function ClassicArtBoard({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-            {view.players.map((p) => (
-              <div
-                key={p.id}
-                className="rounded-xl bg-black/25 border border-white/[0.08] px-3 py-2 flex items-center justify-between"
-              >
-                <span className="font-medium text-zinc-100 flex items-center gap-2">
-                  <span
-                    style={{ backgroundColor: seatColors.get(p.id) ?? '#d46a74' }}
-                    className="w-2 h-2 rounded-full inline-block"
-                  />
-                  {p.avatar} {p.name}
-                </span>
-                <span className="font-mono text-zinc-300">
-                  <span className="text-emerald-300">+{p.lastSeasonDelta}</span> →{' '}
-                  <span className="text-[#d4b982] font-semibold">{p.prestige} pts</span> ({p.tokensRemaining} chips)
-                </span>
-              </div>
-            ))}
+            {view.players.map((p) => {
+              const rawTotal = p.rawPrestige ?? p.prestige;
+              return (
+                <div
+                  key={p.id}
+                  className="rounded-xl bg-black/25 border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2"
+                >
+                  <span className="font-medium text-zinc-100 flex items-center gap-2 min-w-0 truncate">
+                    <span
+                      style={{ backgroundColor: seatColors.get(p.id) ?? '#d46a74' }}
+                      className="w-2 h-2 rounded-full inline-block shrink-0"
+                    />
+                    {p.avatar} {p.name}
+                  </span>
+                  <span className="font-mono text-zinc-300 shrink-0">
+                    <span className="text-emerald-300">+{p.lastSeasonDelta}</span> →{' '}
+                    <span className="text-[#d4b982] font-semibold">{p.prestige}</span>
+                    {isOfficialMode && rawTotal > p.prestige && (
+                      <span className="text-zinc-500 text-[10px]">/{rawTotal}</span>
+                    )}{' '}
+                    ({p.tokensRemaining} tok)
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -524,11 +586,25 @@ export function ClassicArtBoard({
               The Grand Gallery
             </span>
             <span className="text-zinc-500">·</span>
-            <span className="text-zinc-400">
-              Season {view.seasonNumber}/{view.totalSeasons}
-            </span>
+            <span className="text-zinc-400">{seasonLabel}</span>
+            {isOfficialMode && (
+              <span
+                title="Official Rules: game ends after a Season where all 5 Categories have at least 1 curator at 5+ Prestige"
+                className="px-2 py-0.5 rounded-full bg-[#d4b982]/12 border border-[#d4b982]/35 font-mono text-[10.5px] text-[#e6d2a2]"
+              >
+                {qualifiedTracks}/5 Tracks ≥5
+              </span>
+            )}
+            {(view.houseDeckCount ?? 0) > 0 && (
+              <span
+                title="Official 2-player variant: 1 House card reveals every regular turn, last 2 on the final round"
+                className="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-300/35 font-mono text-[10.5px] text-indigo-200"
+              >
+                House Deck: {view.houseDeckCount}
+              </span>
+            )}
             <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] font-mono text-[10.5px] text-zinc-400">
-              {view.hiddenRemovedCount} out of play
+              {view.hiddenRemovedCount} hidden
             </span>
             <span className="lg:hidden text-[10.5px] text-zinc-500">
               ⇄ Swipe galleries
@@ -591,6 +667,42 @@ export function ClassicArtBoard({
                         </div>
                       </div>
                     </button>
+
+                    {/* Compact Category Prestige Track (0-10; 5+ qualifies!) */}
+                    <div
+                      title="Category Prestige Track (max 10; 5+ counts toward final score and triggers endgame once all 5 categories qualify)"
+                      className="rounded-lg bg-black/30 border border-white/[0.06] px-1.5 py-1 space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[8.5px] font-mono uppercase tracking-wider">
+                        <span className="text-zinc-500">Track (5+ scores)</span>
+                        {view.players.some((p) => (p.categoryPrestige?.[ex.id] ?? 0) >= 5) && (
+                          <span className="text-emerald-300 font-bold">✓ 5+</span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {view.players.map((p) => {
+                          const val = p.categoryPrestige?.[ex.id] ?? 0;
+                          const qualified = val >= 5;
+                          return (
+                            <span
+                              key={p.id}
+                              title={`${p.name}: ${val}/10 in ${ex.name}${qualified ? ' (Qualified!)' : ' (Need 5+ to score)'}`}
+                              className={`inline-flex items-center gap-1 px-1 py-px rounded font-mono text-[9px] border ${
+                                qualified
+                                  ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-200 font-bold'
+                                  : 'bg-white/[0.03] border-white/[0.07] text-zinc-400'
+                              }`}
+                            >
+                              <span
+                                style={{ backgroundColor: seatColors.get(p.id) ?? '#d46a74' }}
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                              />
+                              {val}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
 
                     {/* Clean Net Art Line */}
                     <div className="flex items-baseline justify-between px-0.5 font-mono">
@@ -668,8 +780,11 @@ export function ClassicArtBoard({
                         !occupant &&
                         isYourTurn &&
                         me.tokensRemaining > 0 &&
-                        ((view.phase === 'HIGH_RISK_BET' && !me.hasResolvedHighRisk) ||
-                          (view.phase === 'SEASON_PLAY' && !isFinalRound));
+                        ((view.phase === 'HIGH_RISK_BET' &&
+                          !me.hasResolvedHighRisk &&
+                          me.tokensRemaining >= (highRiskUseDouble ? 2 : 1)) ||
+                          (view.phase === 'SEASON_PLAY' &&
+                            me.tokensRemaining >= (betUseDouble ? 2 : 1)));
 
                       const openMult =
                         view.phase === 'HIGH_RISK_BET' ? (highRiskUseDouble ? 3 : 2) : 1;
@@ -686,14 +801,14 @@ export function ClassicArtBoard({
 
                       return (
                         <React.Fragment key={sl.id}>
-                          {slotIdx === 3 && (
+                          {slotIdx === 4 && (
                             <div className="flex items-center gap-1.5 py-1 px-1">
                               <span className="text-[8px] font-medium uppercase tracking-[0.12em] text-zinc-500">
-                                Rare
+                                Rarity ≤4
                               </span>
                               <div className="flex-1 h-px bg-white/[0.08]" />
                               <span className="text-[8px] font-medium uppercase tracking-[0.12em] text-zinc-500">
-                                Plentiful
+                                Grand ≥5
                               </span>
                             </div>
                           )}
@@ -833,11 +948,13 @@ export function ClassicArtBoard({
               Your Collection ({hand.length})
             </span>
             <span className="text-[11px] text-zinc-500">
-              {view.phase === 'SEASON_PLAY' && isYourTurn
-                ? isFinalRound
-                  ? 'Select 2 artworks to hang; your last card will be discarded hidden.'
-                  : `Select ${needCards} artwork(s) · Tap any open slot above to bet · Flip for deck counts`
-                : 'Hover a card to highlight its gallery wing · Click expand to inspect full painting'}
+              {view.phase === 'FINAL_ROUND'
+                ? myFinalSubmitted
+                  ? 'Final artworks locked — awaiting remaining curators'
+                  : 'Select 2 artworks to hang; your last card will be discarded hidden.'
+                : view.phase === 'SEASON_PLAY' && isYourTurn
+                  ? `Select ${needCards} artwork(s)${(view.houseDeckCount ?? 0) > 0 ? ' (+1 House card auto-reveals)' : ''} · Tap any open slot above to bet · Flip for deck counts`
+                  : 'Hover a card to highlight its gallery wing · Click expand to inspect full painting'}
             </span>
           </div>
 
@@ -852,7 +969,11 @@ export function ClassicArtBoard({
                   selectedCards.length === needCards &&
                   !selectedCards.includes(card.id)
                 }
-                disabled={!isYourTurn || view.phase !== 'SEASON_PLAY'}
+                disabled={
+                  !isYourTurn ||
+                  (view.phase !== 'SEASON_PLAY' && view.phase !== 'FINAL_ROUND') ||
+                  myFinalSubmitted
+                }
                 exhibitedCards={view.gallery[card.exhibition].cards}
                 handCards={hand}
                 hiddenCount={view.hiddenRemovedCount}
@@ -866,7 +987,8 @@ export function ClassicArtBoard({
       )}
 
       {/* 7. FLOATING ACTION DOCK */}
-      {view.phase === 'SEASON_PLAY' && isYourTurn && (
+      {(view.phase === 'SEASON_PLAY' || (view.phase === 'FINAL_ROUND' && !myFinalSubmitted)) &&
+        isYourTurn && (
         <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl bg-[#141519]/95 text-zinc-100 border border-white/[0.14] px-4 py-2.5 shadow-2xl backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="text-xs space-y-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap font-semibold text-zinc-100">
@@ -894,7 +1016,7 @@ export function ClassicArtBoard({
             <div className="text-zinc-400 flex flex-wrap items-center gap-2">
               {isFinalRound ? (
                 <span className="text-rose-200/90">
-                  Final round — betting closed
+                  Final simultaneous round — betting closed
                 </span>
               ) : selectedBet && selectedBetEx && selectedBetSlot ? (
                 <>
@@ -902,7 +1024,7 @@ export function ClassicArtBoard({
                     Bet: <strong className="text-zinc-200">{selectedBetEx.name}</strong> [{selectedBetSlot.label}] (
                     {selectedBetSlot.pts * (betUseDouble ? 2 : 1)} pts)
                   </span>
-                  {me.doubleChipAvailable && (
+                  {ddAvailable && (
                     <button
                       type="button"
                       onClick={() => {
@@ -915,7 +1037,7 @@ export function ClassicArtBoard({
                           : 'bg-white/[0.06] text-zinc-200 border-white/[0.12]'
                       }`}
                     >
-                      {betUseDouble ? '2× Double On' : 'Use 2× Double'}
+                      {betUseDouble ? '2× Double Down (2 tok)' : 'Double Down (2 tok)'}
                     </button>
                   )}
                   <button
@@ -930,7 +1052,10 @@ export function ClassicArtBoard({
                   </button>
                 </>
               ) : (
-                <span>Optional: tap an open slot above to place a prediction chip</span>
+                <span>
+                  Optional: tap an open slot above to place a prediction token
+                  {(view.houseDeckCount ?? 0) > 0 ? ' · +1 House card auto-reveals' : ''}
+                </span>
               )}
             </div>
           </div>
@@ -961,9 +1086,11 @@ export function ClassicArtBoard({
             className="h-9 px-4 rounded-xl bg-[#f2ede2] hover:bg-white disabled:opacity-35 text-[#141518] font-semibold text-xs shadow shrink-0 cursor-pointer disabled:cursor-default transition"
           >
             {isFinalRound && hand.length === 3
-              ? 'Hang 2 & Discard 1'
+              ? 'Lock Final 2 & Discard 1'
               : selectedBet
-                ? 'Hang & Lock Bet'
+                ? betUseDouble
+                  ? 'Hang & Double Down'
+                  : 'Hang & Lock Bet'
                 : `Hang ${selectedCards.length}/${needCards} Works`}
           </button>
         </div>

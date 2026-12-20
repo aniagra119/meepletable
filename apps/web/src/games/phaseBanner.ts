@@ -26,6 +26,7 @@ const PHASE_LABELS: Record<string, PhaseResolverMap> = {
   'classic-art': {
     HIGH_RISK_BET: { label: 'Opening Wager' },
     SEASON_PLAY: { label: 'Play Artworks' },
+    FINAL_ROUND: { label: 'Final Secret Play' },
     SEASON_SUMMARY: { label: 'Start Next Season' },
   },
   'skull-king': {

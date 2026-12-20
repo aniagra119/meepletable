@@ -14,13 +14,14 @@ export const EXHIBITIONS: readonly {
 ];
 
 export const BET_SLOTS: readonly BetSlotDef[] = [
-  { id: 'le2', label: '≤2', points: 6, matches: (n) => n <= 2 },
-  { id: 'eq3', label: '3', points: 4, matches: (n) => n === 3 },
-  { id: 'eq4', label: '4', points: 2, matches: (n) => n === 4 },
-  { id: 'eq5', label: '5', points: 2, matches: (n) => n === 5 },
-  { id: 'eq6', label: '6', points: 3, matches: (n) => n === 6 },
-  { id: 'eq7', label: '7', points: 5, matches: (n) => n === 7 },
-  { id: 'ge8', label: '≥8', points: 7, matches: (n) => n >= 8 },
+  { id: 'le1', label: '1−', points: 5, matches: (n) => n <= 1 },
+  { id: 'le2', label: '2−', points: 3, matches: (n) => n <= 2 },
+  { id: 'le3', label: '3−', points: 2, matches: (n) => n <= 3 },
+  { id: 'le4', label: '4−', points: 1, matches: (n) => n <= 4 },
+  { id: 'ge5', label: '5+', points: 1, matches: (n) => n >= 5 },
+  { id: 'ge6', label: '6+', points: 2, matches: (n) => n >= 6 },
+  { id: 'ge7', label: '7+', points: 3, matches: (n) => n >= 7 },
+  { id: 'ge8', label: '8+', points: 5, matches: (n) => n >= 8 },
 ];
 
 interface ArtworkSpec {

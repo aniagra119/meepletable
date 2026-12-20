@@ -276,10 +276,10 @@ describe('Upgraded Tactical & Chill Bot AI across all 8 games', () => {
     const rng = new SeededRNG(55);
     const base = classicArtGame.setup(seats(3), classicArtGame.defaultOptions, rng);
 
-    // Protect existing Portraits eq3 bet (net currently 3) instead of breaking it
+    // Protect existing Portraits le3 bet (net currently 3) instead of breaking it
     const protectState = {
       ...base,
-      phase: 'SEASON_PLAY' as const,
+      phase: 'FINAL_ROUND' as const,
       gallery: {
         ...base.gallery,
         portraits: [
@@ -289,7 +289,7 @@ describe('Upgraded Tactical & Chill Bot AI across all 8 games', () => {
         ],
       },
       bets: [
-        { playerId: 'p1', exhibition: 'portraits' as const, slotId: 'eq3' as const, isHighRisk: true, multiplier: 3 as const },
+        { playerId: 'p1', exhibition: 'portraits' as const, slotId: 'le3' as const, isHighRisk: true, tokenCount: 2 as const, multiplier: 3 as const },
       ],
       players: base.players.map((p, i) =>
         i === 0

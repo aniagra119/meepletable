@@ -11,6 +11,7 @@ import {
 import { BET_SLOTS, buildClassicArtDeck, EXHIBITIONS } from './data.js';
 import type {
   ArtCard,
+  BetSlotId,
   ClassicArtAction,
   ClassicArtMoveRecord,
   ClassicArtOptions,
@@ -18,7 +19,10 @@ import type {
   ClassicArtState,
   ClassicArtView,
   ExhibitionId,
+  PlacedBet,
 } from './types.js';
+
+const OFFICIAL_SEASON_CAP = 12;
 
 function emptyGallery(): Record<ExhibitionId, ArtCard[]> {
   return {
@@ -28,6 +32,74 @@ function emptyGallery(): Record<ExhibitionId, ArtCard[]> {
     sculptures: [],
     mythology: [],
   };
+}
+
+function emptyCategoryMap(): Record<ExhibitionId, number> {
+  return {
+    portraits: 0,
+    landscapes: 0,
+    still_life: 0,
+    sculptures: 0,
+    mythology: 0,
+  };
+}
+
+function getCategoryMap(p: ClassicArtPlayerState): Record<ExhibitionId, number> {
+  return {
+    portraits: p.categoryPrestige?.portraits ?? 0,
+    landscapes: p.categoryPrestige?.landscapes ?? 0,
+    still_life: p.categoryPrestige?.still_life ?? 0,
+    sculptures: p.categoryPrestige?.sculptures ?? 0,
+    mythology: p.categoryPrestige?.mythology ?? 0,
+  };
+}
+
+function sumCategoryPrestige(
+  map: Record<ExhibitionId, number>,
+  qualifiedOnly: boolean,
+): number {
+  let total = 0;
+  for (const ex of EXHIBITIONS) {
+    const val = map[ex.id] ?? 0;
+    if (!qualifiedOnly || val >= 5) {
+      total += val;
+    }
+  }
+  return total;
+}
+
+function countQualifiedCategories(players: readonly ClassicArtPlayerState[]): number {
+  let count = 0;
+  for (const ex of EXHIBITIONS) {
+    if (players.some((p) => (p.categoryPrestige?.[ex.id] ?? 0) >= 5)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function handSizeForPlayers(playerCount: number): number {
+  if (playerCount <= 3) return 11;
+  if (playerCount === 4) return 9;
+  return 7;
+}
+
+function canDoubleDown(p: ClassicArtPlayerState): boolean {
+  return p.tokensRemaining >= 2 && !(p.usedDoubleDownThisSeason ?? false);
+}
+
+function resolveMode(options: ClassicArtOptions): { mode: 'official' | 'quick'; totalSeasons: number } {
+  if (options.mode === 'quick') {
+    return { mode: 'quick', totalSeasons: options.seasons || 2 };
+  }
+  if (options.mode === 'official') {
+    return { mode: 'official', totalSeasons: OFFICIAL_SEASON_CAP };
+  }
+  // Backwards-compatible handling if an older caller passed only { seasons: 2 }
+  if (typeof options.seasons === 'number' && options.seasons > 0 && options.seasons < 3) {
+    return { mode: 'quick', totalSeasons: options.seasons };
+  }
+  return { mode: 'official', totalSeasons: OFFICIAL_SEASON_CAP };
 }
 
 function netForCards(cards: readonly ArtCard[]): { positive: number; negative: number; net: number } {
@@ -42,6 +114,7 @@ function netForCards(cards: readonly ArtCard[]): { positive: number; negative: n
 
 function setupSeason(
   players: ClassicArtPlayerState[],
+  mode: 'official' | 'quick',
   seasonNumber: number,
   totalSeasons: number,
   starterIndex: number,
@@ -50,36 +123,54 @@ function setupSeason(
 ): ClassicArtState {
   let deck = rng.shuffle(buildClassicArtDeck());
   const gallery = emptyGallery();
-  const { drawn: starters, rest } = drawFromDeck(deck, 5);
+
+  // Official CMON Classic Art: reveal 2 cards face-up into their matching Exhibitions
+  const { drawn: starters, rest } = drawFromDeck(deck, 2);
   deck = rest;
   for (const c of starters) {
     gallery[c.exhibition].push(c);
   }
 
-  const handSize = players.length <= 4 ? 11 : 9;
-  const nextPlayers = players.map((p) => {
+  const handSize = handSizeForPlayers(players.length);
+  const nextPlayers: ClassicArtPlayerState[] = players.map((p) => {
     const { drawn, rest: r2 } = drawFromDeck(deck, handSize);
     deck = r2;
-    const hasDouble = p.hasDoubleChip ?? true;
+    const cat = getCategoryMap(p);
+    const hasDouble = p.tokensRemaining >= 2;
     return {
       ...p,
       hand: drawn,
       highRiskAvailable: p.tokensRemaining > 0,
       hasResolvedHighRisk: false,
+      usedDoubleDownThisSeason: false,
+      pendingFinalPlay: null,
+      categoryPrestige: cat,
+      lastSeasonCategoryDeltas: emptyCategoryMap(),
+      rawPrestige: sumCategoryPrestige(cat, false),
       hasDoubleChip: hasDouble,
-      doubleChipAvailable: hasDouble && p.tokensRemaining > 0,
+      doubleChipAvailable: hasDouble,
       lastSeasonDelta: 0,
     };
   });
 
+  // Official 2-player variant: separate 10-card facedown House deck
+  let houseDeck: ArtCard[] = [];
+  if (players.length === 2) {
+    const { drawn: hCards, rest: r3 } = drawFromDeck(deck, 10);
+    houseDeck = hCards;
+    deck = r3;
+  }
+
   return {
     players: nextPlayers,
+    mode,
     seasonNumber,
     totalSeasons,
     starterIndex,
     turnIndex: starterIndex,
     phase: 'HIGH_RISK_BET',
     gallery,
+    houseDeck,
     bets: [],
     hiddenRemovedCount: deck.length,
     lastSeasonTotals: null,
@@ -89,6 +180,7 @@ function setupSeason(
 }
 
 function scoreSeason(state: ClassicArtState): ClassicArtState {
+  const mode = state.mode ?? 'official';
   const totals: Record<ExhibitionId, number> = {
     portraits: netForCards(state.gallery.portraits).net,
     landscapes: netForCards(state.gallery.landscapes).net,
@@ -97,62 +189,87 @@ function scoreSeason(state: ClassicArtState): ClassicArtState {
     mythology: netForCards(state.gallery.mythology).net,
   };
 
-  const deltas = new Map<string, number>();
+  const catDeltasByPlayer = new Map<string, Record<ExhibitionId, number>>();
   const refundedTokens = new Map<string, number>();
-  const wonDoubleChip = new Map<string, boolean>();
-  const usedDoubleChip = new Map<string, boolean>();
   for (const p of state.players) {
-    deltas.set(p.id, 0);
+    catDeltasByPlayer.set(p.id, emptyCategoryMap());
     refundedTokens.set(p.id, 0);
-    wonDoubleChip.set(p.id, false);
-    usedDoubleChip.set(p.id, false);
   }
 
   for (const bet of state.bets) {
-    const mult = bet.multiplier ?? (bet.isHighRisk ? 2 : 1);
-    const spentDouble = mult === 3 || (mult === 2 && !bet.isHighRisk);
-    if (spentDouble) {
-      usedDoubleChip.set(bet.playerId, true);
-    }
-    const slot = BET_SLOTS.find((s) => s.id === bet.slotId)!;
+    const tokensSpent = bet.tokenCount ?? 1;
+    const mult = bet.multiplier ?? (bet.isHighRisk ? (tokensSpent === 2 ? 3 : 2) : tokensSpent);
+    const slot = BET_SLOTS.find((s) => s.id === bet.slotId);
+    if (!slot) continue;
     const net = totals[bet.exhibition];
     if (slot.matches(net)) {
       const pts = slot.points * mult;
-      deltas.set(bet.playerId, (deltas.get(bet.playerId) ?? 0) + pts);
-      refundedTokens.set(bet.playerId, (refundedTokens.get(bet.playerId) ?? 0) + 1);
-      if (spentDouble) {
-        wonDoubleChip.set(bet.playerId, true);
-      }
+      const dMap = catDeltasByPlayer.get(bet.playerId)!;
+      dMap[bet.exhibition] += pts;
+      refundedTokens.set(bet.playerId, (refundedTokens.get(bet.playerId) ?? 0) + tokensSpent);
     }
   }
 
-  const players = state.players.map((p) => {
-    const delta = deltas.get(p.id) ?? 0;
-    let tokens = p.tokensRemaining + (refundedTokens.get(p.id) ?? 0);
-    let hasDouble = usedDoubleChip.get(p.id)
-      ? Boolean(wonDoubleChip.get(p.id))
-      : (p.hasDoubleChip ?? true);
-    // Catch-up rule: if down to 1 or 0 tokens, restock to all 6 chips (including Double chip)
+  const players: ClassicArtPlayerState[] = state.players.map((p) => {
+    const prevCat = getCategoryMap(p);
+    const rawGain = catDeltasByPlayer.get(p.id)!;
+    const nextCat = emptyCategoryMap();
+    const appliedDelta = emptyCategoryMap();
+
+    for (const ex of EXHIBITIONS) {
+      const before = prevCat[ex.id];
+      const after = Math.min(10, before + rawGain[ex.id]);
+      nextCat[ex.id] = after;
+      appliedDelta[ex.id] = after - before;
+    }
+
+    const prevScore = p.prestige;
+    const rawPrestige = sumCategoryPrestige(nextCat, false);
+    const qualifiedPrestige = sumCategoryPrestige(nextCat, mode === 'official');
+
+    // Return successful prediction tokens; High-Risk always returns; if <= 1 left, recover all 6
+    let tokens = Math.min(6, p.tokensRemaining + (refundedTokens.get(p.id) ?? 0));
     if (tokens <= 1) {
       tokens = 6;
-      hasDouble = true;
     }
+
     return {
       ...p,
-      prestige: p.prestige + delta,
-      lastSeasonDelta: delta,
+      categoryPrestige: nextCat,
+      lastSeasonCategoryDeltas: appliedDelta,
+      rawPrestige,
+      prestige: qualifiedPrestige,
+      lastSeasonDelta:
+        mode === 'official'
+          ? qualifiedPrestige - prevScore
+          : Object.values(appliedDelta).reduce((s, v) => s + v, 0),
       tokensRemaining: tokens,
-      hasDoubleChip: hasDouble,
-      doubleChipAvailable: hasDouble && tokens > 0,
+      hasDoubleChip: tokens >= 2,
+      doubleChipAvailable: tokens >= 2,
     };
   });
 
-  const isFinal = state.seasonNumber >= state.totalSeasons;
+  const allTracksQualified = countQualifiedCategories(players) >= EXHIBITIONS.length;
+  const isFinal =
+    mode === 'official'
+      ? allTracksQualified || state.seasonNumber >= state.totalSeasons
+      : state.seasonNumber >= state.totalSeasons;
+
   return {
     ...state,
     players,
     lastSeasonTotals: totals,
     phase: isFinal ? 'GAME_OVER' : 'SEASON_SUMMARY',
+  };
+}
+
+function cloneGallery(gallery: Record<ExhibitionId, ArtCard[]>): Record<ExhibitionId, ArtCard[]> {
+  return {
+    portraits: [...gallery.portraits],
+    landscapes: [...gallery.landscapes],
+    still_life: [...gallery.still_life],
+    sculptures: [...gallery.sculptures],
+    mythology: [...gallery.mythology],
   };
 }
 
@@ -165,7 +282,7 @@ export const classicArtGame: GameDefinition<
   meta: {
     id: 'classic-art',
     name: 'Classic Art',
-    tagline: 'Play artworks & outguess rival curators on 5 gallery exhibitions',
+    tagline: 'Play artworks & outguess rival curators across 5 gallery exhibitions',
     minPlayers: 2,
     maxPlayers: 5,
     estimatedMinutes: 30,
@@ -175,29 +292,30 @@ export const classicArtGame: GameDefinition<
     supportsTeams: false,
     accentColor: '#ec4899',
     rulesSummary: [
-      'Each season deals 11 cards (9 in 5p) after placing 5 starter cards in the gallery; leftover cards remain hidden out of play.',
-      'Start each season with an optional Opening High-Risk bet: 2× with a standard chip, or 3× TRIPLE Bet using your Double chip (or skip).',
-      'On regular turns, hang 2 artworks from your hand and optionally place 1 prediction chip (1× or your 2× Double chip) on an open slot.',
-      'Final Round (3 cards left): betting is closed! Hang 2 artworks and secretly discard your final 1 card face-down. Correct bets score Prestige & return your chips (auto-restock to 6 at ≤1).',
+      'Each season reveals 2 starter cards and deals 11 cards (2–3p, plus a 10-card House deck in 2p), 9 (4p), or 7 (5p). Remaining cards stay hidden out of play.',
+      'Opening Wager (clockwise): optionally place 1 token (2×) or Double Down with 2 tokens (3×) using your High-Risk token on any unoccupied slot.',
+      'Regular turns: hang 2 artworks (+1 House card in 2p) and optionally place 1 token (1×) or Double Down with 2 tokens (2×, once per season) on 1−..4− (Rarity ≤4) or 5+..8+ (Grand ≥5).',
+      'Final Round (3 cards left): simultaneously hide 1 card facedown and reveal 2 (+2 House cards in 2p). Winning bets advance that Category track (max 10); only tracks at 5–10 count when every Category has a curator at 5+!',
     ],
   },
   defaultOptions: {
-    seasons: 3,
+    mode: 'official',
   },
   optionFields: [
     {
-      key: 'seasons',
-      label: 'Seasons',
+      key: 'mode',
+      label: 'Game Mode',
       type: 'select',
       options: [
-        { value: 3, label: '3 Seasons (Standard)' },
-        { value: 2, label: '2 Seasons (Quick)' },
+        { value: 'official', label: 'Official Rules (All 5 Tracks ≥5)' },
+        { value: 'quick', label: 'Quick Mode (2 Seasons)' },
       ],
     },
   ],
   undoPolicy: 'until-hidden-reveal',
 
   setup(players: PlayerSeat[], options: ClassicArtOptions, rng: SeededRNG): ClassicArtState {
+    const { mode, totalSeasons } = resolveMode(options);
     const base: ClassicArtPlayerState[] = players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -207,18 +325,26 @@ export const classicArtGame: GameDefinition<
       tokensRemaining: 6,
       highRiskAvailable: true,
       hasResolvedHighRisk: false,
+      usedDoubleDownThisSeason: false,
+      pendingFinalPlay: null,
+      categoryPrestige: emptyCategoryMap(),
+      lastSeasonCategoryDeltas: emptyCategoryMap(),
+      rawPrestige: 0,
       hasDoubleChip: true,
       doubleChipAvailable: true,
       prestige: 0,
       lastSeasonDelta: 0,
     }));
-    return setupSeason(base, 1, options.seasons || 3, 0, rng);
+    return setupSeason(base, mode, 1, totalSeasons, 0, rng);
   },
 
   getActivePlayers(state: ClassicArtState): string[] {
     if (state.phase === 'GAME_OVER') return [];
     if (state.phase === 'HIGH_RISK_BET') {
-      return state.players.filter((p) => !p.hasResolvedHighRisk).map((p) => p.id);
+      return [state.players[state.turnIndex]!.id];
+    }
+    if (state.phase === 'FINAL_ROUND') {
+      return state.players.filter((p) => !p.pendingFinalPlay).map((p) => p.id);
     }
     if (state.phase === 'SEASON_SUMMARY') {
       return [state.players[state.starterIndex]!.id];
@@ -231,14 +357,24 @@ export const classicArtGame: GameDefinition<
     if (!player) return { ok: false, error: 'Player not found' };
 
     if (state.phase === 'HIGH_RISK_BET') {
-      if (player.hasResolvedHighRisk) return { ok: false, error: 'Already resolved high-risk bet' };
+      if (state.players[state.turnIndex]!.id !== playerId) {
+        return { ok: false, error: 'Not your turn for the opening wager' };
+      }
+      if (player.hasResolvedHighRisk) return { ok: false, error: 'Already resolved opening wager' };
       if (action.type === 'SKIP_HIGH_RISK') return { ok: true };
       if (action.type === 'PLACE_HIGH_RISK') {
-        if (!player.highRiskAvailable || player.tokensRemaining <= 0) {
-          return { ok: false, error: 'No prediction token available' };
+        const tokenCost = action.useDoubleChip ? 2 : 1;
+        if (!player.highRiskAvailable || player.tokensRemaining < tokenCost) {
+          return {
+            ok: false,
+            error:
+              tokenCost === 2
+                ? 'Need at least 2 prediction tokens to Double Down'
+                : 'No prediction token available',
+          };
         }
-        if (action.useDoubleChip && !(player.doubleChipAvailable ?? player.hasDoubleChip ?? true)) {
-          return { ok: false, error: 'Your Double chip is not available this season' };
+        if (action.useDoubleChip && (player.usedDoubleDownThisSeason ?? false)) {
+          return { ok: false, error: 'Already used Double Down this season' };
         }
         if (!EXHIBITIONS.some((e) => e.id === action.exhibition)) {
           return { ok: false, error: 'Invalid exhibition' };
@@ -252,7 +388,40 @@ export const classicArtGame: GameDefinition<
         if (occupied) return { ok: false, error: 'That betting slot is already taken' };
         return { ok: true };
       }
-      return { ok: false, error: 'Place a High-Risk bet or skip' };
+      return { ok: false, error: 'Place an opening High-Risk wager or skip' };
+    }
+
+    if (state.phase === 'FINAL_ROUND') {
+      if (player.pendingFinalPlay) {
+        return { ok: false, error: 'Already locked your final cards' };
+      }
+      if (action.type !== 'PLAY_TURN') {
+        return { ok: false, error: 'Choose 2 final cards to hang and 1 to discard' };
+      }
+      if (action.bet) {
+        return { ok: false, error: 'No betting allowed in the final round' };
+      }
+      const expectedCount = Math.min(2, player.hand.length);
+      if (action.cardIds.length !== expectedCount) {
+        return { ok: false, error: `Must select ${expectedCount} card(s) to hang` };
+      }
+      if (new Set(action.cardIds).size !== action.cardIds.length) {
+        return { ok: false, error: 'Cannot play the same card twice' };
+      }
+      for (const cid of action.cardIds) {
+        if (!player.hand.some((c) => c.id === cid)) {
+          return { ok: false, error: 'Card not in your hand' };
+        }
+      }
+      if (action.discardCardId) {
+        if (!player.hand.some((c) => c.id === action.discardCardId)) {
+          return { ok: false, error: 'Discard card not in your hand' };
+        }
+        if (action.cardIds.includes(action.discardCardId)) {
+          return { ok: false, error: 'Cannot both hang and discard the same card' };
+        }
+      }
+      return { ok: true };
     }
 
     if (state.phase === 'SEASON_SUMMARY') {
@@ -282,24 +451,19 @@ export const classicArtGame: GameDefinition<
           return { ok: false, error: 'Card not in your hand' };
         }
       }
-      const isFinalTurn = player.hand.length <= 3;
-      if (isFinalTurn && action.bet) {
-        return { ok: false, error: 'No betting allowed on the final round of a season' };
-      }
-      if (player.hand.length === 3 && action.discardCardId) {
-        if (!player.hand.some((c) => c.id === action.discardCardId)) {
-          return { ok: false, error: 'Discard card not in your hand' };
-        }
-        if (action.cardIds.includes(action.discardCardId)) {
-          return { ok: false, error: 'Cannot both hang and discard the same card' };
-        }
-      }
       if (action.bet) {
-        if (player.tokensRemaining <= 0) {
-          return { ok: false, error: 'No prediction tokens left' };
+        const tokenCost = action.bet.useDoubleChip ? 2 : 1;
+        if (player.tokensRemaining < tokenCost) {
+          return {
+            ok: false,
+            error:
+              tokenCost === 2
+                ? 'Need at least 2 prediction tokens to Double Down'
+                : 'No prediction tokens left',
+          };
         }
-        if (action.bet.useDoubleChip && !(player.doubleChipAvailable ?? player.hasDoubleChip ?? false)) {
-          return { ok: false, error: 'Double chip already used this season' };
+        if (action.bet.useDoubleChip && (player.usedDoubleDownThisSeason ?? false)) {
+          return { ok: false, error: 'Double Down already used this season' };
         }
         if (!EXHIBITIONS.some((e) => e.id === action.bet!.exhibition)) {
           return { ok: false, error: 'Invalid exhibition' };
@@ -321,8 +485,10 @@ export const classicArtGame: GameDefinition<
   applyAction(state: ClassicArtState, playerId: string, action: ClassicArtAction, rng: SeededRNG) {
     if (action.type === 'SKIP_HIGH_RISK' || action.type === 'PLACE_HIGH_RISK') {
       const player = state.players.find((p) => p.id === playerId)!;
-      const multiplier: 2 | 3 = action.type === 'PLACE_HIGH_RISK' && action.useDoubleChip ? 3 : 2;
-      const bets =
+      const isDouble = action.type === 'PLACE_HIGH_RISK' && Boolean(action.useDoubleChip);
+      const tokenCost: 1 | 2 = isDouble ? 2 : 1;
+      const multiplier: 2 | 3 = isDouble ? 3 : 2;
+      const bets: PlacedBet[] =
         action.type === 'PLACE_HIGH_RISK'
           ? [
               ...state.bets,
@@ -331,28 +497,31 @@ export const classicArtGame: GameDefinition<
                 exhibition: action.exhibition,
                 slotId: action.slotId,
                 isHighRisk: true,
+                tokenCount: tokenCost,
                 multiplier,
               },
             ]
           : state.bets;
 
-      const players = state.players.map((p) =>
-        p.id === playerId
-          ? {
-              ...p,
-              hasResolvedHighRisk: true,
-              tokensRemaining:
-                action.type === 'PLACE_HIGH_RISK' ? p.tokensRemaining - 1 : p.tokensRemaining,
-              highRiskAvailable: action.type === 'PLACE_HIGH_RISK' ? false : p.highRiskAvailable,
-              doubleChipAvailable:
-                action.type === 'PLACE_HIGH_RISK' && action.useDoubleChip
-                  ? false
-                  : (p.doubleChipAvailable ?? p.hasDoubleChip ?? true),
-            }
-          : p,
-      );
+      const players = state.players.map((p) => {
+        if (p.id !== playerId) return p;
+        const nextTokens =
+          action.type === 'PLACE_HIGH_RISK' ? p.tokensRemaining - tokenCost : p.tokensRemaining;
+        const nextUsedDouble = (p.usedDoubleDownThisSeason ?? false) || isDouble;
+        return {
+          ...p,
+          hasResolvedHighRisk: true,
+          tokensRemaining: nextTokens,
+          highRiskAvailable: action.type === 'PLACE_HIGH_RISK' ? false : p.highRiskAvailable,
+          usedDoubleDownThisSeason: nextUsedDouble,
+          doubleChipAvailable: nextTokens >= 2 && !nextUsedDouble,
+        };
+      });
 
       const allDone = players.every((p) => p.hasResolvedHighRisk);
+      const nextTurn = allDone
+        ? state.starterIndex
+        : nextIndex(state.turnIndex, players.length);
       const exName =
         action.type === 'PLACE_HIGH_RISK'
           ? (EXHIBITIONS.find((e) => e.id === action.exhibition)?.name ?? action.exhibition)
@@ -377,24 +546,27 @@ export const classicArtGame: GameDefinition<
                 exhibition: action.exhibition,
                 slotId: action.slotId,
                 isHighRisk: true,
+                tokenCount: tokenCost,
                 multiplier,
               }
             : null,
       };
-      const recentMoves = [...(state.recentMoves ?? []), moveRecord].slice(-15);
+      const recentMoves = [...(state.recentMoves ?? []), moveRecord].slice(-18);
+
       return {
         state: {
           ...state,
           players,
           bets,
           phase: allDone ? 'SEASON_PLAY' : 'HIGH_RISK_BET',
+          turnIndex: nextTurn,
           moveSeq: nextSeq,
           recentMoves,
         },
         summary:
           action.type === 'PLACE_HIGH_RISK'
             ? multiplier === 3
-              ? `${player.name} placed a 3× Triple Bet on ${exName} [${slotLabel}]`
+              ? `${player.name} doubled down + High-Risk (3×) on ${exName} [${slotLabel}]`
               : `${player.name} placed a 2× High-Risk bet on ${exName} [${slotLabel}]`
             : `${player.name} skipped opening High-Risk bet`,
       };
@@ -406,6 +578,7 @@ export const classicArtGame: GameDefinition<
       return {
         state: setupSeason(
           state.players,
+          state.mode ?? 'official',
           nextSeason,
           state.totalSeasons,
           nextStarter,
@@ -417,38 +590,140 @@ export const classicArtGame: GameDefinition<
       };
     }
 
-    // PLAY_TURN
+    // FINAL_ROUND (simultaneous secret submission of 2 artworks + 1 facedown discard)
+    if (state.phase === 'FINAL_ROUND') {
+      const player = state.players.find((p) => p.id === playerId)!;
+      const discardId =
+        action.discardCardId ??
+        player.hand.find((c) => !action.cardIds.includes(c.id))?.id ??
+        '';
+      const playersWithSubmission = state.players.map((p) =>
+        p.id === playerId
+          ? { ...p, pendingFinalPlay: { cardIds: [...action.cardIds], discardCardId: discardId } }
+          : p,
+      );
+
+      const allSubmitted = playersWithSubmission.every((p) => Boolean(p.pendingFinalPlay));
+      if (!allSubmitted) {
+        return {
+          state: {
+            ...state,
+            players: playersWithSubmission,
+          },
+          summary: `${player.name} locked final artworks`,
+        };
+      }
+
+      // Reveal everyone's final 2 artworks simultaneously + remaining House cards (2 in 2p)
+      const nextGallery = cloneGallery(state.gallery);
+      const revealedAll: ClassicArtMoveRecord['cardsPlayed'] = [];
+      let discardedCount = 0;
+
+      const clearedPlayers = playersWithSubmission.map((p) => {
+        const sub = p.pendingFinalPlay!;
+        for (const cid of sub.cardIds) {
+          const card = p.hand.find((c) => c.id === cid);
+          if (card) {
+            nextGallery[card.exhibition].push(card);
+            revealedAll.push({
+              id: card.id,
+              exhibition: card.exhibition,
+              value: card.value,
+              title: card.title,
+            });
+          }
+        }
+        if (sub.discardCardId && p.hand.some((c) => c.id === sub.discardCardId)) {
+          discardedCount += 1;
+        }
+        return {
+          ...p,
+          hand: [],
+          pendingFinalPlay: null,
+        };
+      });
+
+      const houseRemaining = state.houseDeck ?? [];
+      const houseCardsPlayed: NonNullable<ClassicArtMoveRecord['houseCardsPlayed']> = [];
+      for (const hCard of houseRemaining) {
+        nextGallery[hCard.exhibition].push(hCard);
+        houseCardsPlayed.push({
+          id: hCard.id,
+          exhibition: hCard.exhibition,
+          value: hCard.value,
+          title: hCard.title,
+        });
+      }
+
+      const nextSeq = (state.moveSeq ?? 0) + 1;
+      const revealRecord: ClassicArtMoveRecord = {
+        id: nextSeq,
+        seasonNumber: state.seasonNumber,
+        playerId: player.id,
+        playerName: 'Table',
+        playerAvatar: '🏛️',
+        playerColor: '#d4b982',
+        kind: 'FINAL_REVEAL',
+        cardsPlayed: revealedAll,
+        ...(houseCardsPlayed.length > 0 ? { houseCardsPlayed } : {}),
+        betPlaced: null,
+        discardedHidden: discardedCount > 0,
+      };
+      const recentMoves = [...(state.recentMoves ?? []), revealRecord].slice(-18);
+
+      const preScored: ClassicArtState = {
+        ...state,
+        players: clearedPlayers,
+        gallery: nextGallery,
+        houseDeck: [],
+        hiddenRemovedCount: state.hiddenRemovedCount + discardedCount,
+        moveSeq: nextSeq,
+        recentMoves,
+      };
+      const scored = scoreSeason(preScored);
+      const houseNote = houseCardsPlayed.length > 0 ? ` (+${houseCardsPlayed.length} House cards)` : '';
+
+      return {
+        state: scored,
+        summary: `Final round revealed${houseNote} — Season ${state.seasonNumber} scored!`,
+        revealedHiddenInfo: true,
+      };
+    }
+
+    // SEASON_PLAY (regular clockwise turn)
     const pIdx = state.turnIndex;
     const player = state.players[pIdx]!;
-    const isFinalTurn = player.hand.length <= 3;
     const playedCards = action.cardIds.map((id) => player.hand.find((c) => c.id === id)!);
-    let discardedCard: ArtCard | null = null;
-    if (player.hand.length === 3) {
-      discardedCard =
-        (action.discardCardId
-          ? player.hand.find((c) => c.id === action.discardCardId)
-          : null) ??
-        player.hand.find((c) => !action.cardIds.includes(c.id)) ??
-        null;
-    }
-    const nextHand = discardedCard
-      ? []
-      : player.hand.filter((c) => !action.cardIds.includes(c.id));
+    const nextHand = player.hand.filter((c) => !action.cardIds.includes(c.id));
 
-    const nextGallery: Record<ExhibitionId, ArtCard[]> = {
-      portraits: [...state.gallery.portraits],
-      landscapes: [...state.gallery.landscapes],
-      still_life: [...state.gallery.still_life],
-      sculptures: [...state.gallery.sculptures],
-      mythology: [...state.gallery.mythology],
-    };
+    const nextGallery = cloneGallery(state.gallery);
     for (const c of playedCards) {
       nextGallery[c.exhibition].push(c);
     }
 
-    const betObj = !isFinalTurn ? action.bet : undefined;
-    const betMult: 1 | 2 = betObj?.useDoubleChip ? 2 : 1;
-    const nextBets = betObj
+    // Official 2-player variant: reveal 1 House card on every regular turn
+    const currentHouseDeck = state.houseDeck ?? [];
+    const houseCardsPlayed: NonNullable<ClassicArtMoveRecord['houseCardsPlayed']> = [];
+    let nextHouseDeck = currentHouseDeck;
+    if (currentHouseDeck.length > 0) {
+      const [topHouse, ...restHouse] = currentHouseDeck;
+      nextHouseDeck = restHouse;
+      if (topHouse) {
+        nextGallery[topHouse.exhibition].push(topHouse);
+        houseCardsPlayed.push({
+          id: topHouse.id,
+          exhibition: topHouse.exhibition,
+          value: topHouse.value,
+          title: topHouse.title,
+        });
+      }
+    }
+
+    const betObj = action.bet;
+    const isDouble = Boolean(betObj?.useDoubleChip);
+    const tokenCost: 1 | 2 = isDouble ? 2 : 1;
+    const betMult: 1 | 2 = isDouble ? 2 : 1;
+    const nextBets: PlacedBet[] = betObj
       ? [
           ...state.bets,
           {
@@ -456,24 +731,24 @@ export const classicArtGame: GameDefinition<
             exhibition: betObj.exhibition,
             slotId: betObj.slotId,
             isHighRisk: false,
+            tokenCount: tokenCost,
             multiplier: betMult,
           },
         ]
       : state.bets;
 
-    const players = state.players.map((p, i) =>
-      i === pIdx
-        ? {
-            ...p,
-            hand: nextHand,
-            tokensRemaining: betObj ? p.tokensRemaining - 1 : p.tokensRemaining,
-            doubleChipAvailable:
-              betObj?.useDoubleChip
-                ? false
-                : (p.doubleChipAvailable ?? p.hasDoubleChip ?? true),
-          }
-        : p,
-    );
+    const players = state.players.map((p, i) => {
+      if (i !== pIdx) return p;
+      const nextTokens = betObj ? p.tokensRemaining - tokenCost : p.tokensRemaining;
+      const nextUsedDouble = (p.usedDoubleDownThisSeason ?? false) || isDouble;
+      return {
+        ...p,
+        hand: nextHand,
+        tokensRemaining: nextTokens,
+        usedDoubleDownThisSeason: nextUsedDouble,
+        doubleChipAvailable: nextTokens >= 2 && !nextUsedDouble,
+      };
+    });
 
     const nextSeq = (state.moveSeq ?? 0) + 1;
     const moveRecord: ClassicArtMoveRecord = {
@@ -490,25 +765,28 @@ export const classicArtGame: GameDefinition<
         value: c.value,
         title: c.title,
       })),
+      ...(houseCardsPlayed.length > 0 ? { houseCardsPlayed } : {}),
       betPlaced: betObj
         ? {
             exhibition: betObj.exhibition,
             slotId: betObj.slotId,
             isHighRisk: false,
+            tokenCount: tokenCost,
             multiplier: betMult,
           }
         : null,
-      discardedHidden: Boolean(discardedCard),
     };
-    const recentMoves = [...(state.recentMoves ?? []), moveRecord].slice(-15);
+    const recentMoves = [...(state.recentMoves ?? []), moveRecord].slice(-18);
 
+    const allAtFinalThree = players.every((p) => p.hand.length <= 3);
     const updated: ClassicArtState = {
       ...state,
       players,
       gallery: nextGallery,
+      houseDeck: nextHouseDeck,
       bets: nextBets,
+      phase: allAtFinalThree ? 'FINAL_ROUND' : 'SEASON_PLAY',
       turnIndex: nextIndex(pIdx, players.length),
-      hiddenRemovedCount: state.hiddenRemovedCount + (discardedCard ? 1 : 0),
       moveSeq: nextSeq,
       recentMoves,
     };
@@ -519,33 +797,31 @@ export const classicArtGame: GameDefinition<
         return `${c.value > 0 ? '+1' : '−1'} ${name}`;
       })
       .join(', ');
+    const houseNote =
+      houseCardsPlayed.length > 0
+        ? ` (+ House: ${houseCardsPlayed
+            .map((c) => `${c.value > 0 ? '+1' : '−1'} ${EXHIBITIONS.find((e) => e.id === c.exhibition)?.name ?? c.exhibition}`)
+            .join(', ')})`
+        : '';
     const betExName = betObj
-      ? EXHIBITIONS.find((e) => e.id === betObj.exhibition)?.name ?? betObj.exhibition
+      ? (EXHIBITIONS.find((e) => e.id === betObj.exhibition)?.name ?? betObj.exhibition)
       : '';
     const betSlotLabel = betObj
-      ? BET_SLOTS.find((s) => s.id === betObj.slotId)?.label ?? betObj.slotId
+      ? (BET_SLOTS.find((s) => s.id === betObj.slotId)?.label ?? betObj.slotId)
       : '';
-    const discardNote = discardedCard ? ' (discarded 1 hidden)' : '';
     const betNote = betObj
-      ? ` & ${betMult === 2 ? '2× ' : ''}bet ${betExName} [${betSlotLabel}]`
+      ? ` & ${betMult === 2 ? '2× Double ' : ''}bet ${betExName} [${betSlotLabel}]`
       : '';
-
-    const allHandsEmpty = players.every((p) => p.hand.length === 0);
-    if (allHandsEmpty) {
-      return {
-        state: scoreSeason(updated),
-        summary: `${player.name} hung ${cardsSummary}${discardNote}${betNote} — Season ${state.seasonNumber} scored!`,
-        revealedHiddenInfo: true,
-      };
-    }
+    const finalNote = allAtFinalThree ? ' — Final simultaneous round!' : '';
 
     return {
       state: updated,
-      summary: `${player.name} hung ${cardsSummary}${discardNote}${betNote}`,
+      summary: `${player.name} hung ${cardsSummary}${houseNote}${betNote}${finalNote}`,
     };
   },
 
   maskState(state: ClassicArtState, viewerId: string | null): ClassicArtView {
+    const mode = state.mode ?? 'official';
     const gallerySummary = {} as ClassicArtView['gallery'];
     for (const ex of EXHIBITIONS) {
       const cards = state.gallery[ex.id];
@@ -555,26 +831,40 @@ export const classicArtGame: GameDefinition<
 
     const activeIds = classicArtGame.getActivePlayers(state);
     return {
-      players: state.players.map((p) => ({
-        id: p.id,
-        name: p.name,
-        avatar: p.avatar,
-        color: p.color,
-        handCount: p.hand.length,
-        hand: viewerId === p.id ? p.hand : null,
-        tokensRemaining: p.tokensRemaining,
-        highRiskAvailable: p.highRiskAvailable,
-        hasResolvedHighRisk: p.hasResolvedHighRisk,
-        hasDoubleChip: p.hasDoubleChip ?? true,
-        doubleChipAvailable: p.doubleChipAvailable ?? (p.hasDoubleChip ?? true),
-        prestige: p.prestige,
-        lastSeasonDelta: p.lastSeasonDelta,
-      })),
+      players: state.players.map((p) => {
+        const cat = getCategoryMap(p);
+        const ddAvail = canDoubleDown(p);
+        return {
+          id: p.id,
+          name: p.name,
+          avatar: p.avatar,
+          color: p.color,
+          handCount: p.hand.length,
+          hand: viewerId === p.id ? p.hand : null,
+          tokensRemaining: p.tokensRemaining,
+          highRiskAvailable: p.highRiskAvailable,
+          hasResolvedHighRisk: p.hasResolvedHighRisk,
+          hasDoubleChip: ddAvail,
+          doubleChipAvailable: ddAvail,
+          doubleDownAvailable: ddAvail,
+          hasSubmittedFinal: Boolean(p.pendingFinalPlay),
+          categoryPrestige: cat,
+          lastSeasonCategoryDeltas: p.lastSeasonCategoryDeltas ?? emptyCategoryMap(),
+          rawPrestige: p.rawPrestige ?? sumCategoryPrestige(cat, false),
+          prestige: p.prestige,
+          lastSeasonDelta: p.lastSeasonDelta,
+        };
+      }),
+      mode,
       seasonNumber: state.seasonNumber,
-      totalSeasons: state.totalSeasons,
+      totalSeasons: mode === 'quick' ? state.totalSeasons : null,
+      categoriesQualifiedCount: countQualifiedCategories(state.players),
+      houseDeckCount: state.houseDeck?.length ?? 0,
       turnIndex: state.turnIndex,
       currentPlayerId:
-        state.phase === 'SEASON_PLAY' ? state.players[state.turnIndex]!.id : null,
+        state.phase === 'SEASON_PLAY' || state.phase === 'HIGH_RISK_BET'
+          ? state.players[state.turnIndex]!.id
+          : null,
       activePlayerIds: activeIds,
       phase: state.phase,
       gallery: gallerySummary,
@@ -590,15 +880,28 @@ export const classicArtGame: GameDefinition<
   },
 
   getScores(state: ClassicArtState): GameScore[] {
+    const mode = state.mode ?? 'official';
     return rankScores(
-      state.players.map((p) => ({
-        playerId: p.id,
-        score: p.prestige,
-        tieBreaker: p.tokensRemaining,
-        breakdown: {
-          Prestige: p.prestige,
-        },
-      })),
+      state.players.map((p) => {
+        const cat = getCategoryMap(p);
+        const rawTotal = sumCategoryPrestige(cat, false);
+        const qualified = sumCategoryPrestige(cat, mode === 'official');
+        const breakdown: Record<string, number> =
+          mode === 'official'
+            ? {
+                'Qualified (5–10)': qualified,
+                'Unqualified (1–4)': rawTotal - qualified,
+              }
+            : {
+                Prestige: rawTotal,
+              };
+        return {
+          playerId: p.id,
+          score: p.prestige,
+          tieBreaker: rawTotal * 100 + p.tokensRemaining,
+          breakdown,
+        };
+      }),
     );
   },
 
@@ -611,52 +914,86 @@ export const classicArtGame: GameDefinition<
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
 
+    const myCat = getCategoryMap(player);
     const myBets = state.bets.filter((b) => b.playerId === playerId);
     const otherBets = state.bets.filter((b) => b.playerId !== playerId);
 
-    const slotDef = (slotId: (typeof BET_SLOTS)[number]['id']) =>
-      BET_SLOTS.find((s) => s.id === slotId)!;
+    const slotDef = (slotId: BetSlotId) => BET_SLOTS.find((s) => s.id === slotId)!;
 
-    const betMultiplier = (b: { isHighRisk: boolean; multiplier?: 1 | 2 | 3 }) =>
-      b.multiplier ?? (b.isHighRisk ? 3 : 1);
+    const betMultiplier = (b: PlacedBet) =>
+      b.multiplier ?? (b.isHighRisk ? ((b.tokenCount ?? 1) === 2 ? 3 : 2) : (b.tokenCount ?? 1));
 
-    const estimateProjectedNet = (ex: ExhibitionId, extraDelta: number, remainingCardsInHand: ArtCard[]): number => {
+    const slotThreshold = (slotId: BetSlotId): { isLow: boolean; value: number } => {
+      const isLow = slotId.startsWith('le');
+      return { isLow, value: Number(slotId.slice(2)) };
+    };
+
+    const estimateProjectedNet = (
+      ex: ExhibitionId,
+      extraDelta: number,
+      remainingCardsInHand: ArtCard[],
+    ): number => {
       const cur = netForCards(state.gallery[ex]).net;
       const myRemainingInEx = remainingCardsInHand.filter((c) => c.exhibition === ex);
       const myPos = myRemainingInEx.filter((c) => c.value > 0).length;
       const myNeg = myRemainingInEx.filter((c) => c.value < 0).length;
-      // Modest expected opponent drift: roughly proportional to remaining hand size
-      const oppDrift = remainingCardsInHand.length >= 6 ? 1 : remainingCardsInHand.length >= 3 ? 0.5 : 0;
+      const oppDrift =
+        remainingCardsInHand.length >= 7 ? 1.2 : remainingCardsInHand.length >= 4 ? 0.6 : 0;
       const projected = cur + extraDelta + Math.max(0, myPos - myNeg) * 0.5 + oppDrift;
-      return Math.max(0, Math.min(9, Math.round(projected)));
+      return Math.max(0, Math.min(10, Math.round(projected)));
+    };
+
+    const trackUrgency = (ex: ExhibitionId): number => {
+      const mine = myCat[ex];
+      if (mine >= 10) return 0.15;
+      const anyQualified = state.players.some((p) => (p.categoryPrestige?.[ex] ?? 0) >= 5);
+      // Huge priority on pushing an unqualified track (or our own 1-4 track) past 5!
+      if (!anyQualified) return 1.65;
+      if (mine >= 1 && mine < 5) return 1.45;
+      return 1.0;
     };
 
     if (state.phase === 'HIGH_RISK_BET') {
       if (player.tokensRemaining > 0) {
-        // Only place a 3x opening bet on an exhibition we strongly control in hand
         let bestChoice: {
           exhibition: ExhibitionId;
-          slotId: (typeof BET_SLOTS)[number]['id'];
+          slotId: BetSlotId;
           confidence: number;
+          useDouble: boolean;
         } | null = null;
 
         for (const ex of EXHIBITIONS) {
+          if (myCat[ex.id] >= 10) continue;
           const inHand = player.hand.filter((c) => c.exhibition === ex.id);
           const pos = inHand.filter((c) => c.value > 0).length;
           const neg = inHand.filter((c) => c.value < 0).length;
-          const control = inHand.length * 1.5 + Math.abs(pos - neg) * 1.2;
+          const urgency = trackUrgency(ex.id);
+          const control = (inHand.length * 1.4 + Math.abs(pos - neg) * 1.1) * urgency;
           if (inHand.length < 3 && Math.abs(pos - neg) < 3) continue;
 
           const proj = estimateProjectedNet(ex.id, 0, player.hand);
-          const openMatch = BET_SLOTS.find(
+          // Pick the safest open slot matching proj (prefer higher payout if strongly controlled)
+          const matchingOpen = BET_SLOTS.filter(
             (s) =>
               s.matches(proj) &&
               !state.bets.some((b) => b.exhibition === ex.id && b.slotId === s.id),
-          );
-          if (!openMatch) continue;
-          const conf = control + openMatch.points * 0.3;
+          ).sort((a, b) => b.points - a.points);
+          const chosenSlot = matchingOpen[0];
+          if (!chosenSlot) continue;
+
+          const conf = control + chosenSlot.points * 0.45;
+          const useDouble =
+            canDoubleDown(player) &&
+            chosenSlot.points >= 2 &&
+            conf >= 8.2 &&
+            difficulty !== 'chill';
           if (!bestChoice || conf > bestChoice.confidence) {
-            bestChoice = { exhibition: ex.id, slotId: openMatch.id, confidence: conf };
+            bestChoice = {
+              exhibition: ex.id,
+              slotId: chosenSlot.id,
+              confidence: conf,
+              useDouble,
+            };
           }
         }
 
@@ -665,6 +1002,7 @@ export const classicArtGame: GameDefinition<
             type: 'PLACE_HIGH_RISK',
             exhibition: bestChoice.exhibition,
             slotId: bestChoice.slotId,
+            ...(bestChoice.useDouble ? { useDoubleChip: true } : {}),
           };
         }
       }
@@ -675,10 +1013,10 @@ export const classicArtGame: GameDefinition<
       return { type: 'NEXT_SEASON' };
     }
 
-    if (state.phase === 'SEASON_PLAY') {
+    if (state.phase === 'SEASON_PLAY' || state.phase === 'FINAL_ROUND') {
       const hand = player.hand;
       const playCount = Math.min(2, hand.length);
-      const isFinalTurn = hand.length <= 3;
+      const isFinalTurn = state.phase === 'FINAL_ROUND';
 
       type TurnCand = {
         cardIds: string[];
@@ -695,7 +1033,6 @@ export const classicArtGame: GameDefinition<
 
         let score = 0;
 
-        // Protect our own active bets heavily
         for (const b of myBets) {
           const def = slotDef(b.slotId);
           const mult = betMultiplier(b);
@@ -713,10 +1050,10 @@ export const classicArtGame: GameDefinition<
           } else if (wasMatch && !nextMatch) {
             score -= 30 * mult;
           } else {
-            // Distance reduction toward target slot center
-            const targetCenter =
-              b.slotId === 'le2' ? 1.5 : b.slotId === 'ge8' ? 8.5 : Number(b.slotId.slice(2));
-            score += (Math.abs(curNet - targetCenter) - Math.abs(nextNet - targetCenter)) * 6 * mult;
+            const { isLow, value } = slotThreshold(b.slotId);
+            const curDist = isLow ? Math.max(0, curNet - value) : Math.max(0, value - curNet);
+            const nextDist = isLow ? Math.max(0, nextNet - value) : Math.max(0, value - nextNet);
+            score += (curDist - nextDist) * 7 * mult;
           }
         }
 
@@ -735,7 +1072,6 @@ export const classicArtGame: GameDefinition<
           }
         }
 
-        // Preserve flexibility in exhibitions we bet on until late turns
         if (!isFinalTurn) {
           for (const c of remaining) {
             if (myBets.some((b) => b.exhibition === c.exhibition)) {
@@ -784,50 +1120,54 @@ export const classicArtGame: GameDefinition<
         (c) => !chosen.cardIds.includes(c.id) && c.id !== chosen.discardCardId,
       );
 
-      // Select best confident open bet (if allowed)
       let bet:
-        | { exhibition: ExhibitionId; slotId: (typeof BET_SLOTS)[number]['id']; useDoubleChip?: boolean }
+        | { exhibition: ExhibitionId; slotId: BetSlotId; useDoubleChip?: boolean }
         | undefined;
       if (!isFinalTurn && player.tokensRemaining > 0) {
         let bestBet: {
           exhibition: ExhibitionId;
-          slotId: (typeof BET_SLOTS)[number]['id'];
+          slotId: BetSlotId;
           score: number;
-          confident: boolean;
+          useDouble: boolean;
         } | null = null;
 
         for (const ex of EXHIBITIONS) {
+          if (myCat[ex.id] >= 10) continue;
           const delta = playedCards
             .filter((c) => c.exhibition === ex.id)
             .reduce((s, c) => s + c.value, 0);
-          const proj = estimateProjectedNet(ex.id, delta, remainingCards);
-          const alreadyMyBet = myBets.some((b) => b.exhibition === ex.id);
-          const matchSlot = BET_SLOTS.find(
-            (s) =>
-              s.matches(proj) &&
-              !state.bets.some((b) => b.exhibition === ex.id && b.slotId === s.id),
-          );
-          if (!matchSlot) continue;
-          const handControl = remainingCards.filter((c) => c.exhibition === ex.id).length;
-          const confident = handControl >= 1 || hand.length <= 5 || delta !== 0;
-          const betScore =
-            matchSlot.points + (delta !== 0 ? 1.8 : 0) + handControl * 1.1 - (alreadyMyBet ? 2 : 0);
-          if (!bestBet || betScore > bestBet.score) {
-            bestBet = { exhibition: ex.id, slotId: matchSlot.id, score: betScore, confident };
+          const projNet = estimateProjectedNet(ex.id, delta, remainingCards);
+          const remInEx = remainingCards.filter((c) => c.exhibition === ex.id).length;
+          const urgency = trackUrgency(ex.id);
+
+          for (const sl of BET_SLOTS) {
+            if (state.bets.some((b) => b.exhibition === ex.id && b.slotId === sl.id)) continue;
+            if (!sl.matches(projNet)) continue;
+            const { isLow, value } = slotThreshold(sl.id);
+            const safetyMargin = isLow ? value - projNet : projNet - value;
+            const ev = (sl.points * 2.1 + safetyMargin * 1.1 + remInEx * 0.9) * urgency;
+            const useDouble =
+              canDoubleDown(player) &&
+              sl.points >= 2 &&
+              safetyMargin >= 0 &&
+              remainingCards.length <= 7 &&
+              difficulty !== 'chill';
+            if (!bestBet || ev > bestBet.score) {
+              bestBet = { exhibition: ex.id, slotId: sl.id, score: ev, useDouble };
+            }
           }
         }
 
-        if (bestBet && (bestBet.confident || player.tokensRemaining >= 2)) {
-          const useDouble =
-            (player.doubleChipAvailable ?? false) &&
-            hand.length <= 5 &&
-            bestBet.score >= 5 &&
-            !(difficulty === 'chill' && rng.next() < 0.5);
-          bet = {
-            exhibition: bestBet.exhibition,
-            slotId: bestBet.slotId,
-            ...(useDouble ? { useDoubleChip: true } : {}),
-          };
+        const betThreshold =
+          player.tokensRemaining <= 2 && remainingCards.length <= 5 ? 1.5 : 3.2;
+        if (bestBet && bestBet.score >= betThreshold) {
+          if (!(difficulty === 'chill' && rng.next() < 0.25)) {
+            bet = {
+              exhibition: bestBet.exhibition,
+              slotId: bestBet.slotId,
+              ...(bestBet.useDouble ? { useDoubleChip: true } : {}),
+            };
+          }
         }
       }
 
