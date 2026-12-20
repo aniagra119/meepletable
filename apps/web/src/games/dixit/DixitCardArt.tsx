@@ -40,7 +40,7 @@ export function DixitCardArt({
   const [flipped, setFlipped] = useState(false);
 
   const artSrc = /^dix-\d+$/.test(card.id)
-    ? `/art/dixit/cards/${card.id}.webp?v=2`
+    ? `/art/dixit/cards-v2/${card.id}.webp`
     : `/art/dixit/motif-${card.motif}.webp`;
 
   const ringClass = storytellerHalo

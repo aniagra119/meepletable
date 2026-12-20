@@ -578,14 +578,14 @@ export function DixitBoard({
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex flex-col sm:flex-row gap-2 min-w-0">
                 <input
                   type="text"
                   maxLength={120}
                   placeholder="Write a poetic clue, song lyric, or riddle (1–120 chars)…"
                   value={clueInput}
                   onChange={(e) => setClueInput(e.target.value)}
-                  className="flex-1 h-11 rounded-xl bg-[#0b0c0f] border border-white/[0.12] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
+                  className="flex-1 min-w-0 h-11 rounded-xl bg-[#0b0c0f] border border-white/[0.12] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
                 />
                 <button
                   type="button"
