@@ -50,6 +50,16 @@ function playFullGame(playerCount: number, targetScore: number, seed: number) {
 }
 
 describe('Dixit rules & invariants', () => {
+  it('has 84 unique cards with real visual tags and 3 custom poetic clues each', () => {
+    expect(DIXIT_DECK).toHaveLength(84);
+    expect(new Set(DIXIT_DECK.map((c) => c.id)).size).toBe(84);
+    expect(new Set(DIXIT_DECK.map((c) => c.title)).size).toBe(84);
+    for (const card of DIXIT_DECK) {
+      expect(card.tags?.length ?? 0, `${card.id} tags`).toBeGreaterThanOrEqual(5);
+      expect(card.clues?.length ?? 0, `${card.id} clues`).toBe(3);
+    }
+  });
+
   it('uses 84 cards, 7-card/2-decoy 3p rules, hides VOTE owners, and rejects self-votes', () => {
     expect(DIXIT_DECK).toHaveLength(84);
 

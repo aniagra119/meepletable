@@ -22,6 +22,8 @@ export interface DixitCard {
   palette: [string, string, string];
   accent: string;
   seed: number;
+  tags?: readonly string[];
+  clues?: readonly string[];
 }
 
 export interface DixitPoolEntry {

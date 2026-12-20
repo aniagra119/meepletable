@@ -153,7 +153,7 @@ const GAME_COVER_ART: Record<string, CoverArtMeta> = {
   },
   dixit: {
     bg: '/art/dixit/table-dixit.webp',
-    cards: ['/art/dixit/cards/dix-2.webp', '/art/dixit/cards/dix-38.webp', '/art/dixit/cards/dix-46.webp'],
+    cards: ['/art/dixit/cards/dix-1.webp?v=2', '/art/dixit/cards/dix-2.webp?v=2', '/art/dixit/cards/dix-4.webp?v=2'],
     wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
 };

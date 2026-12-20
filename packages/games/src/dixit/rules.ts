@@ -502,10 +502,16 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
         .filter((w) => w.length >= 3);
 
     const scoreDixitAffinity = (
-      card: { motif: DixitMotif; sky: string; title: string },
+      card: {
+        motif: DixitMotif;
+        sky: string;
+        title: string;
+        tags?: readonly string[];
+        clues?: readonly string[];
+      },
       clue: string,
     ): number => {
-      const bank = POETIC_CLUES[card.motif];
+      const bank = card.clues?.length ? card.clues : POETIC_CLUES[card.motif];
       const clueTokens = new Set(tokenize(clue));
       if (clueTokens.size === 0) return 0;
 
@@ -515,10 +521,18 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
         if (clueTokens.has(mt)) score += 18;
       }
 
-      // Overlap with motif's poetic descriptions
+      // Direct visual & emotional tag overlap (matches the actual painted illustration)
+      if (card.tags?.length) {
+        const tagSet = new Set(card.tags.flatMap((t) => tokenize(t)));
+        for (const tok of clueTokens) {
+          if (tagSet.has(tok)) score += 14;
+        }
+      }
+
+      // Overlap with card's poetic clue descriptions (or motif fallback)
       const bankTokens = new Set(bank.flatMap((b) => tokenize(b)));
       for (const tok of clueTokens) {
-        if (bankTokens.has(tok)) score += 10;
+        if (bankTokens.has(tok)) score += 8;
       }
 
       // Sky mood affinity
@@ -537,7 +551,7 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
 
     if (state.phase === 'STORYTELLER_CLUE') {
       const card = rng.pick(player.hand);
-      const bank = POETIC_CLUES[card.motif];
+      const bank = card.clues?.length ? card.clues : POETIC_CLUES[card.motif];
       return {
         type: 'SUBMIT_STORYTELLER_CLUE',
         cardId: card.id,
