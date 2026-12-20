@@ -12,6 +12,7 @@ services:
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL}
       - CDN_ORIGIN=${CDN_ORIGIN:-}
       - MATCH_ARCHIVE_TABLE=${MATCH_ARCHIVE_TABLE:-}
+      - ADMIN_ACTIVITY_KEY=${ADMIN_ACTIVITY_KEY:-}
       - AWS_REGION=${AWS_REGION:-ap-south-1}
       - AWS_SHARED_CREDENTIALS_FILE=/root/.aws/credentials
     volumes:

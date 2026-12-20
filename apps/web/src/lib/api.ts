@@ -69,9 +69,11 @@ export function clearStoredSession(): void {
 }
 
 async function request<T>(path: string, opts: RequestInit = {}, token?: string): Promise<T> {
+  const extraHeaders = (opts.headers as Record<string, string> | undefined) ?? {};
   const headers: Record<string, string> = {
     ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extraHeaders,
   };
   const res = await fetch(path, { ...opts, headers });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -244,5 +246,8 @@ export const api = {
     qs.set('limit', String(limit));
     return request<{ matches: ArchivedMatch[] }>(`/api/matches/recent?${qs.toString()}`);
   },
-  getActivity: () => request<ActivitySnapshot>('/api/activity'),
+  getActivity: (adminKey: string) =>
+    request<ActivitySnapshot>('/api/activity', {
+      headers: { 'x-admin-key': adminKey },
+    }),
 };

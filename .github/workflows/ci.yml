@@ -183,6 +183,8 @@ jobs:
           echo "SHORT_SHA=${SHORT}" >> "$GITHUB_ENV"
 
       - name: Deploy slim backend container & Caddy edge via SSM Hybrid (zero inbound SSH)
+        env:
+          ADMIN_ACTIVITY_KEY: ${{ secrets.ADMIN_ACTIVITY_KEY }}
         run: |
           cat > /tmp/ssm-deploy.sh <<'SCRIPT'
           set -euo pipefail
@@ -203,8 +205,9 @@ jobs:
           PUBLIC_BASE_URL=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/public_base_url --query Parameter.Value --output text)
           CDN_ORIGIN=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/cdn_url --query Parameter.Value --output text)
           MATCH_ARCHIVE_TABLE=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/match_archive_table --query Parameter.Value --output text)
-          printf 'DOMAIN=%s\nPUBLIC_BASE_URL=%s\nCDN_ORIGIN=%s\nMATCH_ARCHIVE_TABLE=%s\nAWS_REGION=%s\n' \
-            "$DOMAIN" "$PUBLIC_BASE_URL" "$CDN_ORIGIN" "$MATCH_ARCHIVE_TABLE" "__AWS_REGION__" > /opt/meepletable/app/deploy/.env
+          printf 'DOMAIN=%s\nPUBLIC_BASE_URL=%s\nCDN_ORIGIN=%s\nMATCH_ARCHIVE_TABLE=%s\nAWS_REGION=%s\nADMIN_ACTIVITY_KEY=%s\n' \
+            "$DOMAIN" "$PUBLIC_BASE_URL" "$CDN_ORIGIN" "$MATCH_ARCHIVE_TABLE" "__AWS_REGION__" "__ADMIN_ACTIVITY_KEY__" > /opt/meepletable/app/deploy/.env
+          chmod 600 /opt/meepletable/app/deploy/.env
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml up -d --build
           # Reload Caddy cleanly in case only Caddyfile changed
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
@@ -233,6 +236,7 @@ jobs:
               '__BACKUP_BUCKET__': os.environ['BACKUP_BUCKET'],
               '__RELEASE_KEY__': os.environ['RELEASE_KEY'],
               '__AWS_REGION__': os.environ['AWS_REGION'],
+              '__ADMIN_ACTIVITY_KEY__': os.environ.get('ADMIN_ACTIVITY_KEY', ''),
           }.items():
               script = script.replace(k, v)
           # AWS-RunShellScript executes via /bin/sh (dash on Ubuntu), so run explicitly with bash

@@ -13,6 +13,7 @@ import {
 import { api, type ActivitySnapshot } from '../lib/api';
 
 interface ActivityViewProps {
+  adminKey: string;
   onGoHome: () => void;
   onOpenMatch: (matchId: string) => void;
 }
@@ -29,7 +30,7 @@ function formatRelative(ts: number): string {
   return new Date(ts).toLocaleDateString();
 }
 
-export function ActivityView({ onGoHome, onOpenMatch }: ActivityViewProps) {
+export function ActivityView({ adminKey, onGoHome, onOpenMatch }: ActivityViewProps) {
   const [data, setData] = useState<ActivitySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,15 +43,20 @@ export function ActivityView({ onGoHome, onOpenMatch }: ActivityViewProps) {
     else setLoading(true);
     setError(null);
     try {
-      const snap = await api.getActivity();
+      const snap = await api.getActivity(adminKey);
       setData(snap);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load activity.');
+      const msg = err instanceof Error ? err.message : 'Failed to load activity.';
+      if (/not found|404|unauthorized|401|403/i.test(msg)) {
+        onGoHome();
+        return;
+      }
+      setError(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [adminKey, onGoHome]);
 
   useEffect(() => {
     void load(false);
@@ -129,7 +135,7 @@ export function ActivityView({ onGoHome, onOpenMatch }: ActivityViewProps) {
               <div className="rounded-2xl bg-[#141519]/92 border border-white/[0.08] p-3 sm:p-4">
                 <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                   <Radio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">Online Now</span>
+                  <span className="truncate">Online</span>
                 </div>
                 <div className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-zinc-100 tabular-nums">
                   {data.online.connectedSockets}

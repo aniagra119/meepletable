@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { BotDifficulty, GameRegistry, GuestProfile, RoomMode } from '@meepletable/engine';
 import { AppError, UnauthorizedError } from '../errors.js';
@@ -29,6 +30,13 @@ function handleRouteError(reply: FastifyReply, err: unknown, fallbackMessage: st
   });
 }
 
+function isValidAdminKey(provided: string | undefined, expected: string): boolean {
+  if (!expected || !provided) return false;
+  const providedHash = createHash('sha256').update(provided).digest();
+  const expectedHash = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(providedHash, expectedHash);
+}
+
 export function registerApiRoutes(
   app: FastifyInstance,
   deps: {
@@ -38,6 +46,7 @@ export function registerApiRoutes(
     rooms: RoomManager;
     wsHub: WsHub;
     matches?: MatchArchiveService;
+    adminActivityKey?: string;
   },
 ): void {
   const startedAt = Date.now();
@@ -87,7 +96,14 @@ export function registerApiRoutes(
     },
   );
 
-  app.get('/api/activity', async () => {
+  app.get('/api/activity', async (req, reply) => {
+    const expectedKey = (deps.adminActivityKey ?? '').trim();
+    const rawHeader = req.headers['x-admin-key'];
+    const providedKey = typeof rawHeader === 'string' ? rawHeader.trim() : undefined;
+    if (!isValidAdminKey(providedKey, expectedKey)) {
+      return reply.code(404).send({ error: 'Not found' });
+    }
+
     const ws = deps.wsHub.getMetrics();
     const allGames = deps.registry.listMeta();
     const allGameIds = allGames.map((g) => g.id);

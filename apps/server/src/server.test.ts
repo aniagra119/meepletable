@@ -1596,10 +1596,16 @@ describe('MeepleTable Server Integration', () => {
     expect(orders.size).toBeGreaterThan(1);
   });
 
-  it('serves public club activity without leaking tokens, recovery PINs, or room codes', async () => {
+  it('restricts /api/activity to secret admin key and never leaks tokens, recovery PINs, or room codes', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'meepletable-activity-'));
     const dbPath = join(dir, 'activity.sqlite');
-    const ctx = await createServer({ dbPath, botDelayMs: 0, rateLimit: false });
+    const adminKey = 'secret-club-key';
+    const ctx = await createServer({
+      dbPath,
+      botDelayMs: 0,
+      rateLimit: false,
+      adminActivityKey: adminKey,
+    });
     cleanups.push(async () => {
       await ctx.close();
       rmSync(dir, { recursive: true, force: true });
@@ -1609,6 +1615,25 @@ describe('MeepleTable Server Integration', () => {
     const addr = ctx.app.server.address();
     if (!addr || typeof addr === 'string') throw new Error('Expected TCP address');
     const base = `http://127.0.0.1:${addr.port}`;
+
+    // Fail closed with 404 when missing or invalid key
+    expect((await fetch(`${base}/api/activity`)).status).toBe(404);
+    expect(
+      (await fetch(`${base}/api/activity`, { headers: { 'x-admin-key': 'wrong' } })).status,
+    ).toBe(404);
+
+    // Fail closed when no admin key is configured
+    const unconfigured = await createServer({
+      dbPath: join(dir, 'no-key.sqlite'),
+      botDelayMs: 0,
+      rateLimit: false,
+      adminActivityKey: '',
+    });
+    cleanups.push(async () => unconfigured.close());
+    await unconfigured.app.listen({ port: 0, host: '127.0.0.1' });
+    const uncfgAddr = unconfigured.app.server.address();
+    if (!uncfgAddr || typeof uncfgAddr === 'string') throw new Error('Expected TCP address');
+    expect((await fetch(`http://127.0.0.1:${uncfgAddr.port}/api/activity`)).status).toBe(404);
 
     const createGuest = async (name: string) => {
       const r = await fetch(`${base}/api/guest`, {
@@ -1651,7 +1676,9 @@ describe('MeepleTable Server Integration', () => {
       sessionStandings: [],
     });
 
-    const actRes = await fetch(`${base}/api/activity`);
+    const actRes = await fetch(`${base}/api/activity`, {
+      headers: { 'x-admin-key': adminKey },
+    });
     expect(actRes.status).toBe(200);
     const bodyText = await actRes.text();
     expect(bodyText).not.toContain(g1.profile.recoveryCode);

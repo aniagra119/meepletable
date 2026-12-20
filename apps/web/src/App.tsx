@@ -25,8 +25,14 @@ function parseMatchFromPath(): string | null {
   return m ? m[1]! : null;
 }
 
-function isActivityRoute(): boolean {
-  return window.location.pathname === '/activity';
+function parseActivityKeyFromLocation(): string | null {
+  if (window.location.pathname !== '/activity') return null;
+  const key = window.location.hash.replace(/^#/, '').trim();
+  if (!key) {
+    window.history.replaceState({}, '', '/');
+    return null;
+  }
+  return key;
 }
 
 export function App() {
@@ -35,7 +41,7 @@ export function App() {
   const [tables, setTables] = useState<ActiveTableItem[]>([]);
   const [activeCode, setActiveCode] = useState<string | null>(() => parseRoomFromPath());
   const [activeMatchId, setActiveMatchId] = useState<string | null>(() => parseMatchFromPath());
-  const [showActivity, setShowActivity] = useState<boolean>(() => isActivityRoute());
+  const [activityKey, setActivityKey] = useState<string | null>(() => parseActivityKeyFromLocation());
   const [roomLoadError, setRoomLoadError] = useState<string | null>(null);
   const [shelfNotice, setShelfNotice] = useState<string | null>(null);
 
@@ -60,46 +66,39 @@ export function App() {
 
   // Sync browser back/forward navigation
   useEffect(() => {
-    const onPop = () => {
+    const syncLocation = () => {
       setActiveCode(parseRoomFromPath());
       setActiveMatchId(parseMatchFromPath());
-      setShowActivity(isActivityRoute());
+      setActivityKey(parseActivityKeyFromLocation());
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('popstate', syncLocation);
+    window.addEventListener('hashchange', syncLocation);
+    return () => {
+      window.removeEventListener('popstate', syncLocation);
+      window.removeEventListener('hashchange', syncLocation);
+    };
   }, []);
 
   const navigateToRoom = useCallback((code: string | null) => {
     setActiveCode(code);
     setActiveMatchId(null);
-    setShowActivity(false);
+    setActivityKey(null);
     setRoom(null);
     setRoomLoadError(null);
     const nextUrl = code ? `/room/${code}` : '/';
-    if (window.location.pathname !== nextUrl) {
+    if (window.location.pathname !== nextUrl || window.location.hash) {
       window.history.pushState({}, '', nextUrl);
-    }
-  }, [setRoom]);
-
-  const navigateToActivity = useCallback(() => {
-    setActiveCode(null);
-    setActiveMatchId(null);
-    setShowActivity(true);
-    setRoom(null);
-    setRoomLoadError(null);
-    if (window.location.pathname !== '/activity') {
-      window.history.pushState({}, '', '/activity');
     }
   }, [setRoom]);
 
   const navigateToMatch = useCallback((matchId: string) => {
     setActiveCode(null);
-    setShowActivity(false);
+    setActivityKey(null);
     setActiveMatchId(matchId);
     setRoom(null);
     setRoomLoadError(null);
     const nextUrl = `/match/${matchId}`;
-    if (window.location.pathname !== nextUrl) {
+    if (window.location.pathname !== nextUrl || window.location.hash) {
       window.history.pushState({}, '', nextUrl);
     }
   }, [setRoom]);
@@ -180,9 +179,10 @@ export function App() {
     );
   }
 
-  if (showActivity) {
+  if (activityKey) {
     return (
       <ActivityView
+        adminKey={activityKey}
         onGoHome={() => {
           navigateToRoom(null);
           refreshTables();
@@ -293,7 +293,6 @@ export function App() {
       notice={shelfNotice}
       onDismissNotice={() => setShelfNotice(null)}
       onOpenRoom={(code) => navigateToRoom(code)}
-      onOpenActivity={navigateToActivity}
       onRefreshTables={refreshTables}
       onSignOut={() => {
         clearStoredSession();

@@ -25,6 +25,7 @@ export interface ServerConfig {
   cleanupIntervalMs?: number;
   wsHeartbeatMs?: number;
   pruneOptions?: PruneOptions;
+  adminActivityKey?: string;
 }
 
 export interface ServerContext {
@@ -184,7 +185,12 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     return reply.code(status).send({ error: message });
   });
 
-  registerApiRoutes(app, { registry, repo, identity, rooms, wsHub, matches });
+  const adminActivityKey = (
+    config.adminActivityKey ??
+    process.env.ADMIN_ACTIVITY_KEY ??
+    ''
+  ).trim();
+  registerApiRoutes(app, { registry, repo, identity, rooms, wsHub, matches, adminActivityKey });
 
   // Serve compiled web PWA if present
   const here = dirname(fileURLToPath(import.meta.url));
