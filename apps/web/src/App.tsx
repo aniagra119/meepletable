@@ -13,6 +13,7 @@ import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { GameShell } from './components/GameShell';
 import { MatchArchiveView } from './components/MatchArchiveView';
+import { ActivityView } from './components/ActivityView';
 
 function parseRoomFromPath(): string | null {
   const m = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)/);
@@ -24,12 +25,17 @@ function parseMatchFromPath(): string | null {
   return m ? m[1]! : null;
 }
 
+function isActivityRoute(): boolean {
+  return window.location.pathname === '/activity';
+}
+
 export function App() {
   const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
   const [games, setGames] = useState<GameMeta[]>([]);
   const [tables, setTables] = useState<ActiveTableItem[]>([]);
   const [activeCode, setActiveCode] = useState<string | null>(() => parseRoomFromPath());
   const [activeMatchId, setActiveMatchId] = useState<string | null>(() => parseMatchFromPath());
+  const [showActivity, setShowActivity] = useState<boolean>(() => isActivityRoute());
   const [roomLoadError, setRoomLoadError] = useState<string | null>(null);
   const [shelfNotice, setShelfNotice] = useState<string | null>(null);
 
@@ -57,6 +63,7 @@ export function App() {
     const onPop = () => {
       setActiveCode(parseRoomFromPath());
       setActiveMatchId(parseMatchFromPath());
+      setShowActivity(isActivityRoute());
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -65,9 +72,33 @@ export function App() {
   const navigateToRoom = useCallback((code: string | null) => {
     setActiveCode(code);
     setActiveMatchId(null);
+    setShowActivity(false);
     setRoom(null);
     setRoomLoadError(null);
     const nextUrl = code ? `/room/${code}` : '/';
+    if (window.location.pathname !== nextUrl) {
+      window.history.pushState({}, '', nextUrl);
+    }
+  }, [setRoom]);
+
+  const navigateToActivity = useCallback(() => {
+    setActiveCode(null);
+    setActiveMatchId(null);
+    setShowActivity(true);
+    setRoom(null);
+    setRoomLoadError(null);
+    if (window.location.pathname !== '/activity') {
+      window.history.pushState({}, '', '/activity');
+    }
+  }, [setRoom]);
+
+  const navigateToMatch = useCallback((matchId: string) => {
+    setActiveCode(null);
+    setShowActivity(false);
+    setActiveMatchId(matchId);
+    setRoom(null);
+    setRoomLoadError(null);
+    const nextUrl = `/match/${matchId}`;
     if (window.location.pathname !== nextUrl) {
       window.history.pushState({}, '', nextUrl);
     }
@@ -145,6 +176,18 @@ export function App() {
           navigateToRoom(null);
           refreshTables();
         }}
+      />
+    );
+  }
+
+  if (showActivity) {
+    return (
+      <ActivityView
+        onGoHome={() => {
+          navigateToRoom(null);
+          refreshTables();
+        }}
+        onOpenMatch={(matchId) => navigateToMatch(matchId)}
       />
     );
   }
@@ -250,6 +293,7 @@ export function App() {
       notice={shelfNotice}
       onDismissNotice={() => setShelfNotice(null)}
       onOpenRoom={(code) => navigateToRoom(code)}
+      onOpenActivity={navigateToActivity}
       onRefreshTables={refreshTables}
       onSignOut={() => {
         clearStoredSession();

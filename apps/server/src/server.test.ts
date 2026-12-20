@@ -1595,4 +1595,90 @@ describe('MeepleTable Server Integration', () => {
     }
     expect(orders.size).toBeGreaterThan(1);
   });
+
+  it('serves public club activity without leaking tokens, recovery PINs, or room codes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-activity-'));
+    const dbPath = join(dir, 'activity.sqlite');
+    const ctx = await createServer({ dbPath, botDelayMs: 0, rateLimit: false });
+    cleanups.push(async () => {
+      await ctx.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected TCP address');
+    const base = `http://127.0.0.1:${addr.port}`;
+
+    const createGuest = async (name: string) => {
+      const r = await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, avatar: '🦊', color: '#f59e0b' }),
+      });
+      return (await r.json()) as { token: string; profile: { id: string; recoveryCode: string } };
+    };
+
+    const g1 = await createGuest('ActivityAlice');
+    const g2 = await createGuest('ActivityBob');
+    const roomRes = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'dixit' }),
+      })
+    ).json()) as { room: { code: string } };
+    await fetch(`${base}/api/rooms/${roomRes.room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+
+    await ctx.matches.save({
+      matchId: `${roomRes.room.code}-1`,
+      roomCode: roomRes.room.code,
+      gameId: 'dixit',
+      gameName: 'Dixit',
+      finishedAt: Date.now(),
+      winnerName: 'ActivityAlice',
+      players: [
+        { id: g1.profile.id, name: 'ActivityAlice', avatar: '🦊', color: '#f59e0b', isBot: false },
+        { id: g2.profile.id, name: 'ActivityBob', avatar: '🦉', color: '#3b82f6', isBot: false },
+      ],
+      scores: [
+        { playerId: g1.profile.id, score: 31, rank: 1 },
+        { playerId: g2.profile.id, score: 22, rank: 2 },
+      ],
+      sessionStandings: [],
+    });
+
+    const actRes = await fetch(`${base}/api/activity`);
+    expect(actRes.status).toBe(200);
+    const bodyText = await actRes.text();
+    expect(bodyText).not.toContain(g1.profile.recoveryCode);
+    expect(bodyText).not.toContain(g2.profile.recoveryCode);
+    expect(bodyText).not.toContain('tokenHash');
+
+    const act = JSON.parse(bodyText) as {
+      online: { activeRooms: number; connectedSockets: number };
+      totalPlayers: number;
+      totalArchivedMatches: number;
+      activeTables: Array<{ gameName: string; code?: string; humanPlayers: Array<{ name: string }> }>;
+      recentPlayers: Array<{ id: string; name: string; matchesCompleted: number; wins: number; gamesPlayed: string[] }>;
+      recentMatches: Array<{ matchId: string }>;
+    };
+
+    expect(act.totalPlayers).toBeGreaterThanOrEqual(2);
+    expect(act.totalArchivedMatches).toBeGreaterThanOrEqual(1);
+    expect(act.activeTables.every((t) => !('code' in t))).toBe(true);
+    const alice = act.recentPlayers.find((p) => p.id === g1.profile.id);
+    expect(alice).toBeTruthy();
+    expect(alice?.matchesCompleted).toBe(1);
+    expect(alice?.wins).toBe(1);
+    expect(alice?.gamesPlayed).toContain('Dixit');
+
+    const recentRes = await fetch(`${base}/api/matches/recent`);
+    expect(recentRes.status).toBe(200);
+    const recentJson = (await recentRes.json()) as { matches: Array<{ matchId: string }> };
+    expect(recentJson.matches.some((m) => m.matchId === `${roomRes.room.code}-1`)).toBe(true);
+  });
 });

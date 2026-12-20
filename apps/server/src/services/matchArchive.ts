@@ -160,34 +160,58 @@ export class MatchArchiveService {
     }
   }
 
-  async listRecent(gameId?: string, limit = 12): Promise<ArchivedMatch[]> {
-    const bounded = Math.max(1, Math.min(30, limit));
-    if (this.client && this.tableName && gameId) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3000);
-      try {
-        const res = await this.client.send(
-          new QueryCommand({
-            TableName: this.tableName,
-            IndexName: 'by-game',
-            KeyConditionExpression: 'gameId = :gid',
-            ExpressionAttributeValues: { ':gid': { S: gameId } },
-            ScanIndexForward: false,
-            Limit: bounded,
-          }),
-          { abortSignal: controller.signal },
-        );
-        const items: ArchivedMatch[] = [];
-        for (const item of res.Items ?? []) {
-          const raw = item.payload?.S;
-          if (!raw) continue;
-          items.push(JSON.parse(raw) as ArchivedMatch);
+  async listRecent(
+    gameId?: string,
+    limit = 12,
+    allGameIds?: readonly string[],
+  ): Promise<ArchivedMatch[]> {
+    const bounded = Math.max(1, Math.min(50, limit));
+    if (this.client && this.tableName) {
+      const queryOne = async (gid: string): Promise<ArchivedMatch[]> => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        try {
+          const res = await this.client!.send(
+            new QueryCommand({
+              TableName: this.tableName!,
+              IndexName: 'by-game',
+              KeyConditionExpression: 'gameId = :gid',
+              ExpressionAttributeValues: { ':gid': { S: gid } },
+              ScanIndexForward: false,
+              Limit: bounded,
+            }),
+            { abortSignal: controller.signal },
+          );
+          const items: ArchivedMatch[] = [];
+          for (const item of res.Items ?? []) {
+            const raw = item.payload?.S;
+            if (!raw) continue;
+            items.push(JSON.parse(raw) as ArchivedMatch);
+          }
+          return items;
+        } catch (err) {
+          this.logger?.warn({ err, gameId: gid }, 'Failed to query recent matches from DynamoDB');
+          return [];
+        } finally {
+          clearTimeout(timer);
         }
-        return items;
-      } catch (err) {
-        this.logger?.warn({ err, gameId }, 'Failed to query recent matches from DynamoDB');
-      } finally {
-        clearTimeout(timer);
+      };
+
+      if (gameId) {
+        return queryOne(gameId);
+      }
+
+      if (allGameIds && allGameIds.length > 0) {
+        const groups = await Promise.all(allGameIds.map((gid) => queryOne(gid)));
+        const deduped = new Map<string, ArchivedMatch>();
+        for (const list of groups) {
+          for (const match of list) {
+            deduped.set(match.matchId, match);
+          }
+        }
+        return Array.from(deduped.values())
+          .sort((a, b) => b.finishedAt - a.finishedAt)
+          .slice(0, bounded);
       }
     }
 

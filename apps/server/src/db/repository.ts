@@ -22,6 +22,25 @@ export interface GuestRow {
   createdAt: number;
 }
 
+export interface ActivityGuestSummary {
+  id: string;
+  name: string;
+  avatar: string;
+  color: string;
+  createdAt: number;
+  lastSeenAt: number;
+  activeTables: number;
+}
+
+export interface ActivityLiveTableSummary {
+  gameId: string;
+  status: RoomStatus;
+  mode: RoomMode;
+  updatedAt: number;
+  humanPlayers: Array<{ name: string; avatar: string }>;
+  botCount: number;
+}
+
 export interface RoomRecord {
   code: string;
   gameId: string;
@@ -555,5 +574,78 @@ export class Repository {
     }
 
     return { deletedByTtl, deletedByFifo, deletedGuests };
+  }
+
+  getActivitySummary(limit = 40): {
+    totalGuests: number;
+    recentGuests: ActivityGuestSummary[];
+    liveTables: ActivityLiveTableSummary[];
+  } {
+    const bounded = Math.max(1, Math.min(100, limit));
+    const countRow = this.db.prepare(`SELECT COUNT(*) AS cnt FROM guests`).get() as
+      | { cnt?: number }
+      | undefined;
+    const totalGuests = Number(countRow?.cnt ?? 0);
+
+    const guestRows = this.db
+      .prepare(
+        `SELECT g.id, g.name, g.avatar, g.color, g.created_at,
+                COALESCE(MAX(r.updated_at), g.created_at) AS last_seen_at,
+                COUNT(DISTINCT CASE WHEN r.status IN ('lobby', 'playing') THEN r.code END) AS active_tables
+         FROM guests g
+         LEFT JOIN room_players rp ON rp.player_id = g.id AND rp.is_bot = 0
+         LEFT JOIN rooms r ON r.code = rp.room_code
+         GROUP BY g.id
+         ORDER BY last_seen_at DESC
+         LIMIT ?`,
+      )
+      .all(bounded) as Array<Record<string, unknown>>;
+
+    const recentGuests: ActivityGuestSummary[] = guestRows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      avatar: String(r.avatar),
+      color: String(r.color),
+      createdAt: Number(r.created_at),
+      lastSeenAt: Number(r.last_seen_at),
+      activeTables: Number(r.active_tables ?? 0),
+    }));
+
+    const roomRows = this.db
+      .prepare(
+        `SELECT code, game_id, status, mode, updated_at
+         FROM rooms
+         WHERE status IN ('lobby', 'playing')
+         ORDER BY updated_at DESC
+         LIMIT 20`,
+      )
+      .all() as Array<Record<string, unknown>>;
+
+    const seatsStmt = this.db.prepare(
+      `SELECT name, avatar, is_bot FROM room_players WHERE room_code = ? AND kicked = 0 ORDER BY seat_index ASC`,
+    );
+
+    const liveTables: ActivityLiveTableSummary[] = roomRows.map((r) => {
+      const seatRows = seatsStmt.all(String(r.code)) as Array<Record<string, unknown>>;
+      const humanPlayers: Array<{ name: string; avatar: string }> = [];
+      let botCount = 0;
+      for (const s of seatRows) {
+        if (Number(s.is_bot)) {
+          botCount += 1;
+        } else {
+          humanPlayers.push({ name: String(s.name), avatar: String(s.avatar) });
+        }
+      }
+      return {
+        gameId: String(r.game_id),
+        status: String(r.status) as RoomStatus,
+        mode: String(r.mode) as RoomMode,
+        updatedAt: Number(r.updated_at),
+        humanPlayers,
+        botCount,
+      };
+    });
+
+    return { totalGuests, recentGuests, liveTables };
   }
 }

@@ -184,7 +184,7 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
     return reply.code(status).send({ error: message });
   });
 
-  registerApiRoutes(app, { registry, identity, rooms, wsHub, matches });
+  registerApiRoutes(app, { registry, repo, identity, rooms, wsHub, matches });
 
   // Serve compiled web PWA if present
   const here = dirname(fileURLToPath(import.meta.url));

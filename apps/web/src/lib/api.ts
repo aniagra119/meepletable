@@ -13,6 +13,41 @@ export interface StoredSession {
   profile: GuestProfile;
 }
 
+export interface ActivityPlayerItem {
+  id: string;
+  name: string;
+  avatar: string;
+  color: string;
+  createdAt: number;
+  lastActivityAt: number;
+  activeTables: number;
+  matchesCompleted: number;
+  wins: number;
+  gamesPlayed: string[];
+}
+
+export interface ActivityLiveTable {
+  gameId: string;
+  gameName: string;
+  status: 'lobby' | 'playing' | 'finished';
+  mode: RoomMode;
+  updatedAt: number;
+  humanPlayers: Array<{ name: string; avatar: string }>;
+  botCount: number;
+}
+
+export interface ActivitySnapshot {
+  online: {
+    activeRooms: number;
+    connectedSockets: number;
+  };
+  totalPlayers: number;
+  totalArchivedMatches: number;
+  activeTables: ActivityLiveTable[];
+  recentPlayers: ActivityPlayerItem[];
+  recentMatches: ArchivedMatch[];
+}
+
 const SESSION_KEY = 'meepletable_session_v1';
 
 export function loadStoredSession(): StoredSession | null {
@@ -209,4 +244,5 @@ export const api = {
     qs.set('limit', String(limit));
     return request<{ matches: ArchivedMatch[] }>(`/api/matches/recent?${qs.toString()}`);
   },
+  getActivity: () => request<ActivitySnapshot>('/api/activity'),
 };

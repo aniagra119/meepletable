@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Dices,
+  History,
   KeyRound,
   LogOut,
   Plus,
@@ -30,6 +31,7 @@ interface HomeViewProps {
   notice?: string | null;
   onDismissNotice?: () => void;
   onOpenRoom: (code: string) => void;
+  onOpenActivity?: () => void;
   onRefreshTables: () => void;
   onSignOut: () => void;
 }
@@ -44,6 +46,7 @@ export function HomeView({
   notice = null,
   onDismissNotice,
   onOpenRoom,
+  onOpenActivity,
   onRefreshTables,
   onSignOut,
 }: HomeViewProps) {
@@ -189,6 +192,19 @@ export function HomeView({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onOpenActivity && (
+              <button
+                type="button"
+                onClick={onOpenActivity}
+                title="Who played & recent games"
+                aria-label="Club Activity"
+                className="h-8 sm:h-9 px-2 sm:px-3 shrink-0 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-zinc-300 hover:text-zinc-100 flex items-center justify-center gap-1.5 text-xs font-medium transition cursor-pointer"
+              >
+                <History className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Activity</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleSound}

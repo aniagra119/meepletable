@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { BotDifficulty, GameRegistry, GuestProfile, RoomMode } from '@meepletable/engine';
 import { AppError, UnauthorizedError } from '../errors.js';
+import type { Repository } from '../db/repository.js';
 import type { IdentityService } from '../services/identity.js';
 import type { MatchArchiveService } from '../services/matchArchive.js';
 import type { RoomManager } from '../services/roomManager.js';
@@ -32,6 +33,7 @@ export function registerApiRoutes(
   app: FastifyInstance,
   deps: {
     registry: GameRegistry;
+    repo?: Repository;
     identity: IdentityService;
     rooms: RoomManager;
     wsHub: WsHub;
@@ -73,12 +75,128 @@ export function registerApiRoutes(
     '/api/matches/recent',
     async (req) => {
       const limit = req.query.limit ? Number(req.query.limit) : 12;
+      const allGameIds = deps.registry.list().map((g) => g.meta.id);
       const items = deps.matches
-        ? await deps.matches.listRecent(req.query.gameId || undefined, Number.isFinite(limit) ? limit : 12)
+        ? await deps.matches.listRecent(
+            req.query.gameId || undefined,
+            Number.isFinite(limit) ? limit : 12,
+            allGameIds,
+          )
         : [];
       return { matches: items };
     },
   );
+
+  app.get('/api/activity', async () => {
+    const ws = deps.wsHub.getMetrics();
+    const allGames = deps.registry.listMeta();
+    const allGameIds = allGames.map((g) => g.id);
+    const gameNameById = new Map(allGames.map((g) => [g.id, g.name]));
+    const sql = deps.repo?.getActivitySummary(40) ?? {
+      totalGuests: 0,
+      recentGuests: [],
+      liveTables: [],
+    };
+    const recentMatches = deps.matches
+      ? await deps.matches.listRecent(undefined, 30, allGameIds)
+      : [];
+
+    type PlayerAgg = {
+      id: string;
+      name: string;
+      avatar: string;
+      color: string;
+      createdAt: number;
+      lastActivityAt: number;
+      activeTables: number;
+      matchesCompleted: number;
+      wins: number;
+      gamesPlayed: Set<string>;
+    };
+
+    const byPlayer = new Map<string, PlayerAgg>();
+    for (const g of sql.recentGuests) {
+      byPlayer.set(g.id, {
+        id: g.id,
+        name: g.name,
+        avatar: g.avatar,
+        color: g.color,
+        createdAt: g.createdAt,
+        lastActivityAt: g.lastSeenAt,
+        activeTables: g.activeTables,
+        matchesCompleted: 0,
+        wins: 0,
+        gamesPlayed: new Set<string>(),
+      });
+    }
+
+    for (const match of recentMatches) {
+      const winnerIds = new Set(
+        match.scores.filter((s) => s.rank === 1).map((s) => s.playerId),
+      );
+      for (const p of match.players) {
+        if (p.isBot) continue;
+        const existing = byPlayer.get(p.id);
+        if (existing) {
+          existing.matchesCompleted += 1;
+          if (winnerIds.has(p.id)) existing.wins += 1;
+          existing.gamesPlayed.add(match.gameName);
+          if (match.finishedAt > existing.lastActivityAt) {
+            existing.lastActivityAt = match.finishedAt;
+          }
+        } else {
+          byPlayer.set(p.id, {
+            id: p.id,
+            name: p.name,
+            avatar: p.avatar,
+            color: p.color,
+            createdAt: match.finishedAt,
+            lastActivityAt: match.finishedAt,
+            activeTables: 0,
+            matchesCompleted: 1,
+            wins: winnerIds.has(p.id) ? 1 : 0,
+            gamesPlayed: new Set<string>([match.gameName]),
+          });
+        }
+      }
+    }
+
+    const recentPlayers = Array.from(byPlayer.values())
+      .sort((a, b) => b.lastActivityAt - a.lastActivityAt)
+      .slice(0, 50)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        color: p.color,
+        createdAt: p.createdAt,
+        lastActivityAt: p.lastActivityAt,
+        activeTables: p.activeTables,
+        matchesCompleted: p.matchesCompleted,
+        wins: p.wins,
+        gamesPlayed: Array.from(p.gamesPlayed),
+      }));
+
+    return {
+      online: {
+        activeRooms: ws.activeRooms,
+        connectedSockets: ws.totalSockets,
+      },
+      totalPlayers: Math.max(sql.totalGuests, byPlayer.size),
+      totalArchivedMatches: recentMatches.length,
+      activeTables: sql.liveTables.map((t) => ({
+        gameId: t.gameId,
+        gameName: gameNameById.get(t.gameId) ?? t.gameId,
+        status: t.status,
+        mode: t.mode,
+        updatedAt: t.updatedAt,
+        humanPlayers: t.humanPlayers,
+        botCount: t.botCount,
+      })),
+      recentPlayers,
+      recentMatches,
+    };
+  });
 
   app.get<{ Params: { matchId: string } }>('/api/matches/:matchId', async (req, reply) => {
     const match = deps.matches ? await deps.matches.getById(req.params.matchId) : null;
