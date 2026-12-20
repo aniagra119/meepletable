@@ -138,6 +138,7 @@ export function DixitBoard({
         ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
         : 'grid-cols-2 sm:grid-cols-4';
 
+  const isReveal = view.phase === 'ROUND_REVEAL' || view.phase === 'GAME_OVER';
   const submittedCount = view.players.filter(
     (p) => p.id !== view.storytellerId && p.hasSubmitted,
   ).length;
@@ -191,8 +192,14 @@ export function DixitBoard({
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  {view.phase === 'ROUND_REVEAL' && p.lastDelta > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#17211c] text-[#8ec3a6] font-semibold text-[10px]">
+                  {isReveal && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full font-semibold text-[10px] tabular-nums ${
+                        p.lastDelta > 0
+                          ? 'bg-[#17211c] text-[#8ec3a6]'
+                          : 'bg-white/[0.06] text-zinc-400'
+                      }`}
+                    >
                       +{p.lastDelta}
                     </span>
                   )}
@@ -211,11 +218,19 @@ export function DixitBoard({
 
               <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
                 <span
-                  className={`font-medium ${
-                    isSt ? 'text-[#d4b982] flex items-center gap-1' : 'text-zinc-400'
+                  className={`font-medium truncate ${
+                    isReveal
+                      ? isSt
+                        ? 'text-[#e6d2a2]'
+                        : 'text-zinc-300'
+                      : isSt
+                        ? 'text-[#d4b982] flex items-center gap-1'
+                        : 'text-zinc-400'
                   }`}
                 >
-                  {isSt ? (
+                  {isReveal ? (
+                    p.lastBreakdown?.reason ?? `+${p.lastDelta} pts`
+                  ) : isSt ? (
                     <>
                       <Feather className="w-2.5 h-2.5" />
                       Storyteller
@@ -232,12 +247,19 @@ export function DixitBoard({
                     ) : (
                       'Voting…'
                     )
-                  ) : view.phase === 'ROUND_REVEAL' ? (
-                    p.lastBreakdown?.reason ?? `+${p.lastDelta} pts`
                   ) : (
                     `${p.handCount} cards`
                   )}
                 </span>
+                {isReveal && isSt && (
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#d4b982] shrink-0"
+                    title="Storyteller"
+                  >
+                    <Feather className="w-2.5 h-2.5" />
+                    ST
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -290,28 +312,75 @@ export function DixitBoard({
           )}
         </div>
 
-        {/* Round Reveal Summary & Next Round */}
-        {view.phase === 'ROUND_REVEAL' && (
-          <div className="rounded-xl bg-[#1a1820] border border-[#d4b982]/45 p-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Crown className="w-5 h-5 text-[#d4b982] shrink-0" />
-              <span className="text-xs sm:text-sm font-semibold text-zinc-100">
-                {view.roundSummary}
-              </span>
+        {/* Round Reveal Summary, Breakdown & Next Round */}
+        {isReveal && (
+          <div className="rounded-xl bg-[#1a1820] border border-[#d4b982]/45 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Crown className="w-5 h-5 text-[#d4b982] shrink-0" />
+                <span className="text-xs sm:text-sm font-semibold text-zinc-100">
+                  {view.roundSummary}
+                </span>
+              </div>
+              {view.phase === 'ROUND_REVEAL' &&
+                (isStoryteller && isYourTurn ? (
+                  <button
+                    type="button"
+                    onClick={() => onAction({ type: 'NEXT_ROUND' })}
+                    className="px-4 py-2 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs sm:text-sm shadow cursor-pointer shrink-0"
+                  >
+                    Deal Round {view.roundNumber + 1} →
+                  </button>
+                ) : (
+                  <span className="text-xs text-zinc-400 font-medium shrink-0">
+                    Waiting for {storyteller?.name} to deal Round {view.roundNumber + 1}…
+                  </span>
+                ))}
             </div>
-            {isStoryteller && isYourTurn ? (
-              <button
-                type="button"
-                onClick={() => onAction({ type: 'NEXT_ROUND' })}
-                className="px-4 py-2 rounded-xl bg-[#f2ede2] hover:bg-white text-[#121316] font-semibold text-xs sm:text-sm shadow cursor-pointer"
-              >
-                Deal Round {view.roundNumber + 1} →
-              </button>
-            ) : (
-              <span className="text-xs text-zinc-400 font-medium">
-                Waiting for {storyteller?.name} to deal Round {view.roundNumber + 1}…
-              </span>
-            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 pt-2 border-t border-white/[0.08]">
+              {view.players.map((p) => {
+                const isSt = p.id === view.storytellerId;
+                const b = p.lastBreakdown;
+                return (
+                  <div
+                    key={p.id}
+                    className="rounded-lg bg-black/30 border border-white/[0.07] px-2.5 py-1.5 flex items-center justify-between gap-2 min-w-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-zinc-100 flex items-center gap-1 truncate">
+                        <span className="shrink-0">{p.avatar}</span>
+                        <span className="truncate">{p.name}</span>
+                        {isSt && (
+                          <span className="text-[9px] font-bold uppercase text-[#d4b982] shrink-0">
+                            ST
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-zinc-400 truncate">
+                        {b
+                          ? `${b.reason}`
+                          : 'No round points'}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <div
+                        className={`text-xs font-bold ${
+                          p.lastDelta > 0 ? 'text-[#8ec3a6]' : 'text-zinc-400'
+                        }`}
+                      >
+                        +{p.lastDelta}
+                      </div>
+                      {b && b.decoyBonus > 0 && (
+                        <div className="text-[9px] text-[#c2dce8]">
+                          {b.base} + {b.decoyBonus} decoy
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -397,9 +466,13 @@ export function DixitBoard({
                           <span className="truncate">
                             {owner.avatar} {owner.name}
                           </span>
-                          {isStCard && (
+                          {isStCard ? (
                             <Crown className="w-3.5 h-3.5 text-[#d4b982] shrink-0" />
-                          )}
+                          ) : entry.voterIds.length > 0 ? (
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#1a2430] border border-[#7fa9c4]/40 text-[#c2dce8] text-[9.5px] font-semibold shrink-0 tabular-nums">
+                              +{entry.voterIds.length} decoy
+                            </span>
+                          ) : null}
                         </div>
                         <div className="flex flex-wrap gap-1 min-h-[20px]">
                           {entry.voterIds.length > 0 ? (

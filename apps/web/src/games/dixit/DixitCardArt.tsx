@@ -12,15 +12,6 @@ export interface DixitCardData {
   seed: number;
 }
 
-const SKY_WASH: Record<string, string> = {
-  twilight: 'from-black/15 via-transparent to-black/25',
-  aurora: 'from-teal-950/15 via-transparent to-black/25',
-  solar: 'from-amber-950/15 via-transparent to-black/25',
-  storm: 'from-slate-950/20 via-transparent to-black/25',
-  starfield: 'from-indigo-950/15 via-transparent to-black/25',
-  dawn: 'from-rose-950/15 via-transparent to-black/25',
-};
-
 export function DixitCardArt({
   card,
   slotBadge,
@@ -48,7 +39,6 @@ export function DixitCardArt({
 }) {
   const [flipped, setFlipped] = useState(false);
 
-  const skyOverlay = SKY_WASH[card.sky] ?? SKY_WASH.twilight;
   const artSrc = /^dix-\d+$/.test(card.id)
     ? `/art/dixit/cards/${card.id}.webp`
     : `/art/dixit/motif-${card.motif}.webp`;
@@ -76,7 +66,9 @@ export function DixitCardArt({
           alt={`Dreamscape card ${card.num}`}
           className="w-full h-full object-cover object-center pointer-events-none"
          loading="lazy" decoding="async"/>
-        <div className={`absolute inset-0 bg-gradient-to-b ${skyOverlay} pointer-events-none`} />
+        {statusTag && (
+          <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
+        )}
         {/* Delicate archival inner frame */}
         <div className="absolute inset-[5px] rounded-xl border border-white/15 pointer-events-none" />
 
@@ -158,12 +150,16 @@ export function DixitCardArt({
               right guessers score +3 when SOME find it.
             </li>
             <li>
-              • <strong className="text-[#e8c6ca]">All / None (0):</strong> Too easy or vague gives
-              Storyteller 0 &amp; others +2.
+              • <strong className="text-[#e8c6ca]">All / None (0 / +2):</strong> Too easy or vague
+              gives Storyteller 0 &amp; others +2.
             </li>
             <li>
-              • <strong className="text-[#c2dce8]">Decoy (+1):</strong> Earn +1 per vote your decoy
-              lures!
+              • <strong className="text-[#c2dce8]">Decoy (+1 each):</strong> Uncapped +1 per vote
+              your decoy lures (even if nobody finds Storyteller!).
+            </li>
+            <li>
+              • <strong className="text-zinc-100">Endgame:</strong> First to 30 pts wins; discard
+              reshuffles automatically when deck runs low.
             </li>
           </ul>
           <div className="text-[8.5px] text-center uppercase tracking-widest text-zinc-500 border-t border-white/[0.08] pt-1 shrink-0">

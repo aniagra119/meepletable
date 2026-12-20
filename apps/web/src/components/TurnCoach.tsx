@@ -206,18 +206,20 @@ export const RICH_GAME_GUIDES: Record<string, RichGuide> = {
   },
   dixit: {
     howToPlay: [
-      'The Storyteller picks 1 card from hand and gives a poetic clue (word, phrase, lyric, or sound).',
+      'Each player holds 6 cards (7 cards in a 3-player game). The Storyteller picks 1 card and gives a poetic clue (word, phrase, lyric, or sound).',
       'All other players secretly submit 1 decoy card matching the clue (2 decoys each in a 3-player game).',
       'Everyone except the Storyteller votes for which card is the Storyteller’s (you cannot vote for your own).',
+      'After scoring, players refill back to 6 cards (7 in 3p). If the draw pile runs low, the discard pile reshuffles automatically.',
     ],
     iconsAndScoring: [
       { badge: 'Some Guess Right', text: 'Storyteller scores +3, and every player who guessed right scores +3!' },
       { badge: 'All or None Right', text: 'Too obvious or too obscure! Storyteller scores 0, everyone else scores +2.' },
-      { badge: 'Decoy Bonus', text: 'Each non-storyteller gains +1 bonus point for every vote their decoy card receives.' },
+      { badge: 'Uncapped Decoy Bonus', text: 'Each non-storyteller gains +1 bonus point per vote their decoy receives (uncapped, including when nobody guesses the Storyteller).' },
+      { badge: 'Endgame (30 Points / 20 Quick)', text: 'First player to reach or exceed the target score at the end of a round wins.' },
     ],
     tips: [
       'Aim for a clue that half the table gets—reference an inside joke, mood, or metaphor.',
-      'Tap any card in Dixit to inspect its surreal art full-screen before locking your vote.',
+      'Tap any card in Dixit to inspect its art full-screen before locking your vote.',
     ],
   },
 };

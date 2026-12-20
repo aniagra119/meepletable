@@ -43,6 +43,41 @@ function decoysForCount(n: number): number {
   return n === 3 ? 2 : 1;
 }
 
+function drawWithReshuffle(
+  deck: DixitState['deck'],
+  discard: DixitState['discard'],
+  count: number,
+  rng: SeededRNG,
+): { drawn: DixitState['deck']; deck: DixitState['deck']; discard: DixitState['discard'] } {
+  let currentDeck = deck;
+  let currentDiscard = discard;
+  const drawn: DixitState['deck'] = [];
+
+  while (drawn.length < count) {
+    const remaining = count - drawn.length;
+    if (currentDeck.length >= remaining) {
+      const take = drawFromDeck(currentDeck, remaining);
+      drawn.push(...take.drawn);
+      currentDeck = take.rest;
+      break;
+    }
+
+    if (currentDeck.length > 0) {
+      drawn.push(...currentDeck);
+      currentDeck = [];
+    }
+
+    if (currentDiscard.length === 0) {
+      break;
+    }
+
+    currentDeck = rng.shuffle(currentDiscard);
+    currentDiscard = [];
+  }
+
+  return { drawn, deck: currentDeck, discard: currentDiscard };
+}
+
 function resolveVotes(state: DixitState): DixitState {
   const st = state.players[state.storytellerIndex]!;
   const stEntry = state.pool.find((e) => e.ownerId === st.id)!;
@@ -68,12 +103,12 @@ function resolveVotes(state: DixitState): DixitState {
     }
   }
 
-  // +1 bonus per vote received on decoy cards (capped at +3 per player per official rules)
+  // +1 bonus per vote received on decoy cards (uncapped per official base 1-vote Dixit rules)
   for (const entry of state.pool) {
     if (entry.ownerId !== st.id) {
       decoyBonuses.set(
         entry.ownerId,
-        Math.min(3, (decoyBonuses.get(entry.ownerId) ?? 0) + entry.voterIds.length),
+        (decoyBonuses.get(entry.ownerId) ?? 0) + entry.voterIds.length,
       );
     }
   }
@@ -82,30 +117,32 @@ function resolveVotes(state: DixitState): DixitState {
     const base = bases.get(p.id) ?? 0;
     const decoyBonus = decoyBonuses.get(p.id) ?? 0;
     const d = base + decoyBonus;
-    let reason = 'Missed Storyteller';
+    let reason = 'Missed Storyteller (0)';
     if (p.id === st.id) {
-      reason = allOrNone ? 'Too easy / too cryptic (0)' : 'Goldilocks clue (+3)';
+      reason = allOrNone
+        ? stVotes === 0
+          ? 'Nobody guessed it (0)'
+          : 'Everyone guessed it (0)'
+        : 'Goldilocks clue (+3)';
     } else if (allOrNone) {
-      reason = decoyBonus > 0 ? `Fallback +2 & +${decoyBonus} decoy` : 'All/None fallback (+2)';
+      reason = decoyBonus > 0 ? `All/None (+2) & +${decoyBonus} decoy` : 'All/None bonus (+2)';
     } else if (stEntry.voterIds.includes(p.id)) {
-      reason = decoyBonus > 0 ? `Guessed right (+3) & +${decoyBonus} decoy` : 'Found Storyteller (+3)';
+      reason = decoyBonus > 0 ? `Found Storyteller (+3) & +${decoyBonus} decoy` : 'Found Storyteller (+3)';
     } else if (decoyBonus > 0) {
-      reason = `Fooled players (+${decoyBonus} decoy)`;
+      reason = `Fooled ${decoyBonus} (+${decoyBonus} decoy)`;
     }
     const lastBreakdown: DixitRoundBreakdown = { base, decoyBonus, reason };
     return { ...p, score: p.score + d, lastDelta: d, lastBreakdown };
   });
 
   const maxScore = Math.max(...players.map((p) => p.score));
-  const cardsNeeded = 1 + nonStorytellers.length * decoysForCount(players.length);
-  const deckEmpty = state.deck.length <= cardsNeeded;
-  const isOver = maxScore >= state.targetScore || deckEmpty;
+  const isOver = maxScore >= state.targetScore;
 
   const summary = allOrNone
     ? stVotes === 0
-      ? `Nobody guessed ${st.name}'s card — Storyteller 0, others +2!`
+      ? `Nobody guessed ${st.name}'s card — Storyteller 0, others +2 (+1 per decoy vote)!`
       : `Everyone guessed ${st.name}'s card — Storyteller 0, others +2!`
-    : `${stVotes} player(s) found ${st.name}'s card — Storyteller & guessers +3!`;
+    : `${stVotes} ${stVotes === 1 ? 'player' : 'players'} found ${st.name}'s card — Storyteller & guessers +3!`;
 
   return {
     ...state,
@@ -132,7 +169,8 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
       'The Storyteller secretly picks 1 card from their hand and gives a clue (word, phrase, lyric, or mood).',
       'Other players secretly submit 1 matching decoy card (2 decoys each in a 3-player game). All cards are shuffled face-up.',
       'Everyone except the Storyteller secretly votes for which card belongs to the Storyteller (you cannot vote for your own).',
-      'If SOME players guess right: Storyteller +3 and correct guessers +3. If ALL or NONE guess right: Storyteller 0 and others +2. Plus +1 per vote your decoy receives (max +3)!',
+      'If SOME players guess right: Storyteller +3 and correct guessers +3. If ALL or NONE guess right: Storyteller 0 and others +2. Plus uncapped +1 per vote your decoy receives (even if nobody finds the Storyteller)!',
+      'When the draw pile runs low, the discard pile reshuffles automatically. First player to 30 points (20 in Quick) wins!',
     ],
   },
   defaultOptions: {
@@ -346,15 +384,16 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
 
     // NEXT_ROUND
     let deck = state.deck;
+    let discard = [...state.discard, ...state.pool.map((e) => e.card)];
     const targetHand = handSizeForCount(state.players.length);
-    const discard = [...state.discard, ...state.pool.map((e) => e.card)];
     const players = state.players.map((p) => {
       const drawCount = Math.max(0, targetHand - p.hand.length);
-      const { drawn, rest } = drawFromDeck(deck, drawCount);
-      deck = rest;
+      const refilled = drawWithReshuffle(deck, discard, drawCount, rng);
+      deck = refilled.deck;
+      discard = refilled.discard;
       return {
         ...p,
-        hand: [...p.hand, ...drawn],
+        hand: [...p.hand, ...refilled.drawn],
         submittedIds: [],
         votedSlot: null,
         lastDelta: 0,
@@ -466,11 +505,7 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
       card: { motif: DixitMotif; sky: string; title: string },
       clue: string,
     ): number => {
-      const clueLower = clue.toLowerCase().trim();
       const bank = POETIC_CLUES[card.motif];
-      // Strong match if clue came directly from this motif's poetic clues
-      if (bank.some((b) => b.toLowerCase() === clueLower)) return 100;
-
       const clueTokens = new Set(tokenize(clue));
       if (clueTokens.size === 0) return 0;
 
@@ -512,9 +547,10 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
 
     if (state.phase === 'SUBMIT_DECOYS') {
       const needed = decoysForCount(state.players.length);
+      const noiseScale = difficulty === 'chill' ? 14 : 6;
       const ranked = player.hand.map((c) => ({
         card: c,
-        score: scoreDixitAffinity(c, state.clue ?? '') + rng.next() * 0.5,
+        score: scoreDixitAffinity(c, state.clue ?? '') + rng.next() * noiseScale,
       }));
       ranked.sort((a, b) => b.score - a.score);
       const picked =
@@ -525,11 +561,12 @@ export const dixitGame: GameDefinition<DixitState, DixitAction, DixitView, Dixit
     }
 
     if (state.phase === 'VOTE') {
+      const noiseScale = difficulty === 'chill' ? 24 : 12;
       const candidates = state.pool
         .filter((e) => e.ownerId !== playerId)
         .map((e) => ({
           entry: e,
-          score: scoreDixitAffinity(e.card, state.clue ?? '') + rng.next() * 0.5,
+          score: scoreDixitAffinity(e.card, state.clue ?? '') + rng.next() * noiseScale,
         }));
       candidates.sort((a, b) => b.score - a.score);
       const pick =

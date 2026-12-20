@@ -147,18 +147,21 @@ describe('Dixit rules & invariants', () => {
     expect(snap.state.players[3]!.score).toBe(2);
   });
 
-  it('completes full 3p (20), 5p (30), and 8p (20) matches deterministically', () => {
+  it('completes full 3p (20), 5p (30), and 8p (30) matches deterministically to target score', () => {
     const s3 = playFullGame(3, 20, 101);
     const s5 = playFullGame(5, 30, 202);
-    const s8 = playFullGame(8, 20, 303);
+    const s8 = playFullGame(8, 30, 303);
 
     expect(dixitGame.isGameOver(s3)).toBe(true);
+    expect(Math.max(...s3.players.map((p) => p.score))).toBeGreaterThanOrEqual(20);
     expect(dixitGame.isGameOver(s5)).toBe(true);
+    expect(Math.max(...s5.players.map((p) => p.score))).toBeGreaterThanOrEqual(30);
     expect(dixitGame.isGameOver(s8)).toBe(true);
+    expect(Math.max(...s8.players.map((p) => p.score))).toBeGreaterThanOrEqual(30);
     expect(dixitGame.getScores(s8)).toHaveLength(8);
   });
 
-  it('caps decoy vote bonus at +3 points and ends game when draw pile empties on refill', () => {
+  it('awards uncapped decoy bonuses (+4) in 6p base 1-vote rules', () => {
     const runner = new GameRunner(dixitGame);
     let snap = runner.init(makeSeats(6), { targetScore: 30 }, 313);
     const stCard = snap.state.players[0]!.hand[0]!.id;
@@ -173,10 +176,7 @@ describe('Dixit rules & invariants', () => {
       snap = res.snapshot;
     }
 
-    // Shrink deck to exact refill need (cardsNeeded = 6) so exhausting last cards triggers GAME_OVER
-    snap = { ...snap, state: { ...snap.state, deck: snap.state.deck.slice(0, 6) } };
-
-    // All 4 non-p2 voters vote for p2's decoy (4 votes -> capped at +3 bonus!)
+    // All 4 non-p2 voters vote for p2's decoy, p2 guesses Storyteller (3 + 4 = 7 pts, uncapped!)
     const p2Slot = snap.state.pool.find((e) => e.ownerId === 'p2')!.slotIndex;
     const stSlot = snap.state.pool.find((e) => e.ownerId === 'p1')!.slotIndex;
     for (const id of ['p3', 'p4', 'p5', 'p6']) {
@@ -188,7 +188,103 @@ describe('Dixit rules & invariants', () => {
     if (!res.ok) throw new Error(res.error);
     snap = res.snapshot;
 
-    expect(snap.state.players[1]!.lastBreakdown?.decoyBonus).toBe(3); // capped at +3 despite 4 decoy votes!
-    expect(snap.state.phase).toBe('GAME_OVER'); // ended cleanly when deck had exactly cardsNeeded left
+    expect(snap.state.players[1]!.lastBreakdown?.base).toBe(3);
+    expect(snap.state.players[1]!.lastBreakdown?.decoyBonus).toBe(4);
+    expect(snap.state.players[1]!.score).toBe(7);
+    expect(snap.state.phase).toBe('ROUND_REVEAL');
+  });
+
+  it('awards +2 plus decoy bonuses when NOBODY guesses the Storyteller card', () => {
+    const runner = new GameRunner(dixitGame);
+    let snap = runner.init(makeSeats(4), { targetScore: 30 }, 404);
+    let res = runner.dispatch(
+      snap,
+      'p1',
+      { type: 'SUBMIT_STORYTELLER_CLUE', cardId: snap.state.players[0]!.hand[0]!.id, clue: 'Cryptic whisper' },
+      true,
+    );
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+
+    for (const id of ['p2', 'p3', 'p4']) {
+      const p = snap.state.players.find((x) => x.id === id)!;
+      res = runner.dispatch(snap, id, { type: 'SUBMIT_DECOYS', cardIds: [p.hand[0]!.id] }, true);
+      if (!res.ok) throw new Error(res.error);
+      snap = res.snapshot;
+    }
+
+    const p2Slot = snap.state.pool.find((e) => e.ownerId === 'p2')!.slotIndex;
+    const p3Slot = snap.state.pool.find((e) => e.ownerId === 'p3')!.slotIndex;
+
+    // p3 & p4 vote for p2's decoy (+2 decoy), p2 votes for p3's decoy (+1 decoy); nobody guesses p1
+    res = runner.dispatch(snap, 'p2', { type: 'SUBMIT_VOTE', slotIndex: p3Slot }, true);
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+    res = runner.dispatch(snap, 'p3', { type: 'SUBMIT_VOTE', slotIndex: p2Slot }, true);
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+    res = runner.dispatch(snap, 'p4', { type: 'SUBMIT_VOTE', slotIndex: p2Slot }, true);
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+
+    expect(snap.state.players[0]!.score).toBe(0);
+    expect(snap.state.players[1]!.lastBreakdown).toMatchObject({ base: 2, decoyBonus: 2 });
+    expect(snap.state.players[1]!.score).toBe(4);
+    expect(snap.state.players[2]!.lastBreakdown).toMatchObject({ base: 2, decoyBonus: 1 });
+    expect(snap.state.players[2]!.score).toBe(3);
+    expect(snap.state.players[3]!.lastBreakdown).toMatchObject({ base: 2, decoyBonus: 0 });
+    expect(snap.state.players[3]!.score).toBe(2);
+    expect(snap.state.roundSummary).toContain('Nobody guessed');
+  });
+
+  it('reshuffles discard pile into deck on refill instead of ending game early', () => {
+    const runner = new GameRunner(dixitGame);
+    let snap = runner.init(makeSeats(6), { targetScore: 30 }, 515);
+    let res = runner.dispatch(
+      snap,
+      'p1',
+      { type: 'SUBMIT_STORYTELLER_CLUE', cardId: snap.state.players[0]!.hand[0]!.id, clue: 'Glass compass' },
+      true,
+    );
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+
+    for (const id of ['p2', 'p3', 'p4', 'p5', 'p6']) {
+      const p = snap.state.players.find((x) => x.id === id)!;
+      res = runner.dispatch(snap, id, { type: 'SUBMIT_DECOYS', cardIds: [p.hand[0]!.id] }, true);
+      if (!res.ok) throw new Error(res.error);
+      snap = res.snapshot;
+    }
+
+    // Move most of the deck to discard, leaving only 2 cards (< 6 needed)
+    const remainingDeck = snap.state.deck.slice(0, 2);
+    const movedToDiscard = snap.state.deck.slice(2);
+    snap = {
+      ...snap,
+      state: { ...snap.state, deck: remainingDeck, discard: movedToDiscard },
+    };
+
+    const stSlot = snap.state.pool.find((e) => e.ownerId === 'p1')!.slotIndex;
+    for (const id of ['p2', 'p3', 'p4', 'p5', 'p6']) {
+      res = runner.dispatch(snap, id, { type: 'SUBMIT_VOTE', slotIndex: stSlot }, true);
+      if (!res.ok) throw new Error(res.error);
+      snap = res.snapshot;
+    }
+
+    // Must stay in ROUND_REVEAL (not GAME_OVER) since nobody hit 30 pts
+    expect(snap.state.phase).toBe('ROUND_REVEAL');
+
+    res = runner.dispatch(snap, 'p1', { type: 'NEXT_ROUND' }, true);
+    if (!res.ok) throw new Error(res.error);
+    snap = res.snapshot;
+
+    expect(snap.state.phase).toBe('STORYTELLER_CLUE');
+    expect(snap.state.roundNumber).toBe(2);
+    expect(snap.state.players.every((p) => p.hand.length === 6)).toBe(true);
+    const totalCards =
+      snap.state.deck.length +
+      snap.state.discard.length +
+      snap.state.players.reduce((sum, p) => sum + p.hand.length, 0);
+    expect(totalCards).toBe(84);
   });
 });
