@@ -80,24 +80,30 @@ export function registerApiRoutes(
     games: deps.registry.listMeta(),
   }));
 
-  app.get('/api/voice/config', async () => {
-    const defaultServers = [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:stun.cloudflare.com:3478' },
-    ];
-    const raw = process.env.VOICE_ICE_SERVERS_JSON?.trim();
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return { iceServers: parsed };
+  app.get('/api/voice/config', async (req, reply) => {
+    try {
+      requireGuest(req);
+      reply.header('Cache-Control', 'no-store');
+      const defaultServers = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+      ];
+      const raw = process.env.VOICE_ICE_SERVERS_JSON?.trim();
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return { iceServers: parsed };
+          }
+        } catch {
+          // Fall back to default public STUN servers
         }
-      } catch {
-        // Fall back to default public STUN servers
       }
+      return { iceServers: defaultServers };
+    } catch (err) {
+      return handleRouteError(reply, err, 'Unauthorized');
     }
-    return { iceServers: defaultServers };
   });
 
   app.get<{ Querystring: { gameId?: string; limit?: string } }>(

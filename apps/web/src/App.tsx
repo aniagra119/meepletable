@@ -81,6 +81,7 @@ export function App() {
   const voice = useVoiceChat({
     roomCode: session ? activeCode : null,
     viewerId: session?.profile.id ?? null,
+    token: session?.token ?? null,
     connected,
     voicePeers,
     incomingInvite: incomingVoiceInvite,

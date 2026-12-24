@@ -15,7 +15,7 @@
     "dev:web": "pnpm --filter @meepletable/web dev",
     "build": "pnpm --filter @meepletable/engine build && pnpm --filter @meepletable/games build && pnpm --filter @meepletable/server build && pnpm --filter @meepletable/web build",
     "start": "node apps/server/dist/index.js",
-    "test": "pnpm --filter @meepletable/engine test && pnpm --filter @meepletable/games test && pnpm --filter @meepletable/server test",
+    "test": "pnpm --filter @meepletable/engine test && pnpm --filter @meepletable/games test && pnpm --filter @meepletable/server test && pnpm --filter @meepletable/web test",
     "test:mobile": "playwright test",
     "typecheck": "pnpm -r typecheck",
     "lint": "biome lint packages apps",

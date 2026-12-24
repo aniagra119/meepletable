@@ -1,17 +1,17 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
-import {
-  makeVoiceDmChannel,
-  type ChatMessage,
-  type ClientMessage,
-  type PlayerSeat,
-  type ServerMessage,
-  type VoicePeerState,
+import type {
+  ChatMessage,
+  ClientMessage,
+  ServerMessage,
 } from '@meepletable/engine';
 import { AppError } from '../errors.js';
 import type { IdentityService } from './identity.js';
 import type { RoomManager } from './roomManager.js';
+import { canAccessVoiceChannel, VoiceSignalingService } from './voiceSignaling.js';
+
+export { canAccessVoiceChannel };
 
 interface SocketMeta {
   ws: WebSocket;
@@ -27,18 +27,9 @@ interface SocketMeta {
   lastReactionAt: number;
 }
 
-interface VoiceEntry {
-  playerId: string;
-  channel: string;
-  muted: boolean;
-  deafened: boolean;
-  socket: SocketMeta;
-}
-
 const ALLOWED_REACTIONS = new Set(['🔥', '💀', '🤯', '😂', '👏', '👀', '🎉', '👑']);
 const REACTION_COOLDOWN_MS = 1_500;
 const NUDGE_COOLDOWN_MS = 25_000;
-const VOICE_INVITE_COOLDOWN_MS = 3_000;
 
 const MAX_WS_PAYLOAD_BYTES = 32 * 1024;
 const MAX_SOCKETS_PER_IP = 16;
@@ -46,30 +37,6 @@ const MAX_TOTAL_SOCKETS = 120;
 const WS_MSG_LIMIT = 40;
 const WS_MSG_WINDOW_MS = 10_000;
 const VOICE_SIGNAL_LIMIT = 200;
-
-export function canAccessVoiceChannel(
-  players: readonly PlayerSeat[],
-  playerId: string,
-  channel: string,
-): boolean {
-  const seat = players.find((p) => p.id === playerId && !p.isBot && !p.kicked);
-  if (!seat) return false;
-  if (channel === 'table') return true;
-  if (channel === 'team:white' || channel === 'team:black') {
-    return seat.team === channel.slice(5);
-  }
-  if (channel.startsWith('dm:')) {
-    const parts = channel.split(':');
-    if (parts.length !== 3) return false;
-    const [, a, b] = parts;
-    if (!a || !b || a >= b) return false;
-    if (playerId !== a && playerId !== b) return false;
-    const seatA = players.find((p) => p.id === a && !p.isBot && !p.kicked);
-    const seatB = players.find((p) => p.id === b && !p.isBot && !p.kicked);
-    return Boolean(seatA && seatB);
-  }
-  return false;
-}
 
 export function isTrustedProxyAddress(rawAddr: string | undefined): boolean {
   if (!rawAddr) return false;
@@ -106,8 +73,7 @@ export function extractClientIp(req: IncomingMessage): string {
 export class WsHub {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_PAYLOAD_BYTES });
   private readonly rooms = new Map<string, Set<SocketMeta>>();
-  private readonly voiceByRoom = new Map<string, Map<string, VoiceEntry>>();
-  private readonly lastVoiceInviteAt = new Map<string, number>();
+  private readonly voice = new VoiceSignalingService<SocketMeta>();
   private readonly socketsByIp = new Map<string, number>();
   private readonly lastNudgeByRoom = new Map<string, number>();
   private totalSockets = 0;
@@ -173,7 +139,8 @@ export class WsHub {
       }
     }
     this.rooms.delete(code);
-    this.voiceByRoom.delete(code);
+    this.voice.clearRoom(code);
+    this.lastNudgeByRoom.delete(code);
   }
 
   attachManager(manager: RoomManager): void {
@@ -290,19 +257,14 @@ export class WsHub {
       if (nextIp <= 0) this.socketsByIp.delete(meta.ip);
       else this.socketsByIp.set(meta.ip, nextIp);
 
-      if (meta.playerId) {
-        const voiceMap = this.voiceByRoom.get(meta.roomCode);
-        const existing = voiceMap?.get(meta.playerId);
-        if (existing && existing.socket === meta) {
-          voiceMap!.delete(meta.playerId);
-          if (voiceMap!.size === 0) this.voiceByRoom.delete(meta.roomCode);
-          this.broadcastVoiceState(meta.roomCode);
-        }
+      if (meta.playerId && this.voice.leave(meta.roomCode, meta.playerId, meta)) {
+        this.broadcastVoiceState(meta.roomCode);
       }
 
       if (set && set.size === 0) {
         this.rooms.delete(meta.roomCode);
-        this.voiceByRoom.delete(meta.roomCode);
+        this.voice.clearRoom(meta.roomCode);
+        this.lastNudgeByRoom.delete(meta.roomCode);
         this.manager.pauseEmptyRoom(meta.roomCode);
       } else {
         this.broadcastRoom(meta.roomCode);
@@ -442,94 +404,83 @@ export class WsHub {
         });
       } else if (msg.type === 'voice_join') {
         const players = this.manager.getRoomPlayers(meta.roomCode);
-        if (!players || !canAccessVoiceChannel(players, meta.playerId, msg.channel)) {
-          this.send(meta.ws, { type: 'error', message: 'Not allowed to join that voice channel' });
+        if (!players) return;
+        const result = this.voice.join(
+          meta.roomCode,
+          players,
+          meta.playerId,
+          msg.channel,
+          Boolean(msg.muted),
+          Boolean(msg.deafened),
+          meta,
+        );
+        if (!result.ok) {
+          this.send(meta.ws, { type: 'error', message: result.error });
           return;
         }
-        let voiceMap = this.voiceByRoom.get(meta.roomCode);
-        if (!voiceMap) {
-          voiceMap = new Map();
-          this.voiceByRoom.set(meta.roomCode, voiceMap);
-        }
-        voiceMap.set(meta.playerId, {
-          playerId: meta.playerId,
-          channel: msg.channel,
-          muted: Boolean(msg.muted),
-          deafened: Boolean(msg.deafened),
-          socket: meta,
-        });
         this.broadcastVoiceState(meta.roomCode);
       } else if (msg.type === 'voice_leave') {
-        const voiceMap = this.voiceByRoom.get(meta.roomCode);
-        if (voiceMap?.delete(meta.playerId)) {
-          if (voiceMap.size === 0) this.voiceByRoom.delete(meta.roomCode);
+        if (this.voice.leave(meta.roomCode, meta.playerId, meta)) {
           this.broadcastVoiceState(meta.roomCode);
         }
       } else if (msg.type === 'voice_update') {
-        const voiceMap = this.voiceByRoom.get(meta.roomCode);
-        const entry = voiceMap?.get(meta.playerId);
-        if (!entry) return;
-        if (msg.channel !== undefined) {
-          const players = this.manager.getRoomPlayers(meta.roomCode);
-          if (!players || !canAccessVoiceChannel(players, meta.playerId, msg.channel)) {
-            this.send(meta.ws, {
-              type: 'error',
-              message: 'Not allowed to join that voice channel',
-            });
-            return;
-          }
-          entry.channel = msg.channel;
-        }
-        if (msg.muted !== undefined) entry.muted = Boolean(msg.muted);
-        if (msg.deafened !== undefined) entry.deafened = Boolean(msg.deafened);
-        entry.socket = meta;
-        this.broadcastVoiceState(meta.roomCode);
-      } else if (msg.type === 'voice_signal') {
         const players = this.manager.getRoomPlayers(meta.roomCode);
-        const voiceMap = this.voiceByRoom.get(meta.roomCode);
-        const senderEntry = voiceMap?.get(meta.playerId);
-        const targetEntry = voiceMap?.get(msg.targetPlayerId);
-        if (
-          !players ||
-          !senderEntry ||
-          !targetEntry ||
-          senderEntry.channel !== msg.channel ||
-          targetEntry.channel !== msg.channel ||
-          !canAccessVoiceChannel(players, meta.playerId, msg.channel) ||
-          !canAccessVoiceChannel(players, msg.targetPlayerId, msg.channel)
-        ) {
+        if (!players) return;
+        const result = this.voice.update(meta.roomCode, players, meta.playerId, meta, {
+          channel: msg.channel,
+          muted: msg.muted,
+          deafened: msg.deafened,
+        });
+        if (!result.ok) {
+          this.send(meta.ws, { type: 'error', message: result.error });
           return;
         }
-        this.send(targetEntry.socket.ws, {
+        if (result.changed) {
+          this.broadcastVoiceState(meta.roomCode);
+        }
+      } else if (msg.type === 'voice_signal') {
+        const players = this.manager.getRoomPlayers(meta.roomCode);
+        if (!players) return;
+        const targetSocket = this.voice.resolveSignalTarget(
+          meta.roomCode,
+          players,
+          meta.playerId,
+          meta,
+          msg.targetPlayerId,
+          msg.channel,
+          msg.signal,
+        );
+        if (!targetSocket) return;
+        this.send(targetSocket.ws, {
           type: 'voice_signal',
           fromPlayerId: meta.playerId,
           channel: msg.channel,
           signal: msg.signal,
         });
       } else if (msg.type === 'voice_invite') {
-        if (msg.targetPlayerId === meta.playerId) return;
         const players = this.manager.getRoomPlayers(meta.roomCode);
         if (!players) return;
-        const senderSeat = players.find((p) => p.id === meta.playerId && !p.isBot && !p.kicked);
-        const targetSeat = players.find(
-          (p) => p.id === msg.targetPlayerId && !p.isBot && !p.kicked,
-        );
-        if (!senderSeat || !targetSeat) return;
-        const key = `${meta.roomCode}:${meta.playerId}:${msg.targetPlayerId}`;
         const now = Date.now();
-        if (now - (this.lastVoiceInviteAt.get(key) ?? 0) < VOICE_INVITE_COOLDOWN_MS) {
-          return;
-        }
-        this.lastVoiceInviteAt.set(key, now);
-        const channel = makeVoiceDmChannel(meta.playerId, msg.targetPlayerId);
+        const invite = this.voice.createInvite(
+          meta.roomCode,
+          players,
+          meta.playerId,
+          msg.targetPlayerId,
+          now,
+        );
+        if (!invite) return;
         this.sendToPlayer(meta.roomCode, msg.targetPlayerId, {
           type: 'voice_invite',
           fromPlayerId: meta.playerId,
           fromPlayerName: meta.playerName,
-          channel,
+          channel: invite.channel,
           timestamp: now,
         });
       } else if (msg.type === 'voice_invite_response') {
+        const players = this.manager.getRoomPlayers(meta.roomCode);
+        if (!players || !this.voice.canRespondInvite(players, meta.playerId, msg.fromPlayerId)) {
+          return;
+        }
         if (!msg.accept) {
           this.sendToPlayer(meta.roomCode, msg.fromPlayerId, {
             type: 'voice_invite_declined',
@@ -560,44 +511,20 @@ export class WsHub {
     }
 
     // Reconcile active voice entries against latest seats/teams (e.g. kick or team switch)
-    const voiceMap = this.voiceByRoom.get(code);
-    if (voiceMap && voiceMap.size > 0) {
+    if (this.voice.hasPeers(code)) {
       const players = this.manager.getRoomPlayers(code);
-      if (players) {
-        let changed = false;
-        for (const [pid, entry] of voiceMap) {
-          const seat = players.find((p) => p.id === pid && !p.isBot && !p.kicked);
-          if (!seat) {
-            voiceMap.delete(pid);
-            changed = true;
-          } else if (!canAccessVoiceChannel(players, pid, entry.channel)) {
-            entry.channel = 'table';
-            changed = true;
-          }
-        }
-        if (voiceMap.size === 0) this.voiceByRoom.delete(code);
-        if (changed) this.broadcastVoiceState(code);
+      if (players && this.voice.reconcileRoom(code, players)) {
+        this.broadcastVoiceState(code);
       }
     }
   }
 
-  private getVoicePeers(roomCode: string): VoicePeerState[] {
-    const voiceMap = this.voiceByRoom.get(roomCode.toUpperCase());
-    if (!voiceMap) return [];
-    return Array.from(voiceMap.values()).map((e) => ({
-      playerId: e.playerId,
-      channel: e.channel,
-      muted: e.muted,
-      deafened: e.deafened,
-    }));
-  }
-
   private sendVoiceStateTo(roomCode: string, ws: WebSocket): void {
-    this.send(ws, { type: 'voice_state', peers: this.getVoicePeers(roomCode) });
+    this.send(ws, { type: 'voice_state', peers: this.voice.getPeers(roomCode) });
   }
 
   private broadcastVoiceState(roomCode: string): void {
-    this.broadcastAll(roomCode, { type: 'voice_state', peers: this.getVoicePeers(roomCode) });
+    this.broadcastAll(roomCode, { type: 'voice_state', peers: this.voice.getPeers(roomCode) });
   }
 
   private sendToPlayer(roomCode: string, playerId: string, payload: ServerMessage): void {
@@ -655,8 +582,8 @@ export class WsHub {
       }
     }
     this.rooms.clear();
-    this.voiceByRoom.clear();
-    this.lastVoiceInviteAt.clear();
+    this.voice.clearAll();
+    this.lastNudgeByRoom.clear();
     this.socketsByIp.clear();
     this.totalSockets = 0;
     this.wss.close();

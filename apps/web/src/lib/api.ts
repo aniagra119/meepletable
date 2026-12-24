@@ -250,5 +250,6 @@ export const api = {
     request<ActivitySnapshot>('/api/activity', {
       headers: { 'x-admin-key': adminKey },
     }),
-  getVoiceConfig: () => request<{ iceServers: RTCIceServer[] }>('/api/voice/config'),
+  getVoiceConfig: (token: string) =>
+    request<{ iceServers: RTCIceServer[] }>('/api/voice/config', {}, token),
 };

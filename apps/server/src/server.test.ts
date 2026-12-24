@@ -1724,11 +1724,9 @@ describe('MeepleTable Server Integration', () => {
     const base = `http://127.0.0.1:${addr.port}`;
     const wsBase = `ws://127.0.0.1:${addr.port}/ws`;
 
-    // 1. Default ICE config endpoint
-    const cfgRes = await fetch(`${base}/api/voice/config`);
-    expect(cfgRes.status).toBe(200);
-    const cfg = (await cfgRes.json()) as { iceServers: Array<{ urls: string }> };
-    expect(cfg.iceServers.length).toBeGreaterThanOrEqual(1);
+    // 1. Default ICE config endpoint requires guest auth and disables caching
+    const unauthCfgRes = await fetch(`${base}/api/voice/config`);
+    expect(unauthCfgRes.status).toBe(401);
 
     const createGuest = async (name: string) => {
       const r = await fetch(`${base}/api/guest`, {
@@ -1742,6 +1740,14 @@ describe('MeepleTable Server Integration', () => {
     const g1 = await createGuest('VoiceP1');
     const g2 = await createGuest('VoiceP2');
     const g3 = await createGuest('VoiceP3');
+
+    const cfgRes = await fetch(`${base}/api/voice/config`, {
+      headers: { Authorization: `Bearer ${g1.token}` },
+    });
+    expect(cfgRes.status).toBe(200);
+    expect(cfgRes.headers.get('cache-control')).toContain('no-store');
+    const cfg = (await cfgRes.json()) as { iceServers: Array<{ urls: string }> };
+    expect(cfg.iceServers.length).toBeGreaterThanOrEqual(1);
 
     const { room } = (await (
       await fetch(`${base}/api/rooms`, {
@@ -1873,6 +1879,25 @@ describe('MeepleTable Server Integration', () => {
     );
     ws2.send(JSON.stringify({ type: 'voice_update', channel: dmChannel }));
     await dm2;
+
+    // Malformed signal payload in the same channel MUST be dropped
+    let g2GotBadSignal = false;
+    const badSpy = (raw: WebSocket.RawData) => {
+      const m = JSON.parse(raw.toString()) as ServerMessage;
+      if (m.type === 'voice_signal') g2GotBadSignal = true;
+    };
+    ws2.on('message', badSpy);
+    ws1.send(
+      JSON.stringify({
+        type: 'voice_signal',
+        targetPlayerId: g2.profile.id,
+        channel: dmChannel,
+        signal: { kind: 'offer', sdp: '' },
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 80));
+    ws2.off('message', badSpy);
+    expect(g2GotBadSignal).toBe(false);
 
     const sigRecv = nextWsMessage(ws2, (m) => m.type === 'voice_signal');
     ws1.send(
