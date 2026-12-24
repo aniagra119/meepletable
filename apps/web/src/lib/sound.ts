@@ -262,3 +262,44 @@ export function playVoteToken(): void {
 export function playDreamReveal(): void {
   playSample('dreamReveal', 0.78, false);
 }
+
+function playSynthTone(
+  freqs: readonly number[],
+  durationSec = 0.09,
+  volume = 0.08,
+  type: OscillatorType = 'sine',
+): void {
+  if (!isSoundEnabled() || typeof window === 'undefined') return;
+  const audio = getAudioContext();
+  if (!audio) return;
+  try {
+    const start = audio.currentTime;
+    freqs.forEach((freq, idx) => {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start + idx * (durationSec * 0.85));
+      gain.gain.setValueAtTime(0.0001, start + idx * (durationSec * 0.85));
+      gain.gain.exponentialRampToValueAtTime(volume, start + idx * (durationSec * 0.85) + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + (idx + 1) * durationSec);
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start(start + idx * (durationSec * 0.85));
+      osc.stop(start + (idx + 1) * durationSec + 0.02);
+    });
+  } catch {
+    // ignore oscillator errors
+  }
+}
+
+export function playVoiceJoin(): void {
+  playSynthTone([523.25, 659.25], 0.085, 0.07, 'sine');
+}
+
+export function playVoiceLeave(): void {
+  playSynthTone([587.33, 392.0], 0.085, 0.07, 'sine');
+}
+
+export function playVoiceRing(): void {
+  playSynthTone([783.99, 987.77, 783.99], 0.11, 0.06, 'triangle');
+}

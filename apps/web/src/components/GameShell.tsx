@@ -22,6 +22,8 @@ import { resolveGamePhaseBanner, type GenericViewMeta } from '../games/phaseBann
 import { api } from '../lib/api';
 import { GameEmblem, TABLE_SURFACE_CLASS } from './GameIcons';
 import { RichRulesBody } from './TurnCoach';
+import { VoiceHeaderBar } from './VoiceControls';
+import type { VoiceController } from '../lib/useVoiceChat';
 import {
   isSoundEnabled,
   playCardSnap,
@@ -39,6 +41,7 @@ interface GameShellProps {
   socketError: string | null;
   reactions?: FloatingReaction[];
   lastNudge?: TurnNudgeEvent | null;
+  voice?: VoiceController;
   availableGames?: GameMeta[];
   onClearError: () => void;
   onClearNudge?: () => void;
@@ -73,6 +76,7 @@ export function GameShell({
   socketError,
   reactions = [],
   lastNudge = null,
+  voice,
   availableGames = [],
   onClearError,
   onClearNudge,
@@ -321,7 +325,7 @@ export function GameShell({
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
                             p.connected ? 'bg-emerald-400' : 'bg-slate-600'
@@ -340,6 +344,17 @@ export function GameShell({
                         </span>
                         {p.team && (
                           <span className="uppercase font-bold text-violet-300">• {p.team}</span>
+                        )}
+                        {voice?.voicePeers.some((vp) => vp.playerId === p.id) && (
+                          <span
+                            className={`text-[9.5px] font-semibold px-1.5 rounded-full ${
+                              voice.speakingIds[p.id]
+                                ? 'bg-emerald-500/25 text-emerald-200 animate-pulse'
+                                : 'bg-emerald-500/12 text-emerald-300'
+                            }`}
+                          >
+                            🎙 {voice.speakingIds[p.id] ? 'Speaking' : 'In Voice'}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -398,6 +413,15 @@ export function GameShell({
                         className="px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[10px] font-medium text-sky-200 cursor-pointer"
                       >
                         {p.botTakeover ? 'Restore Human' : 'Bot Stand-In'}
+                      </button>
+                    )}
+                    {canVoteOut && voice && p.connected && (
+                      <button
+                        type="button"
+                        onClick={() => void voice.callPeer1on1(p.id)}
+                        className="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[10px] font-medium text-emerald-200 cursor-pointer"
+                      >
+                        📞 1-on-1
                       </button>
                     )}
                     {canVoteOut && (
@@ -657,6 +681,9 @@ export function GameShell({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {voice && (
+                <VoiceHeaderBar voice={voice} players={room.players} viewerId={viewerId} />
+              )}
               {room.canUndo && room.status === 'playing' && (
                 <button
                   type="button"
@@ -740,6 +767,9 @@ export function GameShell({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {voice && (
+                <VoiceHeaderBar voice={voice} players={room.players} viewerId={viewerId} />
+              )}
               {room.canUndo && room.status === 'playing' && (
                 <button
                   type="button"

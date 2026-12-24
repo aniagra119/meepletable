@@ -21,12 +21,15 @@ import { PLAYER_AVATARS, PLAYER_COLORS, type RoomDetail } from '@meepletable/eng
 import { api } from '../lib/api';
 import { GameCoverBanner, GameEmblem, TABLE_SURFACE_CLASS } from './GameIcons';
 import { RichRulesBody } from './TurnCoach';
+import { VoiceHeaderBar } from './VoiceControls';
+import type { VoiceController } from '../lib/useVoiceChat';
 
 interface LobbyViewProps {
   room: RoomDetail;
   viewerId: string;
   viewerDefaultAvatar?: string;
   token: string;
+  voice?: VoiceController;
   onBack: () => void;
   onRoomClosed?: (message?: string) => void;
   onRoomUpdated: (room: RoomDetail) => void;
@@ -37,6 +40,7 @@ export function LobbyView({
   viewerId,
   viewerDefaultAvatar,
   token,
+  voice,
   onBack,
   onRoomClosed,
   onRoomUpdated,
@@ -165,15 +169,20 @@ export function LobbyView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopyCode}
-            title="Copy room code"
-            className="font-mono text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.10] text-zinc-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5 shrink-0 transition cursor-pointer"
-          >
-            <span>{room.code}</span>
-            {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-zinc-400" />}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {voice && (
+              <VoiceHeaderBar voice={voice} players={room.players} viewerId={viewerId} />
+            )}
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              title="Copy room code"
+              className="font-mono text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.10] text-zinc-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5 shrink-0 transition cursor-pointer"
+            >
+              <span>{room.code}</span>
+              {copiedCode ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-zinc-400" />}
+            </button>
+          </div>
         </div>
       </header>
 

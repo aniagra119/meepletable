@@ -14,6 +14,8 @@ import { LobbyView } from './components/LobbyView';
 import { GameShell } from './components/GameShell';
 import { MatchArchiveView } from './components/MatchArchiveView';
 import { ActivityView } from './components/ActivityView';
+import { VoiceInviteToast, VoiceMixerModal } from './components/VoiceControls';
+import { useVoiceChat } from './lib/useVoiceChat';
 
 function parseRoomFromPath(): string | null {
   const m = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)/);
@@ -54,15 +56,45 @@ export function App() {
     error: socketError,
     reactions,
     lastNudge,
+    voicePeers,
+    incomingVoiceInvite,
+    voiceNotice,
     clearError,
     clearClosedMessage,
     clearNudge,
+    clearVoiceInvite,
+    clearVoiceNotice,
     sendAction,
     sendUndo,
     sendChat,
     sendReaction,
     sendNudge,
+    sendVoiceJoin,
+    sendVoiceLeave,
+    sendVoiceUpdate,
+    sendVoiceSignal,
+    sendVoiceInvite,
+    sendVoiceInviteResponse,
+    setVoiceSignalHandler,
   } = useRoomSocket(session ? activeCode : null, session?.token ?? null);
+
+  const voice = useVoiceChat({
+    roomCode: session ? activeCode : null,
+    viewerId: session?.profile.id ?? null,
+    connected,
+    voicePeers,
+    incomingInvite: incomingVoiceInvite,
+    voiceNotice,
+    sendVoiceJoin,
+    sendVoiceLeave,
+    sendVoiceUpdate,
+    sendVoiceSignal,
+    sendVoiceInvite,
+    sendVoiceInviteResponse,
+    setVoiceSignalHandler,
+    clearVoiceInvite,
+    clearVoiceNotice,
+  });
 
   // Sync browser back/forward navigation
   useEffect(() => {
@@ -213,11 +245,50 @@ export function App() {
   if (activeCode && room) {
     if (room.status === 'lobby') {
       return (
-        <LobbyView
+        <>
+          <LobbyView
+            room={room}
+            viewerId={session.profile.id}
+            viewerDefaultAvatar={session.profile.avatar}
+            token={session.token}
+            voice={voice}
+            onBack={() => {
+              refreshTables();
+              navigateToRoom(null);
+            }}
+            onRoomClosed={(msg) => {
+              if (msg) setShelfNotice(msg);
+              refreshTables();
+              navigateToRoom(null);
+            }}
+            onRoomUpdated={(r: RoomDetail) => setRoom(r)}
+          />
+          <VoiceInviteToast voice={voice} />
+          <VoiceMixerModal voice={voice} room={room} viewerId={session.profile.id} />
+        </>
+      );
+    }
+
+    return (
+      <>
+        <GameShell
           room={room}
           viewerId={session.profile.id}
-          viewerDefaultAvatar={session.profile.avatar}
           token={session.token}
+          connected={connected}
+          restarting={restarting}
+          socketError={socketError}
+          reactions={reactions}
+          lastNudge={lastNudge}
+          voice={voice}
+          availableGames={games}
+          onClearError={clearError}
+          onClearNudge={clearNudge}
+          onAction={(action) => sendAction(action, room.version)}
+          onUndo={sendUndo}
+          onChat={sendChat}
+          onReaction={sendReaction}
+          onNudge={sendNudge}
           onBack={() => {
             refreshTables();
             navigateToRoom(null);
@@ -229,38 +300,9 @@ export function App() {
           }}
           onRoomUpdated={(r: RoomDetail) => setRoom(r)}
         />
-      );
-    }
-
-    return (
-      <GameShell
-        room={room}
-        viewerId={session.profile.id}
-        token={session.token}
-        connected={connected}
-        restarting={restarting}
-        socketError={socketError}
-        reactions={reactions}
-        lastNudge={lastNudge}
-        availableGames={games}
-        onClearError={clearError}
-        onClearNudge={clearNudge}
-        onAction={(action) => sendAction(action, room.version)}
-        onUndo={sendUndo}
-        onChat={sendChat}
-        onReaction={sendReaction}
-        onNudge={sendNudge}
-        onBack={() => {
-          refreshTables();
-          navigateToRoom(null);
-        }}
-        onRoomClosed={(msg) => {
-          if (msg) setShelfNotice(msg);
-          refreshTables();
-          navigateToRoom(null);
-        }}
-        onRoomUpdated={(r: RoomDetail) => setRoom(r)}
-      />
+        <VoiceInviteToast voice={voice} />
+        <VoiceMixerModal voice={voice} room={room} viewerId={session.profile.id} />
+      </>
     );
   }
 

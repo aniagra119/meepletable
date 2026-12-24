@@ -105,6 +105,22 @@ export interface ArchivedMatch {
   sessionStandings: SessionStanding[];
 }
 
+export function makeVoiceDmChannel(idA: string, idB: string): string {
+  return `dm:${[idA, idB].sort().join(':')}`;
+}
+
+export interface VoicePeerState {
+  playerId: string;
+  channel: string;
+  muted: boolean;
+  deafened: boolean;
+}
+
+export type VoiceSignalPayload =
+  | { kind: 'offer'; sdp: string }
+  | { kind: 'answer'; sdp: string }
+  | { kind: 'ice'; candidate: unknown };
+
 export type ClientMessage =
   | { type: 'auth'; token: string }
   | { type: 'action'; action: unknown; expectedVersion?: number }
@@ -112,6 +128,12 @@ export type ClientMessage =
   | { type: 'chat'; text: string; channel?: string }
   | { type: 'reaction'; emoji: string }
   | { type: 'nudge'; targetPlayerId: string }
+  | { type: 'voice_join'; channel: string; muted?: boolean; deafened?: boolean }
+  | { type: 'voice_leave' }
+  | { type: 'voice_update'; channel?: string; muted?: boolean; deafened?: boolean }
+  | { type: 'voice_signal'; targetPlayerId: string; channel: string; signal: VoiceSignalPayload }
+  | { type: 'voice_invite'; targetPlayerId: string }
+  | { type: 'voice_invite_response'; fromPlayerId: string; accept: boolean }
   | { type: 'ping' };
 
 export type ServerMessage =
@@ -125,6 +147,16 @@ export type ServerMessage =
       targetPlayerId: string;
       timestamp: number;
     }
+  | { type: 'voice_state'; peers: VoicePeerState[] }
+  | { type: 'voice_signal'; fromPlayerId: string; channel: string; signal: VoiceSignalPayload }
+  | {
+      type: 'voice_invite';
+      fromPlayerId: string;
+      fromPlayerName: string;
+      channel: string;
+      timestamp: number;
+    }
+  | { type: 'voice_invite_declined'; byPlayerId: string; byPlayerName: string }
   | { type: 'server_restarting'; message: string }
   | { type: 'room_closed'; code: string; message: string }
   | { type: 'error'; message: string; code?: string }

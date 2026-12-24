@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { GameRunner, type ServerMessage } from '@meepletable/engine';
+import { GameRunner, makeVoiceDmChannel, type ServerMessage } from '@meepletable/engine';
 import { createDefaultRegistry } from '@meepletable/games';
 import { createServer, type ServerContext } from './app.js';
 import { openDatabase } from './db/schema.js';
@@ -1707,5 +1707,205 @@ describe('MeepleTable Server Integration', () => {
     expect(recentRes.status).toBe(200);
     const recentJson = (await recentRes.json()) as { matches: Array<{ matchId: string }> };
     expect(recentJson.matches.some((m) => m.matchId === `${roomRes.room.code}-1`)).toBe(true);
+  });
+
+  it('serves ICE config and enforces P2P voice channel isolation, invites, and team-switch eviction', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meepletable-voice-'));
+    const dbPath = join(dir, 'voice.sqlite');
+    const ctx = await createServer({ dbPath, botDelayMs: 0, rateLimit: false });
+    cleanups.push(async () => {
+      await ctx.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    await ctx.app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = ctx.app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('Expected TCP address');
+    const base = `http://127.0.0.1:${addr.port}`;
+    const wsBase = `ws://127.0.0.1:${addr.port}/ws`;
+
+    // 1. Default ICE config endpoint
+    const cfgRes = await fetch(`${base}/api/voice/config`);
+    expect(cfgRes.status).toBe(200);
+    const cfg = (await cfgRes.json()) as { iceServers: Array<{ urls: string }> };
+    expect(cfg.iceServers.length).toBeGreaterThanOrEqual(1);
+
+    const createGuest = async (name: string) => {
+      const r = await fetch(`${base}/api/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      return (await r.json()) as { token: string; profile: { id: string; name: string } };
+    };
+
+    const g1 = await createGuest('VoiceP1');
+    const g2 = await createGuest('VoiceP2');
+    const g3 = await createGuest('VoiceP3');
+
+    const { room } = (await (
+      await fetch(`${base}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+        body: JSON.stringify({ gameId: 'decrypto' }),
+      })
+    ).json()) as { room: { code: string } };
+
+    await fetch(`${base}/api/rooms/${room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g2.token}` },
+    });
+    await fetch(`${base}/api/rooms/${room.code}/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${g3.token}` },
+    });
+
+    // Place g1 on white, g2 on black, g3 on white
+    await fetch(`${base}/api/rooms/${room.code}/team`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ team: 'white' }),
+    });
+    await fetch(`${base}/api/rooms/${room.code}/team`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g2.token}` },
+      body: JSON.stringify({ team: 'black' }),
+    });
+    await fetch(`${base}/api/rooms/${room.code}/team`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g3.token}` },
+      body: JSON.stringify({ team: 'white' }),
+    });
+
+    const openWs = async (token: string) => {
+      const ws = new WebSocket(`${wsBase}?room=${room.code}`);
+      await new Promise<void>((res, rej) => {
+        ws.once('open', () => res());
+        ws.once('error', rej);
+      });
+      const authed = nextWsMessage(ws, (m) => m.type === 'voice_state');
+      ws.send(JSON.stringify({ type: 'auth', token }));
+      await authed;
+      cleanups.push(() => {
+        ws.close();
+      });
+      return ws;
+    };
+
+    const ws1 = await openWs(g1.token);
+    const ws2 = await openWs(g2.token);
+    const ws3 = await openWs(g3.token);
+
+    // 2. White-team player cannot join black team's voice channel
+    const denyErr = nextWsMessage(ws1, (m) => m.type === 'error');
+    ws1.send(JSON.stringify({ type: 'voice_join', channel: 'team:black' }));
+    expect((await denyErr).type).toBe('error');
+
+    // 3. White-team player joins team:white, black-team joins team:black
+    const v1 = nextWsMessage(ws1, (m) => m.type === 'voice_state' && m.peers.length === 1);
+    ws1.send(JSON.stringify({ type: 'voice_join', channel: 'team:white' }));
+    await v1;
+
+    const v2 = nextWsMessage(ws2, (m) => m.type === 'voice_state' && m.peers.length === 2);
+    ws2.send(JSON.stringify({ type: 'voice_join', channel: 'team:black' }));
+    await v2;
+
+    // Cross-channel WebRTC signal from team:white -> team:black MUST be dropped
+    let g2GotCrossSignal = false;
+    const crossSpy = (raw: WebSocket.RawData) => {
+      const m = JSON.parse(raw.toString()) as ServerMessage;
+      if (m.type === 'voice_signal') g2GotCrossSignal = true;
+    };
+    ws2.on('message', crossSpy);
+    ws1.send(
+      JSON.stringify({
+        type: 'voice_signal',
+        targetPlayerId: g2.profile.id,
+        channel: 'team:white',
+        signal: { kind: 'offer', sdp: 'v=0' },
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 80));
+    ws2.off('message', crossSpy);
+    expect(g2GotCrossSignal).toBe(false);
+
+    // 4. Team switch in Lobby automatically moves g1 from team:white to table
+    const evicted = nextWsMessage(
+      ws1,
+      (m) =>
+        m.type === 'voice_state' &&
+        m.peers.some((p) => p.playerId === g1.profile.id && p.channel === 'table'),
+    );
+    await fetch(`${base}/api/rooms/${room.code}/team`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${g1.token}` },
+      body: JSON.stringify({ team: 'black' }),
+    });
+    await evicted;
+
+    // 5. Private 1-on-1 DM channel invite, isolation against g3, and signal forwarding
+    const dmChannel = makeVoiceDmChannel(g1.profile.id, g2.profile.id);
+    const inviteRecv = nextWsMessage(ws2, (m) => m.type === 'voice_invite');
+    ws1.send(JSON.stringify({ type: 'voice_invite', targetPlayerId: g2.profile.id }));
+    const inv = (await inviteRecv) as Extract<ServerMessage, { type: 'voice_invite' }>;
+    expect(inv.channel).toBe(dmChannel);
+
+    // Third-party g3 MUST be rejected from joining g1:g2 DM channel
+    const dmReject = nextWsMessage(ws3, (m) => m.type === 'error');
+    ws3.send(JSON.stringify({ type: 'voice_join', channel: dmChannel }));
+    expect((await dmReject).type).toBe('error');
+
+    // g1 & g2 both join DM -> signal relays directly
+    const dm1 = nextWsMessage(
+      ws1,
+      (m) =>
+        m.type === 'voice_state' &&
+        m.peers.some((p) => p.playerId === g1.profile.id && p.channel === dmChannel),
+    );
+    ws1.send(JSON.stringify({ type: 'voice_update', channel: dmChannel }));
+    await dm1;
+
+    const dm2 = nextWsMessage(
+      ws2,
+      (m) =>
+        m.type === 'voice_state' &&
+        m.peers.some((p) => p.playerId === g2.profile.id && p.channel === dmChannel),
+    );
+    ws2.send(JSON.stringify({ type: 'voice_update', channel: dmChannel }));
+    await dm2;
+
+    const sigRecv = nextWsMessage(ws2, (m) => m.type === 'voice_signal');
+    ws1.send(
+      JSON.stringify({
+        type: 'voice_signal',
+        targetPlayerId: g2.profile.id,
+        channel: dmChannel,
+        signal: { kind: 'offer', sdp: 'v=0-dm' },
+      }),
+    );
+    const sig = (await sigRecv) as Extract<ServerMessage, { type: 'voice_signal' }>;
+    expect(sig.fromPlayerId).toBe(g1.profile.id);
+    expect(sig.channel).toBe(dmChannel);
+    expect(sig.signal).toEqual({ kind: 'offer', sdp: 'v=0-dm' });
+
+    // Decline notification works cleanly
+    const declinedRecv = nextWsMessage(ws1, (m) => m.type === 'voice_invite_declined');
+    ws2.send(
+      JSON.stringify({
+        type: 'voice_invite_response',
+        fromPlayerId: g1.profile.id,
+        accept: false,
+      }),
+    );
+    const declined = (await declinedRecv) as Extract<ServerMessage, { type: 'voice_invite_declined' }>;
+    expect(declined.byPlayerId).toBe(g2.profile.id);
+
+    // Disconnect cleanup removes g2 from voice state
+    const leftState = nextWsMessage(
+      ws1,
+      (m) => m.type === 'voice_state' && !m.peers.some((p) => p.playerId === g2.profile.id),
+    );
+    ws2.close();
+    await leftState;
   });
 });

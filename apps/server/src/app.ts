@@ -161,7 +161,9 @@ export async function createServer(config: ServerConfig = {}): Promise<ServerCon
   const styleSrcAllow = cdnOrigin
     ? `'self' ${cdnOrigin} 'unsafe-inline' https://fonts.googleapis.com`
     : "'self' 'unsafe-inline' https://fonts.googleapis.com";
-  const mediaSrcAllow = cdnOrigin ? `'self' ${cdnOrigin}` : "'self'";
+  const mediaSrcAllow = cdnOrigin
+    ? `'self' ${cdnOrigin} blob: mediastream:`
+    : `'self' blob: mediastream:`;
   const imgSrcAllow = cdnOrigin ? `'self' ${cdnOrigin} data: blob:` : "'self' data: blob:";
   const connectSrcAllow = cdnOrigin ? `'self' ${cdnOrigin} ws: wss:` : "'self' ws: wss:";
 

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChatMessage, ClientMessage, RoomDetail, ServerMessage } from '@meepletable/engine';
+import type {
+  ChatMessage,
+  ClientMessage,
+  RoomDetail,
+  ServerMessage,
+  VoicePeerState,
+  VoiceSignalPayload,
+} from '@meepletable/engine';
 import { api } from './api';
 
 export interface FloatingReaction {
@@ -18,6 +25,20 @@ export interface TurnNudgeEvent {
   timestamp: number;
 }
 
+export interface IncomingVoiceInvite {
+  id: number;
+  fromPlayerId: string;
+  fromPlayerName: string;
+  channel: string;
+  timestamp: number;
+}
+
+export interface VoiceSignalEvent {
+  fromPlayerId: string;
+  channel: string;
+  signal: VoiceSignalPayload;
+}
+
 export function useRoomSocket(code: string | null, token: string | null) {
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [connected, setConnected] = useState(false);
@@ -26,15 +47,29 @@ export function useRoomSocket(code: string | null, token: string | null) {
   const [error, setError] = useState<string | null>(null);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [lastNudge, setLastNudge] = useState<TurnNudgeEvent | null>(null);
+  const [voicePeers, setVoicePeers] = useState<VoicePeerState[]>([]);
+  const [incomingVoiceInvite, setIncomingVoiceInvite] = useState<IncomingVoiceInvite | null>(null);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const closedByServerRef = useRef(false);
   const eventSeqRef = useRef(0);
+  const voiceSignalHandlerRef = useRef<((msg: VoiceSignalEvent) => void) | null>(null);
+  const inviteClearTimerRef = useRef<number | undefined>(undefined);
+  const noticeClearTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (!code) return;
+    if (!code) {
+      setVoicePeers([]);
+      setIncomingVoiceInvite(null);
+      setVoiceNotice(null);
+      return;
+    }
     let cancelled = false;
     closedByServerRef.current = false;
     setClosedMessage(null);
+    setVoicePeers([]);
+    setIncomingVoiceInvite(null);
+    setVoiceNotice(null);
     let retryMs = 800;
     let retryTimer: number | undefined;
     let pingTimer: number | undefined;
@@ -125,11 +160,38 @@ export function useRoomSocket(code: string | null, token: string | null) {
               targetPlayerId: msg.targetPlayerId,
               timestamp: msg.timestamp,
             });
+          } else if (msg.type === 'voice_state') {
+            setVoicePeers(msg.peers);
+          } else if (msg.type === 'voice_signal') {
+            voiceSignalHandlerRef.current?.({
+              fromPlayerId: msg.fromPlayerId,
+              channel: msg.channel,
+              signal: msg.signal,
+            });
+          } else if (msg.type === 'voice_invite') {
+            const id = ++eventSeqRef.current;
+            setIncomingVoiceInvite({
+              id,
+              fromPlayerId: msg.fromPlayerId,
+              fromPlayerName: msg.fromPlayerName,
+              channel: msg.channel,
+              timestamp: msg.timestamp,
+            });
+            if (inviteClearTimerRef.current) window.clearTimeout(inviteClearTimerRef.current);
+            inviteClearTimerRef.current = window.setTimeout(() => {
+              setIncomingVoiceInvite((cur) => (cur?.id === id ? null : cur));
+            }, 25_000);
+          } else if (msg.type === 'voice_invite_declined') {
+            setVoiceNotice(`${msg.byPlayerName} declined the 1-on-1 call`);
+            if (noticeClearTimerRef.current) window.clearTimeout(noticeClearTimerRef.current);
+            noticeClearTimerRef.current = window.setTimeout(() => setVoiceNotice(null), 4000);
           } else if (msg.type === 'server_restarting') {
             setRestarting(true);
           } else if (msg.type === 'room_closed') {
             closedByServerRef.current = true;
             setRoom(null);
+            setVoicePeers([]);
+            setIncomingVoiceInvite(null);
             setClosedMessage(msg.message);
           } else if (msg.type === 'error') {
             if (msg.code === 'CONFLICT') {
@@ -203,6 +265,8 @@ export function useRoomSocket(code: string | null, token: string | null) {
     return () => {
       cancelled = true;
       clearTimers();
+      if (inviteClearTimerRef.current) window.clearTimeout(inviteClearTimerRef.current);
+      if (noticeClearTimerRef.current) window.clearTimeout(noticeClearTimerRef.current);
       window.removeEventListener('online', probeOrReconnect);
       document.removeEventListener('visibilitychange', onVisibility);
       wsRef.current?.close();
@@ -219,6 +283,13 @@ export function useRoomSocket(code: string | null, token: string | null) {
     return false;
   }, []);
 
+  const setVoiceSignalHandler = useCallback(
+    (handler: ((msg: VoiceSignalEvent) => void) | null) => {
+      voiceSignalHandlerRef.current = handler;
+    },
+    [],
+  );
+
   return {
     room,
     setRoom,
@@ -228,9 +299,20 @@ export function useRoomSocket(code: string | null, token: string | null) {
     error,
     reactions,
     lastNudge,
+    voicePeers,
+    incomingVoiceInvite,
+    voiceNotice,
     clearError: () => setError(null),
     clearClosedMessage: () => setClosedMessage(null),
     clearNudge: () => setLastNudge(null),
+    clearVoiceInvite: () => {
+      if (inviteClearTimerRef.current) window.clearTimeout(inviteClearTimerRef.current);
+      setIncomingVoiceInvite(null);
+    },
+    clearVoiceNotice: () => {
+      if (noticeClearTimerRef.current) window.clearTimeout(noticeClearTimerRef.current);
+      setVoiceNotice(null);
+    },
     sendAction: (action: unknown, expectedVersion?: number) =>
       sendMessage({ type: 'action', action, expectedVersion }),
     sendUndo: () => sendMessage({ type: 'undo' }),
@@ -238,5 +320,31 @@ export function useRoomSocket(code: string | null, token: string | null) {
       sendMessage({ type: 'chat', text, channel }),
     sendReaction: (emoji: string) => sendMessage({ type: 'reaction', emoji }),
     sendNudge: (targetPlayerId: string) => sendMessage({ type: 'nudge', targetPlayerId }),
+    sendVoiceJoin: useCallback(
+      (channel: string, muted?: boolean, deafened?: boolean) =>
+        sendMessage({ type: 'voice_join', channel, muted, deafened }),
+      [sendMessage],
+    ),
+    sendVoiceLeave: useCallback(() => sendMessage({ type: 'voice_leave' }), [sendMessage]),
+    sendVoiceUpdate: useCallback(
+      (patch: { channel?: string; muted?: boolean; deafened?: boolean }) =>
+        sendMessage({ type: 'voice_update', ...patch }),
+      [sendMessage],
+    ),
+    sendVoiceSignal: useCallback(
+      (targetPlayerId: string, channel: string, signal: VoiceSignalPayload) =>
+        sendMessage({ type: 'voice_signal', targetPlayerId, channel, signal }),
+      [sendMessage],
+    ),
+    sendVoiceInvite: useCallback(
+      (targetPlayerId: string) => sendMessage({ type: 'voice_invite', targetPlayerId }),
+      [sendMessage],
+    ),
+    sendVoiceInviteResponse: useCallback(
+      (fromPlayerId: string, accept: boolean) =>
+        sendMessage({ type: 'voice_invite_response', fromPlayerId, accept }),
+      [sendMessage],
+    ),
+    setVoiceSignalHandler,
   };
 }
