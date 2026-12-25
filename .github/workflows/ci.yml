@@ -116,7 +116,7 @@ jobs:
           pnpm --filter @meepletable/web build
 
       - name: Configure AWS credentials via GitHub OIDC (no static keys)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
           aws-region: ap-south-1
@@ -168,7 +168,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure AWS credentials via GitHub OIDC (no static keys)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
           aws-region: ap-south-1
