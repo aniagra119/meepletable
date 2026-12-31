@@ -72,7 +72,8 @@ export type SplendorAction =
   | { type: 'RESERVE_CARD'; tier: CardTier; cardId?: string }
   | { type: 'BUY_CARD'; source: 'market' | 'reserved'; cardId: string; tier?: CardTier }
   | { type: 'RETURN_TOKENS'; tokens: Partial<TokenBank> }
-  | { type: 'CHOOSE_NOBLE'; nobleId: string };
+  | { type: 'CHOOSE_NOBLE'; nobleId: string }
+  | { type: 'PASS' };
 
 export interface SplendorReservedView {
   id?: string;

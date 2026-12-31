@@ -25,22 +25,22 @@ interface CardTemplate {
   offsets: Array<[number, number]>;
 }
 
-// 8 cards per bonus color × 5 = 40 Level 1 cards
+// 8 cards per bonus color × 5 = 40 Level 1 cards (exact official cost patterns)
 const TIER_1_TEMPLATES: readonly CardTemplate[] = [
   { points: 0, offsets: [[1, 1], [2, 1], [3, 1], [4, 1]] },
-  { points: 0, offsets: [[1, 1], [2, 1], [3, 1], [4, 2]] },
+  { points: 0, offsets: [[1, 2], [2, 1], [3, 1], [4, 1]] },
   { points: 0, offsets: [[1, 2], [2, 2], [3, 1]] },
-  { points: 0, offsets: [[1, 3]] },
-  { points: 0, offsets: [[2, 2], [4, 1]] },
+  { points: 0, offsets: [[0, 1], [2, 3], [3, 1]] },
+  { points: 0, offsets: [[2, 2], [4, 2]] },
   { points: 0, offsets: [[1, 2], [4, 1]] },
-  { points: 0, offsets: [[2, 2], [3, 2], [4, 1]] },
+  { points: 0, offsets: [[1, 3]] },
   { points: 1, offsets: [[3, 4]] },
 ];
 
-// 6 cards per bonus color × 5 = 30 Level 2 cards
+// 6 cards per bonus color × 5 = 30 Level 2 cards (exact official cost patterns)
 const TIER_2_TEMPLATES: readonly CardTemplate[] = [
   { points: 1, offsets: [[2, 3], [3, 2], [4, 2]] },
-  { points: 1, offsets: [[1, 2], [2, 3], [0, 2]] },
+  { points: 1, offsets: [[0, 2], [1, 3], [4, 3]] },
   { points: 2, offsets: [[3, 5]] },
   { points: 2, offsets: [[2, 1], [3, 4], [4, 2]] },
   { points: 2, offsets: [[1, 3], [2, 5]] },

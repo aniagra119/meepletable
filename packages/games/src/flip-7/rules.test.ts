@@ -214,4 +214,131 @@ describe('Flip 7 rules & invariants', () => {
     // Third card (12) must remain untouched in deck
     expect(f3.snapshot.state.deck).toHaveLength(1);
   });
+
+  it('plays tiebreaker round when leaders tie at >= targetScore, ends when sole leader emerges', () => {
+    const runner = new GameRunner(flip7Game);
+    const base = runner.init(seats(2), { targetScore: 200 }, 21).state;
+    const ten: Extract<Flip7Card, { kind: 'number' }> = {
+      id: 'n10',
+      kind: 'number',
+      value: 10,
+      label: '10',
+    };
+    const tiedRes = runner.dispatch(
+      {
+        state: {
+          ...base,
+          phase: 'TURN',
+          turnIndex: 0,
+          pendingActions: [],
+          dealingQueue: [],
+          players: [
+            { ...base.players[0]!, status: 'active', score: 190, numbers: [ten], modifiers: [] },
+            { ...base.players[1]!, status: 'stayed', score: 190, numbers: [ten], modifiers: [] },
+          ],
+        },
+        rngState: 1,
+        undoStack: [],
+        log: [],
+        version: 0,
+      },
+      'p1',
+      { type: 'STAY' },
+      false,
+    );
+    expect(tiedRes.ok).toBe(true);
+    if (!tiedRes.ok) return;
+    expect(tiedRes.snapshot.state.phase).toBe('ROUND_SUMMARY');
+    expect(tiedRes.snapshot.state.lastEvent).toContain('tiebreaker round');
+
+    const soleLeaderRes = runner.dispatch(
+      {
+        state: {
+          ...base,
+          phase: 'TURN',
+          turnIndex: 0,
+          pendingActions: [],
+          dealingQueue: [],
+          players: [
+            { ...base.players[0]!, status: 'active', score: 195, numbers: [ten], modifiers: [] },
+            { ...base.players[1]!, status: 'stayed', score: 190, numbers: [ten], modifiers: [] },
+          ],
+        },
+        rngState: 1,
+        undoStack: [],
+        log: [],
+        version: 0,
+      },
+      'p1',
+      { type: 'STAY' },
+      false,
+    );
+    expect(soleLeaderRes.ok).toBe(true);
+    if (!soleLeaderRes.ok) return;
+    expect(soleLeaderRes.snapshot.state.phase).toBe('GAME_OVER');
+  });
+
+  it('auto-equips deferred Second Chance if owner consumed their first shield mid-Flip Three', () => {
+    const runner = new GameRunner(flip7Game);
+    const base = runner.init(seats(2), undefined, 22).state;
+    const sc1: Extract<Flip7Card, { kind: 'action' }> = {
+      id: 'sc-1',
+      kind: 'action',
+      action: 'second_chance',
+      label: 'Second Chance',
+    };
+    const sc2: Extract<Flip7Card, { kind: 'action' }> = {
+      id: 'sc-2',
+      kind: 'action',
+      action: 'second_chance',
+      label: 'Second Chance',
+    };
+    const f3: Extract<Flip7Card, { kind: 'action' }> = {
+      id: 'f3-sc',
+      kind: 'action',
+      action: 'flip_three',
+      label: 'Flip Three',
+    };
+    const res = runner.dispatch(
+      {
+        state: {
+          ...base,
+          phase: 'RESOLVE_ACTION',
+          turnIndex: 0,
+          dealingQueue: [],
+          pendingActions: [{ ownerId: 'p1', card: f3 }],
+          deck: [
+            sc2, // 1st flip: p2 already has sc1, so sc2 is deferred
+            { id: 'c4a', kind: 'number', value: 4, label: '4' }, // 2nd flip: dup 4 consumes sc1
+            { id: 'c9', kind: 'number', value: 9, label: '9' }, // 3rd flip: normal card
+          ],
+          players: [
+            { ...base.players[0]!, status: 'active', numbers: [], modifiers: [], hasSecondChance: false, secondChanceCard: null },
+            {
+              ...base.players[1]!,
+              status: 'active',
+              numbers: [{ id: 'c4b', kind: 'number', value: 4, label: '4' }],
+              modifiers: [],
+              hasSecondChance: true,
+              secondChanceCard: sc1,
+            },
+          ],
+        },
+        rngState: 1,
+        undoStack: [],
+        log: [],
+        version: 0,
+      },
+      'p1',
+      { type: 'RESOLVE_ACTION', targetPlayerId: 'p2' },
+      false,
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.snapshot.state.phase).toBe('TURN');
+    expect(res.snapshot.state.pendingActions).toHaveLength(0);
+    expect(res.snapshot.state.players[1]!.hasSecondChance).toBe(true);
+    expect(res.snapshot.state.players[1]!.secondChanceCard?.id).toBe('sc-2');
+    expect(res.snapshot.state.lastEvent).toContain('kept their spare Second Chance');
+  });
 });

@@ -164,4 +164,92 @@ describe('Splendor rules & invariants', () => {
     expect(tieScores[0]!.rank).toBe(1);
     expect(tieScores[1]!.rank).toBe(2);
   });
+
+  it('matches exact official Space Cowboys cost distributions for Tier 1 and Tier 2', () => {
+    const sig = (cost: Record<string, number>) =>
+      Object.values(cost)
+        .filter((v) => v > 0)
+        .sort((a, b) => b - a)
+        .join('-');
+
+    const countBy = (tier: 1 | 2 | 3) => {
+      const m = new Map<string, number>();
+      for (const c of SPLENDOR_DECK_DATA.filter((d) => d.tier === tier)) {
+        const key = `${c.points}pt:${sig(c.cost)}`;
+        m.set(key, (m.get(key) ?? 0) + 1);
+      }
+      return Object.fromEntries(m.entries());
+    };
+
+    expect(countBy(1)).toEqual({
+      '0pt:1-1-1-1': 5,
+      '0pt:2-1-1-1': 5,
+      '0pt:2-2-1': 5,
+      '0pt:3-1-1': 5,
+      '0pt:2-2': 5,
+      '0pt:2-1': 5,
+      '0pt:3': 5,
+      '1pt:4': 5,
+    });
+    expect(countBy(2)).toEqual({
+      '1pt:3-2-2': 5,
+      '1pt:3-3-2': 5,
+      '2pt:5': 5,
+      '2pt:4-2-1': 5,
+      '2pt:5-3': 5,
+      '3pt:6': 5,
+    });
+    expect(countBy(3)).toEqual({
+      '3pt:5-3-3-3': 5,
+      '4pt:7': 5,
+      '4pt:6-3-3': 5,
+      '5pt:7-3': 5,
+    });
+  });
+
+  it('rejects PASS when a legal move exists and permits PASS on a true deadlock', () => {
+    const runner = new GameRunner(splendorGame);
+    const snap = runner.init(seats(2), undefined, 77);
+    expect(runner.dispatch(snap, 'p1', { type: 'PASS' }, false).ok).toBe(false);
+
+    const expensive = {
+      id: 'exp-1',
+      tier: 3 as const,
+      bonus: 'black' as const,
+      points: 5,
+      cost: { white: 7, blue: 3, green: 0, red: 0, black: 0 },
+    };
+    const deadlocked = {
+      ...snap,
+      state: {
+        ...snap.state,
+        phase: 'PLAY' as const,
+        turnIndex: 0,
+        supply: { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 },
+        decks: { 1: [], 2: [], 3: [] },
+        market: { 1: [expensive, null, null, null], 2: [null, null, null, null], 3: [null, null, null, null] },
+        players: [
+          {
+            ...snap.state.players[0]!,
+            tokens: { white: 0, blue: 0, green: 0, red: 0, black: 0, gold: 0 },
+            purchased: [],
+            reserved: [
+              { card: { ...expensive, id: 'r1' }, isBlind: false },
+              { card: { ...expensive, id: 'r2' }, isBlind: false },
+              { card: { ...expensive, id: 'r3' }, isBlind: false },
+            ],
+          },
+          snap.state.players[1]!,
+        ],
+      },
+    };
+    const botMove = splendorGame.botAction(deadlocked.state, 'p1', { next: () => 0 } as never);
+    expect(botMove).toEqual({ type: 'PASS' });
+
+    const passRes = runner.dispatch(deadlocked, 'p1', { type: 'PASS' }, false);
+    expect(passRes.ok).toBe(true);
+    if (!passRes.ok) return;
+    expect(passRes.snapshot.state.turnIndex).toBe(1);
+    expect(passRes.snapshot.state.lastActionSummary).toContain('passed');
+  });
 });

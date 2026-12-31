@@ -17,7 +17,7 @@
 
 ## 4. Faraway (2–6 players)
 - **Components:** 68 Region cards (durations `1–68`) + 45 Sanctuary cards.
-- **Flow (8 Rounds):** Simultaneously play 1 Region from hand left-to-right, then resolve in ascending duration order: earn a Sanctuary (`1 + visible Clues` drawn, keep 1) if your new duration exceeds your previous card's duration, then draft 1 Region from the center market.
+- **Flow (8 Rounds):** Simultaneously play 1 Region from hand left-to-right, then resolve in ascending duration order: first draft 1 Region from the center market (except final round), then earn a Sanctuary (`1 + visible Clues` drawn, keep 1) if your new duration exceeds your previous card's duration.
 - **Reverse Scoring:** Regions score right-to-left (`8 → 1`); each card's prerequisites and quest only see cards to its right plus Sanctuaries.
 
 ## 5. Classic Art (2–5 players)
@@ -47,9 +47,9 @@
 ## 10. Flip 7 (2–8 players)
 - **Deck (94 cards):** 79 Numbers (`1× 0`, `n× n` for `1–12`), 9 Actions (`3× Freeze`, `3× Flip Three`, `3× Second Chance`), 6 Modifiers (`+2, +4, +6, +8, +10, ×2`).
 - **Flow:** Hit or Stay. Duplicate number busts (`0 pts`) unless blocked by `Second Chance`. Collecting 7 unique numbers triggers **Flip 7 (`+15` bonus)** and ends the round immediately.
-- **Scoring:** `(numberSum × (has ×2 ? 2 : 1)) + flatModifiers + (flipped7 ? 15 : 0)`. First to 200 pts (120 Quick) wins.
+- **Scoring:** `(numberSum × (has ×2 ? 2 : 1)) + flatModifiers + (flipped7 ? 15 : 0)`. First sole leader to 200+ pts (120 Quick) wins; ties play tiebreaker round(s).
 
 ## 11. Flip 7: With a Vengeance (2–8 players)
 - **Deck (108 cards):** 92 Numbers (`1× 0` Zero Curse, `1–6`, `6× 7` + `1× Unlucky 7`, `8–12`, `12× 13` + `1× Lucky 13`), 6 Red Negative Modifiers (`÷2, -2, -4, -6, -8, -10`), 10 Vengeance Actions (`2×` each: `Flip Four`, `Just One More`, `Steal`, `Swap`, `Discard`).
 - **Special Rules:** Stayed players remain valid targets until round end. `0` forces you to keep hitting & zeros your number sum unless Flip 7; `Unlucky 7` wipes your row without busting; `Lucky 13` lets you hold two `13`s safely (3rd busts!).
-- **Scoring:** `max(0, floor((zeroed ? 0 : numberSum) / (has ÷2 ? 2 : 1)) - flatPenalties) + (flipped7 ? 15 : 0)`. First to 200 pts (120 Quick) wins.
+- **Scoring:** `max(0, floor((zeroed ? 0 : numberSum) / (has ÷2 ? 2 : 1)) - flatPenalties) + (flipped7 ? 15 : 0)`. First sole leader to 200+ pts (120 Quick) wins; ties play tiebreaker round(s).

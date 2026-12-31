@@ -279,4 +279,67 @@ describe('Flip 7: With a Vengeance rules & invariants', () => {
     expect(swapRes.snapshot.state.players[0]!.status).toBe('busted');
     expect(swapRes.snapshot.state.players[1]!.status).toBe('busted');
   });
+
+  it('plays tiebreaker round when leaders tie at >= targetScore, ends when sole leader emerges', () => {
+    const runner = new GameRunner(flip7VengeanceGame);
+    const base = runner.init(seats(2), { targetScore: 200 }, 23).state;
+    const twelve: Extract<VengeanceCard, { kind: 'number' }> = {
+      id: 'n12',
+      kind: 'number',
+      value: 12,
+      label: '12',
+    };
+    const tiedRes = runner.dispatch(
+      {
+        state: {
+          ...base,
+          phase: 'TURN',
+          turnIndex: 0,
+          pendingQueue: [],
+          dealingQueue: [],
+          players: [
+            { ...base.players[0]!, status: 'active', score: 188, numbers: [twelve], modifiers: [] },
+            { ...base.players[1]!, status: 'stayed', score: 188, numbers: [twelve], modifiers: [] },
+          ],
+        },
+        rngState: 1,
+        undoStack: [],
+        log: [],
+        version: 0,
+      },
+      'p1',
+      { type: 'STAY' },
+      false,
+    );
+    expect(tiedRes.ok).toBe(true);
+    if (!tiedRes.ok) return;
+    expect(tiedRes.snapshot.state.phase).toBe('ROUND_SUMMARY');
+    expect(tiedRes.snapshot.state.lastEvent).toContain('tiebreaker round');
+
+    const soleRes = runner.dispatch(
+      {
+        state: {
+          ...base,
+          phase: 'TURN',
+          turnIndex: 0,
+          pendingQueue: [],
+          dealingQueue: [],
+          players: [
+            { ...base.players[0]!, status: 'active', score: 190, numbers: [twelve], modifiers: [] },
+            { ...base.players[1]!, status: 'stayed', score: 188, numbers: [twelve], modifiers: [] },
+          ],
+        },
+        rngState: 1,
+        undoStack: [],
+        log: [],
+        version: 0,
+      },
+      'p1',
+      { type: 'STAY' },
+      false,
+    );
+    expect(soleRes.ok).toBe(true);
+    if (!soleRes.ok) return;
+    expect(soleRes.snapshot.state.phase).toBe('GAME_OVER');
+  });
 });

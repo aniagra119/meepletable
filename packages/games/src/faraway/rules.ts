@@ -239,8 +239,8 @@ export const farawayGame: GameDefinition<
     accentColor: '#06b6d4',
     rulesSummary: [
       'Over 8 rounds, simultaneously pick 1 Region card from your hand of 3 to add to the right end of your journey.',
-      'Resolve in ascending order of Duration number: if your new card is higher than your previous card, draw 1 + Clues Sanctuaries and keep 1.',
-      'Then draft 1 new Region from the center market (except on the final round).',
+      'Resolve in ascending order of Duration: first draft 1 new Region from the center market (except on the final round).',
+      'Then, if your new card is higher than your previous card, draw 1 + Clues Sanctuaries and keep 1.',
       'At game end, flip your row face down and score RIGHT-TO-LEFT: each card only sees itself, cards to its right, and your Sanctuaries!',
     ],
   },

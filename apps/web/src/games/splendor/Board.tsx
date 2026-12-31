@@ -87,6 +87,27 @@ export function SplendorBoard({ view, viewerId, isYourTurn, onAction }: GameBoar
   const nonEmptyColors = GEM_COLORS.filter((c) => view.supply[c] > 0);
   const maxTakeable = Math.min(3, nonEmptyColors.length);
 
+  const hasAnyStandardMove = useMemo(() => {
+    if (nonEmptyColors.length > 0) return true;
+    if (!me) return false;
+    const anyCardAvailable = ([1, 2, 3] as CardTier[]).some(
+      (t) => view.market[t].some((c) => c !== null) || view.deckCounts[t] > 0,
+    );
+    if (me.reservedCount < 3 && anyCardAvailable) return true;
+    if (
+      me.reserved.some(
+        (r) => !r.hidden && r.cost && affordCheck({ cost: r.cost }, myBonuses, myTokens).canAfford,
+      )
+    ) {
+      return true;
+    }
+    return ([1, 2, 3] as CardTier[]).some((t) =>
+      view.market[t].some(
+        (c) => c !== null && affordCheck(c, myBonuses, myTokens).canAfford,
+      ),
+    );
+  }, [me, myBonuses, myTokens, nonEmptyColors.length, view.deckCounts, view.market]);
+
   const isTakeValid =
     (selectedGems.length === 2 &&
       selectedGems[0] === selectedGems[1] &&
@@ -275,6 +296,15 @@ export function SplendorBoard({ view, viewerId, isYourTurn, onAction }: GameBoar
               ))}
               <SplendorGemChip color="gold" count={view.supply.gold} disabled />
             </div>
+            {canActPlay && !hasAnyStandardMove && (
+              <button
+                type="button"
+                onClick={() => onAction({ type: 'PASS' })}
+                className="h-8 px-3 rounded-lg bg-amber-500/20 border border-amber-300/45 text-amber-100 font-bold text-[11px] hover:bg-amber-500/30 transition cursor-pointer shrink-0"
+              >
+                Pass Turn (No Legal Moves)
+              </button>
+            )}
           </div>
 
           {selectedGems.length > 0 && canActPlay && (

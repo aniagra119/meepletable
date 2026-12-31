@@ -250,14 +250,19 @@ function finalizeRound(state: VengeanceState, reason: string): VengeanceState {
       ],
     };
   });
-  const anyReached = nextPlayers.some((p) => p.score >= state.targetScore);
+  const maxScore = Math.max(...nextPlayers.map((p) => p.score));
+  const leaders = nextPlayers.filter((p) => p.score === maxScore);
+  const gameOver = maxScore >= state.targetScore && leaders.length === 1;
+  const tiedAtTarget = maxScore >= state.targetScore && leaders.length > 1;
   return {
     ...state,
     players: nextPlayers,
     pendingQueue: [],
     dealingQueue: [],
-    phase: anyReached ? 'GAME_OVER' : 'ROUND_SUMMARY',
-    lastEvent: reason,
+    phase: gameOver ? 'GAME_OVER' : 'ROUND_SUMMARY',
+    lastEvent: tiedAtTarget
+      ? `${reason} · Tied at ${maxScore} pts — tiebreaker round!`
+      : reason,
   };
 }
 
@@ -409,7 +414,7 @@ export const flip7VengeanceGame: GameDefinition<
       'Deck goes 0–13 (108 cards): Zero forces you to keep hitting & zeros your score unless Flip 7; Unlucky 7 wipes your row (never busts); Lucky 13 lets you hold two 13s!',
       'Stayed players are STILL VALID TARGETS until the round ends — hit leaders with ÷2, -2..-10 modifiers, Flip Four, Just One More, Steal, Swap, or Discard.',
       'Red penalties apply as: floor(numberSum / 2) if ÷2 is present, then subtract flat penalties (min 0), then add +15 if you hit Flip 7.',
-      'First player to 200 points wins!',
+      'First sole leader to 200+ points wins (ties play tiebreaker rounds)!',
     ],
   },
   defaultOptions: {
@@ -1020,15 +1025,23 @@ export const flip7VengeanceGame: GameDefinition<
       if (c.kind === 'number') seen.set(c.value, (seen.get(c.value) ?? 0) + 1);
     }
     const hasLucky13 = me.numbers.some((c) => c.special === 'lucky_13');
+    const unlucky7Seen =
+      state.players.some((p) => p.numbers.some((c) => c.special === 'unlucky_7')) ||
+      state.discard.some((c) => c.kind === 'number' && c.special === 'unlucky_7');
     let bustCards = 0;
     let remaining = 0;
     for (let v = 0; v <= 13; v++) {
       const rem = Math.max(0, (VENGEANCE_VALUE_COUNTS[v] ?? 0) - (seen.get(v) ?? 0));
       remaining += rem;
       const owned = me.numbers.filter((c) => c.value === v).length;
-      if (v === 7) continue; // Unlucky 7 exists, still regular 7s bust
       if (v === 13 && hasLucky13 && owned < 2) continue;
-      if (owned > 0) bustCards += rem;
+      if (owned > 0) {
+        if (v === 7) {
+          bustCards += Math.max(0, rem - (unlucky7Seen ? 0 : 1));
+        } else {
+          bustCards += rem;
+        }
+      }
     }
     const bustProb = remaining > 0 ? bustCards / (remaining + 16) : 0;
     const curPts = computeVengeanceRoundBreakdown(me).roundTotal;

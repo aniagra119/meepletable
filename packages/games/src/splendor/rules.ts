@@ -75,6 +75,32 @@ function meetsNoble(bonuses: GemCost, noble: SplendorNoble): boolean {
   return GEM_COLORS.every((c) => bonuses[c] >= noble.req[c]);
 }
 
+function hasAnyStandardMove(state: SplendorState, player: SplendorPlayerState): boolean {
+  if (GEM_COLORS.some((c) => state.supply[c] > 0)) return true;
+  if (
+    player.reserved.length < MAX_RESERVED &&
+    ([1, 2, 3] as CardTier[]).some(
+      (t) => state.market[t].some((c) => c !== null) || state.decks[t].length > 0,
+    )
+  ) {
+    return true;
+  }
+  const bonuses = computeBonuses(player.purchased);
+  if (player.reserved.some((r) => computePayment(r.card, bonuses, player.tokens).canAfford)) {
+    return true;
+  }
+  for (const t of [1, 2, 3] as CardTier[]) {
+    if (
+      state.market[t].some(
+        (c) => c !== null && computePayment(c, bonuses, player.tokens).canAfford,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function refillMarketSlot(
   state: SplendorState,
   tier: CardTier,
@@ -426,6 +452,13 @@ export const splendorGame: GameDefinition<
       return { ok: true };
     }
 
+    if (action.type === 'PASS') {
+      if (hasAnyStandardMove(state, player)) {
+        return { ok: false, error: 'Cannot pass while a legal move is available' };
+      }
+      return { ok: true };
+    }
+
     return { ok: false, error: 'Unknown Splendor action' };
   },
 
@@ -536,6 +569,10 @@ export const splendorGame: GameDefinition<
         summary,
         revealedHiddenInfo,
       );
+    }
+
+    if (action.type === 'PASS') {
+      return finishTurn(state, actorIdx, `${actor.name} passed (no legal moves)`, false);
     }
 
     // BUY_CARD
@@ -862,6 +899,6 @@ export const splendorGame: GameDefinition<
       return { type: 'TAKE_GEMS', gems: nonEmpty.slice(0, Math.min(3, nonEmpty.length)) };
     }
 
-    return null;
+    return { type: 'PASS' };
   },
 };

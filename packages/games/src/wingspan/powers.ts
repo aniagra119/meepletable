@@ -127,12 +127,14 @@ export function triggerPinkPowers(
                 : pl,
             );
           } else if (b.card.powerEffect.kind === 'lay_eggs') {
-            // Auto-place 1 egg on the first available bird with space
+            const nestFilter = b.card.powerEffect.nestFilter;
+            // Auto-place 1 egg on the first available bird matching any nestFilter
             let placed = false;
             const nextHabitats = { ...curP.habitats };
             for (const hh of ['forest', 'grassland', 'wetland'] as Habitat[]) {
               nextHabitats[hh] = nextHabitats[hh].map((bird) => {
-                if (!placed && bird.eggs < bird.card.eggLimit) {
+                const nestOk = !nestFilter || bird.card.nest === nestFilter || bird.card.nest === 'star';
+                if (!placed && nestOk && bird.eggs < bird.card.eggLimit) {
                   placed = true;
                   return { ...bird, eggs: bird.eggs + 1 };
                 }

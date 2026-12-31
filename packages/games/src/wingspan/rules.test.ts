@@ -324,4 +324,45 @@ describe('Wingspan rules & deck', () => {
     cur = wingspanGame.applyAction(cur, 'p1', { type: 'ACTIVATE_HABITAT', habitat: 'grassland' }, rng).state;
     expect(cur.players[1]!.habitats.grassland[0]!.eggs).toBe(1);
   });
+
+  it('respects nestFilter on pink lay_eggs powers', () => {
+    const rng = new SeededRNG(4222);
+    let cur = wingspanGame.setup(makeSeats(2), { totalRounds: 2 }, rng);
+    for (const p of cur.players) {
+      cur = wingspanGame.applyAction(cur, p.id, wingspanGame.botAction(cur, p.id, rng)!, rng).state;
+    }
+
+    const baseAvocet = BIRD_DECK.find((b) => b.pinkTrigger === 'lay_eggs')!;
+    const filteredAvocet = {
+      ...baseAvocet,
+      nest: 'bowl' as const,
+      powerEffect: { kind: 'lay_eggs' as const, count: 1, nestFilter: 'cavity' as const },
+    };
+    const cavityBird = BIRD_DECK.find((b) => b.nest === 'cavity')!;
+
+    cur = {
+      ...cur,
+      turnIndex: 0,
+      players: [
+        cur.players[0]!,
+        {
+          ...cur.players[1]!,
+          habitats: {
+            forest: [{ card: cavityBird, eggs: 0, cachedFood: 0, tuckedCards: 0 }],
+            grassland: [{ card: filteredAvocet, eggs: 0, cachedFood: 0, tuckedCards: 0 }],
+            wetland: [],
+          },
+        },
+      ],
+    };
+
+    const next = wingspanGame.applyAction(
+      cur,
+      'p1',
+      { type: 'ACTIVATE_HABITAT', habitat: 'grassland' },
+      rng,
+    ).state;
+    expect(next.players[1]!.habitats.grassland[0]!.eggs).toBe(0);
+    expect(next.players[1]!.habitats.forest[0]!.eggs).toBe(1);
+  });
 });

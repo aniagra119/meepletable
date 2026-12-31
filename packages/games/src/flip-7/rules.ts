@@ -206,14 +206,19 @@ function finalizeRound(state: Flip7State, reason: string): Flip7State {
       ],
     };
   });
-  const anyReached = nextPlayers.some((p) => p.score >= state.targetScore);
+  const maxScore = Math.max(...nextPlayers.map((p) => p.score));
+  const leaders = nextPlayers.filter((p) => p.score === maxScore);
+  const gameOver = maxScore >= state.targetScore && leaders.length === 1;
+  const tiedAtTarget = maxScore >= state.targetScore && leaders.length > 1;
   return {
     ...state,
     players: nextPlayers,
     pendingActions: [],
     dealingQueue: [],
-    phase: anyReached ? 'GAME_OVER' : 'ROUND_SUMMARY',
-    lastEvent: reason,
+    phase: gameOver ? 'GAME_OVER' : 'ROUND_SUMMARY',
+    lastEvent: tiedAtTarget
+      ? `${reason} · Tied at ${maxScore} pts — tiebreaker round!`
+      : reason,
   };
 }
 
@@ -238,6 +243,27 @@ function continueGameFlow(
   // Drain any queued pending actions whose target is valid
   while (cur.pendingActions.length > 0) {
     const head = cur.pendingActions[0]!;
+    if (head.card.action === 'second_chance') {
+      const ownerIdx = cur.players.findIndex((p) => p.id === head.ownerId);
+      if (
+        ownerIdx >= 0 &&
+        cur.players[ownerIdx]!.status === 'active' &&
+        !cur.players[ownerIdx]!.hasSecondChance
+      ) {
+        const owner = cur.players[ownerIdx]!;
+        cur = {
+          ...cur,
+          pendingActions: cur.pendingActions.slice(1),
+          players: cur.players.map((p, i) =>
+            i === ownerIdx
+              ? { ...p, hasSecondChance: true, secondChanceCard: head.card }
+              : p,
+          ),
+        };
+        logs.push(`${owner.name} kept their spare Second Chance`);
+        continue;
+      }
+    }
     const targets = getValidFlip7Targets(cur, head);
     if (targets.length === 0) {
       cur = {
@@ -361,7 +387,7 @@ export const flip7Game: GameDefinition<Flip7State, Flip7Action, Flip7View, Flip7
       'Deck has weighted numbers: one 0, one 1, two 2s … up to twelve 12s, plus Modifiers (+2..+10, ×2) and Actions (Freeze, Flip Three, Second Chance).',
       'On your turn choose HIT (draw a card) or STAY (bank your points safely). Drawing a duplicate number busts you for 0 pts unless you discard a Second Chance.',
       'Action cards target any active player: Freeze forces them to stay, Flip Three forces 3 draws, and duplicate Second Chance can be gifted.',
-      'Collect 7 unique number cards to trigger FLIP 7 (+15 bonus, ends the round instantly). First to 200 points wins!',
+      'Collect 7 unique number cards to trigger FLIP 7 (+15 bonus, ends the round instantly). First sole leader to 200+ points wins (ties play tiebreaker rounds)!',
     ],
   },
   defaultOptions: {
