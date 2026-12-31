@@ -56,9 +56,19 @@ export function useRoomSocket(code: string | null, token: string | null) {
   const voiceSignalHandlerRef = useRef<((msg: VoiceSignalEvent) => void) | null>(null);
   const inviteClearTimerRef = useRef<number | undefined>(undefined);
   const noticeClearTimerRef = useRef<number | undefined>(undefined);
+  const actionWatchdogRef = useRef<number | undefined>(undefined);
+  const codeRef = useRef<string | null>(code);
+  const tokenRef = useRef<string | null>(token);
+  const reconnectFnRef = useRef<(() => void) | null>(null);
+  codeRef.current = code;
+  tokenRef.current = token;
 
   useEffect(() => {
     if (!code) {
+      if (actionWatchdogRef.current) {
+        window.clearTimeout(actionWatchdogRef.current);
+        actionWatchdogRef.current = undefined;
+      }
       setVoicePeers([]);
       setIncomingVoiceInvite(null);
       setVoiceNotice(null);
@@ -111,6 +121,12 @@ export function useRoomSocket(code: string | null, token: string | null) {
         pingTimer = window.setInterval(() => {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'ping' }));
+            if (pongTimeout) window.clearTimeout(pongTimeout);
+            pongTimeout = window.setTimeout(() => {
+              if (!cancelled && wsRef.current === ws) {
+                ws.close();
+              }
+            }, 6000);
           }
         }, 25_000);
       };
@@ -125,6 +141,14 @@ export function useRoomSocket(code: string | null, token: string | null) {
               pongTimeout = undefined;
             }
           } else if (msg.type === 'room_state') {
+            if (pongTimeout) {
+              window.clearTimeout(pongTimeout);
+              pongTimeout = undefined;
+            }
+            if (actionWatchdogRef.current) {
+              window.clearTimeout(actionWatchdogRef.current);
+              actionWatchdogRef.current = undefined;
+            }
             setRestarting(false);
             setRoom(msg.room);
           } else if (msg.type === 'chat_message') {
@@ -194,6 +218,10 @@ export function useRoomSocket(code: string | null, token: string | null) {
             setIncomingVoiceInvite(null);
             setClosedMessage(msg.message);
           } else if (msg.type === 'error') {
+            if (actionWatchdogRef.current) {
+              window.clearTimeout(actionWatchdogRef.current);
+              actionWatchdogRef.current = undefined;
+            }
             if (msg.code === 'CONFLICT') {
               void api
                 .getRoom(code, token ?? undefined)
@@ -258,13 +286,19 @@ export function useRoomSocket(code: string | null, token: string | null) {
       }
     };
 
+    reconnectFnRef.current = probeOrReconnect;
     connect();
     window.addEventListener('online', probeOrReconnect);
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       cancelled = true;
+      reconnectFnRef.current = null;
       clearTimers();
+      if (actionWatchdogRef.current) {
+        window.clearTimeout(actionWatchdogRef.current);
+        actionWatchdogRef.current = undefined;
+      }
       if (inviteClearTimerRef.current) window.clearTimeout(inviteClearTimerRef.current);
       if (noticeClearTimerRef.current) window.clearTimeout(noticeClearTimerRef.current);
       window.removeEventListener('online', probeOrReconnect);
@@ -282,6 +316,63 @@ export function useRoomSocket(code: string | null, token: string | null) {
     }
     return false;
   }, []);
+
+  const fallbackActionViaRest = useCallback(
+    async (action: unknown, expectedVersion?: number) => {
+      const activeCode = codeRef.current;
+      const activeToken = tokenRef.current;
+      if (!activeCode || !activeToken) return;
+      try {
+        const res = await api.dispatchAction(activeToken, activeCode, action, expectedVersion);
+        if (codeRef.current === activeCode) {
+          setRoom(res.room);
+          setError(null);
+        }
+      } catch (err) {
+        // In case the original WS frame actually landed and caused a 409 CAS conflict, refetch cleanly
+        try {
+          const latest = await api.getRoom(activeCode, activeToken);
+          if (codeRef.current === activeCode) {
+            setRoom(latest.room);
+            if (expectedVersion === undefined || latest.room.version <= expectedVersion) {
+              setError(err instanceof Error ? err.message : 'Action failed');
+            }
+          }
+        } catch {
+          if (codeRef.current === activeCode) {
+            setError(err instanceof Error ? err.message : 'Action failed');
+          }
+        }
+      }
+    },
+    [],
+  );
+
+  const sendAction = useCallback(
+    (action: unknown, expectedVersion?: number) => {
+      if (actionWatchdogRef.current) {
+        window.clearTimeout(actionWatchdogRef.current);
+        actionWatchdogRef.current = undefined;
+      }
+      const sent = sendMessage({ type: 'action', action, expectedVersion });
+      if (!sent) {
+        void fallbackActionViaRest(action, expectedVersion);
+        reconnectFnRef.current?.();
+        return false;
+      }
+      actionWatchdogRef.current = window.setTimeout(() => {
+        actionWatchdogRef.current = undefined;
+        // No room_state or error arrived within 2.5s — treat WS as zombie, recycle & fallback via REST
+        const ws = wsRef.current;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
+        void fallbackActionViaRest(action, expectedVersion);
+      }, 2500);
+      return true;
+    },
+    [fallbackActionViaRest, sendMessage],
+  );
 
   const setVoiceSignalHandler = useCallback(
     (handler: ((msg: VoiceSignalEvent) => void) | null) => {
@@ -313,8 +404,7 @@ export function useRoomSocket(code: string | null, token: string | null) {
       if (noticeClearTimerRef.current) window.clearTimeout(noticeClearTimerRef.current);
       setVoiceNotice(null);
     },
-    sendAction: (action: unknown, expectedVersion?: number) =>
-      sendMessage({ type: 'action', action, expectedVersion }),
+    sendAction,
     sendUndo: () => sendMessage({ type: 'undo' }),
     sendChat: (text: string, channel = 'public') =>
       sendMessage({ type: 'chat', text, channel }),
