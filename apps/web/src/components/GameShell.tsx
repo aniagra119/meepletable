@@ -58,6 +58,7 @@ interface GameShellProps {
 const HINTS_KEY = 'meepletable_hints_v1';
 const IMMERSIVE_TABLE_GAMES = new Set([
   'century-spice-road',
+  'splendor',
   'wingspan',
   'decrypto',
   'faraway',
@@ -65,6 +66,8 @@ const IMMERSIVE_TABLE_GAMES = new Set([
   'skull-king',
   'jungo',
   'dixit',
+  'flip-7',
+  'flip-7-vengeance',
 ]);
 
 export function GameShell({

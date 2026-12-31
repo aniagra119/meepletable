@@ -299,6 +299,96 @@ function pickActionFromView(gameId: string, view: Record<string, any>, viewerId:
       return null;
     }
 
+    case 'splendor': {
+      if (view.phase === 'CHOOSE_NOBLE') {
+        return { type: 'CHOOSE_NOBLE', nobleId: view.eligibleNobleIds[0] };
+      }
+      if (view.phase === 'RETURN_TOKENS') {
+        const excess = me.tokenCount - 10;
+        const ret: Record<string, number> = {};
+        let left = excess;
+        for (const c of ['white', 'blue', 'green', 'red', 'black', 'gold']) {
+          const take = Math.min(left, me.tokens[c] ?? 0);
+          if (take > 0) {
+            ret[c] = take;
+            left -= take;
+          }
+          if (left === 0) break;
+        }
+        return { type: 'RETURN_TOKENS', tokens: ret };
+      }
+      const colors = ['white', 'blue', 'green', 'red', 'black'];
+      // Buy first affordable card if possible
+      const canBuy = (card: any) => {
+        let gold = 0;
+        for (const c of colors) {
+          const need = Math.max(0, (card.cost?.[c] ?? 0) - (me.bonuses?.[c] ?? 0));
+          gold += Math.max(0, need - (me.tokens?.[c] ?? 0));
+        }
+        return (me.tokens?.gold ?? 0) >= gold;
+      };
+      for (const tier of [3, 2, 1]) {
+        for (const card of view.market[tier] as Array<any>) {
+          if (card && canBuy(card)) {
+            return { type: 'BUY_CARD', source: 'market', tier, cardId: card.id };
+          }
+        }
+      }
+      const avail = colors.filter((c) => (view.supply[c] ?? 0) > 0);
+      if (avail.length > 0 && me.tokenCount < 10) {
+        return { type: 'TAKE_GEMS', gems: avail.slice(0, Math.min(3, avail.length)) };
+      }
+      if (me.reservedCount < 3) {
+        for (const tier of [1, 2, 3]) {
+          const c = (view.market[tier] as Array<any>).find(Boolean);
+          if (c) return { type: 'RESERVE_CARD', tier, cardId: c.id };
+        }
+      }
+      return { type: 'TAKE_GEMS', gems: avail.slice(0, Math.min(3, avail.length)) };
+    }
+
+    case 'flip-7': {
+      if (view.phase === 'ROUND_SUMMARY') return { type: 'NEXT_ROUND' };
+      if (view.phase === 'RESOLVE_ACTION') {
+        return { type: 'RESOLVE_ACTION', targetPlayerId: view.pendingAction.validTargetIds[0] };
+      }
+      if (me.numbers.length >= 3 && !me.hasSecondChance) return { type: 'STAY' };
+      return { type: 'HIT' };
+    }
+
+    case 'flip-7-vengeance': {
+      if (view.phase === 'ROUND_SUMMARY') return { type: 'NEXT_ROUND' };
+      if (view.phase === 'RESOLVE_MODIFIER') {
+        return { type: 'ASSIGN_MODIFIER', targetPlayerId: view.pendingItem.validTargetIds[0] };
+      }
+      if (view.phase === 'RESOLVE_ACTION') {
+        const act = view.pendingItem.card.action;
+        const targets: string[] = view.pendingItem.validTargetIds;
+        if (act === 'flip_four' || act === 'just_one_more') {
+          return { type: 'RESOLVE_ACTION', targetPlayerId: targets[0] };
+        }
+        const cardsOf = (id: string) => {
+          const p = (view.players as Array<any>).find((x) => x.id === id);
+          return [...(p?.numbers ?? []), ...(p?.modifiers ?? [])];
+        };
+        if (act === 'discard' || act === 'steal') {
+          const tid = targets[0]!;
+          return { type: 'RESOLVE_ACTION', targetPlayerId: tid, cardId: cardsOf(tid)[0].id };
+        }
+        const aId = targets[0]!;
+        const bId = targets[1]!;
+        return {
+          type: 'RESOLVE_ACTION',
+          playerAId: aId,
+          cardAId: cardsOf(aId)[0].id,
+          playerBId: bId,
+          cardBId: cardsOf(bId)[0].id,
+        };
+      }
+      if (me.numbers.length >= 3 && !me.hasZeroCurse) return { type: 'STAY' };
+      return { type: 'HIT' };
+    }
+
     default:
       throw new Error(`Unknown gameId: ${gameId}`);
   }
@@ -532,6 +622,9 @@ describe('Complete Lobby, Turn Rotation & WebSocket E2E Verification', () => {
     { gameId: 'skull-king', options: { totalRounds: 5 }, bots: 1, maxTurns: 600 },
     { gameId: 'jungo', options: { targetWins: 1 }, bots: 1, maxTurns: 700 },
     { gameId: 'dixit', options: { targetScore: 20 }, bots: 1, maxTurns: 500 },
+    { gameId: 'splendor', options: { targetPoints: 12 }, bots: 1, maxTurns: 600 },
+    { gameId: 'flip-7', options: { targetScore: 120 }, bots: 1, maxTurns: 500 },
+    { gameId: 'flip-7-vengeance', options: { targetScore: 120 }, bots: 1, maxTurns: 600 },
   ];
 
   it.each(GAME_CASES)(

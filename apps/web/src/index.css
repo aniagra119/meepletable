@@ -252,6 +252,36 @@
   background-attachment: fixed;
 }
 
+.table-splendor-velvet {
+  background-color: #0c1412;
+  background-image:
+    radial-gradient(ellipse at 50% 25%, rgba(110, 231, 183, 0.05), rgba(7, 11, 10, 0.86) 80%),
+    url('/art/splendor/table-splendor.webp');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.table-flip7-indigo {
+  background-color: #0b1220;
+  background-image:
+    radial-gradient(ellipse at 50% 25%, rgba(56, 189, 248, 0.06), rgba(7, 10, 18, 0.86) 82%),
+    url('/art/flip-7/table-flip-7.webp');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.table-flip7-crimson {
+  background-color: #160a0e;
+  background-image:
+    radial-gradient(ellipse at 50% 25%, rgba(244, 63, 94, 0.06), rgba(10, 5, 7, 0.88) 82%),
+    url('/art/flip-7-vengeance/table-flip-7-vengeance.webp');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
 .table-dream-theater {
   background-color: #0e0d13;
   background-image:

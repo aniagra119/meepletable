@@ -104,6 +104,56 @@ export const RICH_GAME_GUIDES: Record<string, RichGuide> = {
       'Check if another player is 1 card away from triggering endgame before spending a turn resting.',
     ],
   },
+  splendor: {
+    howToPlay: [
+      'Choose 1 action per turn: Take 3 different gems, Take 2 same gems (requires ≥4 left in that pile), Reserve 1 card (+1 Gold wild token, max 3 reserved), or Buy 1 card from the market or your reserved hand.',
+      'Every purchased card adds a permanent gem discount of its color toward future cards.',
+      'End your turn with at most 10 tokens total (return any excess immediately).',
+      'When someone hits 15 VP (12 VP Quick), finish the current round equally. Tiebreaker: fewest purchased development cards.',
+    ],
+    iconsAndScoring: [
+      { badge: '5 Gem Colors + Gold (Wild)', text: 'Diamond (White), Sapphire (Blue), Emerald (Green), Ruby (Red), Onyx (Black), plus Gold wilds.' },
+      { badge: 'Nobles (+3 VP)', text: 'Meet a Noble’s permanent card-bonus requirement at turn end to receive an automatic visit (max 1 per turn).' },
+      { badge: 'Blind Reserve', text: 'Tap a deck stack (T1/T2/T3) to secretly reserve its top card from opponents.' },
+    ],
+    tips: [
+      'Buy low-cost Tier 1 engines early so Tier 2 and Tier 3 cards become affordable fast.',
+      'Reserve a high-VP card an opponent is eyeing to deny it and grab a flexible Gold token.',
+    ],
+  },
+  'flip-7': {
+    howToPlay: [
+      'The 94-card deck is weighted by number: one 0, one 1, two 2s … twelve 12s, plus 9 Actions and 6 Modifiers.',
+      'On your turn choose HIT (flip a card) or STAY (bank your row safely for the round).',
+      'A duplicate number busts you for 0 pts unless you burn a Second Chance shield!',
+      'Collect 7 unique number cards to hit FLIP 7 (+15 bonus, ends the round instantly). First to 200 pts wins.',
+    ],
+    iconsAndScoring: [
+      { badge: 'Freeze / Flip Three / Second Chance', text: 'Freeze locks an active player immediately; Flip Three forces 3 draws; Second Chance blocks 1 bust.' },
+      { badge: '×2 & Flat Modifiers (+2..+10)', text: '×2 multiplies ONLY your number card sum (not flat modifiers or the +15 bonus).' },
+    ],
+    tips: [
+      'Always HIT while holding a Second Chance shield—it protects your next duplicate!',
+      'Watch the live bust-risk badge before pushing past 40 points in a round.',
+    ],
+  },
+  'flip-7-vengeance': {
+    howToPlay: [
+      'Expanded 108-card deck (0–13) with aggressive red negative modifiers and take-that actions.',
+      'BIG RULE: Stayed players are STILL VALID TARGETS until the round ends!',
+      'Draw red penalties (÷2, -2..-10) or actions (Flip Four, Just One More, Steal, Swap, Discard) and aim them at any non-busted player.',
+      'First to 200 points wins!',
+    ],
+    iconsAndScoring: [
+      { badge: '0 Curse', text: 'Zero forces you to keep hitting and zeros your number sum unless you complete Flip 7.' },
+      { badge: 'Unlucky 7 & Lucky 13', text: 'Unlucky 7 wipes your row without busting; Lucky 13 lets you safely hold TWO 13s (3rd busts!).' },
+      { badge: '÷2 & Minus Penalties', text: '÷2 halves your number sum (rounding down) BEFORE flat penalties are subtracted (min 0).' },
+    ],
+    tips: [
+      'Use Discard or Swap to dump your 0 Curse onto a rival or steal a safe high card.',
+      'Don’t assume staying early makes you safe—save big pushes for when red penalties are already out.',
+    ],
+  },
   wingspan: {
     howToPlay: [
       'Opening Draft: Pick birds + food totaling 5, plus 1 Bonus Card.',

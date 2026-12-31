@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-const TARGET_GAMES = ['Skull King', 'Century: Spice Road', 'Wingspan', 'Classic Art'] as const;
+const TARGET_GAMES = [
+  'Skull King',
+  'Century: Spice Road',
+  'Wingspan',
+  'Classic Art',
+  'Splendor',
+  'Flip 7',
+  'Flip 7: With a Vengeance',
+] as const;
 
 test.describe('Mobile 375x812 smoke & 3D card containment', () => {
   test('onboards guest, launches solo bots across 4 games, and keeps flipped cards contained', async ({

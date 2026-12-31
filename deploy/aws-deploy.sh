@@ -32,7 +32,7 @@ git -C "$REPO_ROOT" archive --format=tar.gz HEAD | ssh -i "$SSH_KEY_PATH" -o Str
 echo "Waiting for https://$DOMAIN/api/health ..."
 for i in $(seq 1 30); do
   BODY="$(curl -fsS "https://$DOMAIN/api/health" 2>/dev/null || true)"
-  if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -q '"gamesCount":8'; then
+  if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -Eq '"gamesCount":(1[1-9]|[2-9][0-9])'; then
     echo "Live! https://$DOMAIN"
     echo "$BODY"
     ssh -i "$SSH_KEY_PATH" -o StrictHostKeyChecking=accept-new "ubuntu@$IP" "docker image prune -f >/dev/null 2>&1 || true"

@@ -35,6 +35,21 @@
 - **Core Constraint:** Hand order is permanently fixed—never sorted. Play a contiguous matching combo beating the table (more cards, or equal cards with higher value), or draw 1 card to discard, insert anywhere, or immediately shout `JUNGO!`.
 
 ## 8. Dixit (3–8 players)
-- **Deck:** 84 custom illustrated `.webp` dreamscape cards.
+- **Deck:** 84 custom illustrated `.webp` dreamscape cards (`cards-v2/`).
 - **3-Player Variant:** Hand size 7; non-storytellers submit 2 decoys each (5-card pool). 4–8 players use hand size 6 and 1 decoy.
-- **Scoring:** Some guessers correct → Storyteller +3 & correct guessers +3. All or none correct → Storyteller 0 & others +2. Plus +1 per vote received on decoy cards. Ends at 30 points or empty deck.
+- **Scoring:** Some guessers correct → Storyteller +3 & correct guessers +3. All or none correct → Storyteller 0 & others +2. Plus uncapped +1 per vote received on decoy cards. Automatic discard reshuffle until target score (30 Standard / 20 Quick).
+
+## 9. Splendor (2–4 players)
+- **Components:** 90 Development Cards (`40` Tier 1, `30` Tier 2, `20` Tier 3), 10 base-game Noble tiles (`5× 4-4`, `5× 3-3-3`, +3 VP each), 5 gem colors (`4/5/7` per color for `2/3/4p`) + `5` Gold wild tokens.
+- **Turn Actions:** Take 3 distinct gems, Take 2 same gems (`≥4` in pile), Reserve 1 card (`+1 Gold`, max 3; deck top blind-reserved & masked from opponents), or Buy 1 card using permanent card-bonus discounts + Gold wilds.
+- **Limits & Endgame:** 10-token cap (`RETURN_TOKENS`), auto-noble visit (max 1/turn; `CHOOSE_NOBLE` when multiple qualify), triggers at 15 VP (12 VP Quick) and finishes the round equally. Tiebreaker: fewest purchased development cards.
+
+## 10. Flip 7 (2–8 players)
+- **Deck (94 cards):** 79 Numbers (`1× 0`, `n× n` for `1–12`), 9 Actions (`3× Freeze`, `3× Flip Three`, `3× Second Chance`), 6 Modifiers (`+2, +4, +6, +8, +10, ×2`).
+- **Flow:** Hit or Stay. Duplicate number busts (`0 pts`) unless blocked by `Second Chance`. Collecting 7 unique numbers triggers **Flip 7 (`+15` bonus)** and ends the round immediately.
+- **Scoring:** `(numberSum × (has ×2 ? 2 : 1)) + flatModifiers + (flipped7 ? 15 : 0)`. First to 200 pts (120 Quick) wins.
+
+## 11. Flip 7: With a Vengeance (2–8 players)
+- **Deck (108 cards):** 92 Numbers (`1× 0` Zero Curse, `1–6`, `6× 7` + `1× Unlucky 7`, `8–12`, `12× 13` + `1× Lucky 13`), 6 Red Negative Modifiers (`÷2, -2, -4, -6, -8, -10`), 10 Vengeance Actions (`2×` each: `Flip Four`, `Just One More`, `Steal`, `Swap`, `Discard`).
+- **Special Rules:** Stayed players remain valid targets until round end. `0` forces you to keep hitting & zeros your number sum unless Flip 7; `Unlucky 7` wipes your row without busting; `Lucky 13` lets you hold two `13`s safely (3rd busts!).
+- **Scoring:** `max(0, floor((zeroed ? 0 : numberSum) / (has ÷2 ? 2 : 1)) - flatPenalties) + (flipped7 ? 15 : 0)`. First to 200 pts (120 Quick) wins.

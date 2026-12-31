@@ -45,6 +45,21 @@ const PHASE_LABELS: Record<string, PhaseResolverMap> = {
     VOTE: { label: 'Cast Your Vote' },
     ROUND_REVEAL: { label: 'Start Next Round' },
   },
+  splendor: {
+    RETURN_TOKENS: { label: 'Return Excess Tokens', urgent: true },
+    CHOOSE_NOBLE: { label: 'Choose Noble (+3 VP)', urgent: true },
+  },
+  'flip-7': {
+    TURN: { label: 'Hit or Stay' },
+    RESOLVE_ACTION: { label: 'Pick Action Target', urgent: true },
+    ROUND_SUMMARY: { label: 'Deal Next Round' },
+  },
+  'flip-7-vengeance': {
+    TURN: { label: 'Hit or Stay' },
+    RESOLVE_MODIFIER: { label: 'Assign Red Penalty', urgent: true },
+    RESOLVE_ACTION: { label: 'Resolve Vengeance Action', urgent: true },
+    ROUND_SUMMARY: { label: 'Deal Next Round' },
+  },
 };
 
 export interface GenericViewMeta {

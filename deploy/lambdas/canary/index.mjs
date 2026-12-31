@@ -33,7 +33,7 @@ export async function handler() {
     const health = await fetchJson(`${BASE_URL}/api/health`);
     latencyMs = Date.now() - start;
     status = health.status;
-    if (health.ok && health.json?.ok === true && health.json?.gamesCount === 8) {
+    if (health.ok && health.json?.ok === true && Number(health.json?.gamesCount) >= 8) {
       success = 1;
     }
     const metrics = await fetchJson(`${BASE_URL}/api/metrics`).catch(() => null);

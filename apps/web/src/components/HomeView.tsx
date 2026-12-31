@@ -152,15 +152,15 @@ export function HomeView({
         return g.minPlayers <= 2;
       case 'engine':
         return g.categories.some((c) =>
-          c.includes('Engine') || c.includes('Tableau') || c.includes('Drafting'),
+          c.includes('Engine') || c.includes('Tableau') || c.includes('Drafting') || c.includes('Set Collection'),
         );
       case 'cards':
         return g.categories.some((c) =>
-          c.includes('Trick') || c.includes('Shedding') || c.includes('Betting'),
+          c.includes('Trick') || c.includes('Shedding') || c.includes('Betting') || c.includes('Push Your Luck') || c.includes('Card Game'),
         );
       case 'party':
         return g.categories.some((c) =>
-          c.includes('Party') || c.includes('Deduction') || c.includes('Storytelling'),
+          c.includes('Party') || c.includes('Deduction') || c.includes('Storytelling') || c.includes('Take That'),
         );
       case 'quick':
         return g.estimatedMinutes <= 30;
@@ -275,7 +275,7 @@ export function HomeView({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-400">
-                8 Tabletop Classics · Live Multiplayer &amp; Bots
+                {games.length} Tabletop Classics · Live Multiplayer &amp; Bots
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-100 tracking-tight">
                 Ready for game night, {profile.name}?

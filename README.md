@@ -10,7 +10,7 @@
 
 > **Try it live:** **[https://rollnight.duckdns.org](https://rollnight.duckdns.org)** — deployed on an Always-Free multi-cloud architecture (**GCP `e2-micro` + Caddy 2 auto-TLS** compute wired via **AWS SSM Hybrid**, **AWS CloudFront + S3 OAC**, **DynamoDB Provisioned**, **EventBridge/Lambda canary & S3 backup verifier**, **CloudWatch/SNS**) via **Zero-SSH immutable GitHub Actions OIDC**. Launch a 1-click Solo Bots match or share a 6-character table link.
 
-No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table link with your friends, pick a nickname, and play **live multiplayer** on voice chat or launch a **1-click Solo Bots** match—with all 8 games built on an extensible plugin engine with curated `.webp` artwork, tabletop foley audio (`.mp3`), and strict server-enforced rules.
+No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table link with your friends, pick a nickname, and play **live multiplayer** on voice chat or launch a **1-click Solo Bots** match—with all 11 games built on an extensible plugin engine with curated `.webp` artwork, tabletop foley audio (`.mp3`), and strict server-enforced rules.
 
 ---
 
@@ -37,18 +37,19 @@ No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table li
   - **1-Click Solo Bots (Smart Tactical vs Chill AI):** Jump into any of the 8 games immediately with configurable **`chill` / `tactical` bot difficulty** (`BotScheduler` → `GameDefinition.botAction`): trick-aware Skull King bidding & Mermaid/SK/Pirate play, multi-repeat Century deficit planning, bonus/goal-aware Wingspan drafting & food selection, bet-protecting Classic Art plays, exact reverse-scored Faraway picks, merge-seeking Jungo combos, **real 330-word thematic Decrypto clue bank** with zero-cheat history-only interception, and clue-affinity Dixit voting/decoys.
 - **Mobile-First PWA:** Designed from 375px phone screens up (`viewport-fit=cover`, thumb-zone controls, swipeable rows, tabbed Wingspan mats, installable via `manifest.json`) with a unified **Gallery Slate & Warm Linen** design system using Tailwind v4 `@theme` tokens, decoupled `phaseBanner.ts` game chrome adapter, and shared `Modal`/`CardLightbox`/`PlayerBadge` primitives.
 - **P2P WebRTC Voice Chat (Table / Team / 1-on-1):** Direct browser-to-browser DTLS-SRTP audio mesh (**zero server media egress**) that stays connected across Lobby → Game → Rematch → Switch Game. Supports **Common Table** (`table`), **Private Team Channels** (`team:white`/`team:black`), and **Private 1-on-1 Calls** (`dm:<idA>:<idB>`) with ringing invites/decline, server-enforced channel ACLs & team-switch auto-eviction (`VoiceSignalingService`), active-socket tab ownership, W3C Perfect Negotiation with per-peer FIFO signaling (`WebRtcMeshManager`), `GainNode` `0–150%` mixer with iOS muted-anchor fix + 10 Hz RMS VAD (`VoiceAudioEngine`), Mute (`M`), Deafen, Push-to-Talk (`Space` + touch), and live mic hot-swap (`replaceTrack`).
-- **8 Complete Playable Games:** Server-enforced rules validation, strict per-player hidden-information masking, smart bots for solo play or filling seats, curated `.webp` card/board assets, `.mp3` foley audio cues, and **Vitest** (engine/game contracts, bot AI, WebRTC mesh negotiation, server/WebSocket E2E) plus a **Playwright `375×812` mobile CI smoke gate**.
+- **11 Complete Playable Games:** Server-enforced rules validation, strict per-player hidden-information masking, smart bots for solo play or filling seats, curated `.webp` card/board assets, `.mp3` foley audio cues, and **Vitest** (engine/game contracts, bot AI, WebRTC mesh negotiation, server/WebSocket E2E) plus a **Playwright `375×812` mobile CI smoke gate**.
 - **Shareable Permanent Match Archives (`/match/:matchId`):** Every finished match is archived asynchronously to **DynamoDB** (Provisioned Always Free tier, concurrent `by-game` GSI queries, 3s abort timeout, in-memory local fallback) so **Copy Match Link** scoreboards survive the SQLite room janitor permanently.
 - **Zero-SSH Multi-Cloud Platform & Decoupled Delivery:** Private S3 + **CloudFront (OAC SigV4)** serves **100% of the frontend (`index.html`, `/assets/*`, `/art/*` incl. Classic Art paintings & path-versioned Dixit `cards-v2/`, `/sfx/*`)**; a **GCP Always Free `e2-micro`** VM runs a slim backend-only API/WS/signaling container (`target: server-runner`) behind Caddy 2 edge routing; daily SQLite `.backup` uploads trigger a Python 3.12 **Lambda `PRAGMA integrity_check` verifier**; an EventBridge 5-minute Node.js 22 **canary Lambda** + CloudWatch alarms/SNS alert on downtime or latency spikes; `deploy/infra/` codifies AWS resources in Terraform; and GitHub Actions ships independent **`deploy-web`** (S3+CloudFront, zero WS drop) and **`deploy-server`** (AWS SSM Hybrid) jobs via **immutable OIDC**.
 - **Concurrency, Hardening & Performance:** Atomic `BEGIN IMMEDIATE` room+log SQLite WAL transactions with DB-level optimistic `version` CAS and idempotent boot migrations, idle-evicting per-room mutexes (`withLock`), simultaneous-phase version reconciliation, first-frame WS auth, authenticated `GET /api/voice/config` (`no-store`), stealth `404` timing-safe `GET /api/activity`, strict CORS/CSP (`media-src blob: mediastream:`), graceful `SIGTERM` shutdown (`server_restarting` + WAL checkpoint), `GET /api/metrics`, single-read `createBroadcastProjector` WS fan-out, `isAlive` dead-socket reaping, single-hop proxy IP trust (`isTrustedProxyAddress`), conflict-safe lobby profile sync, server-enforced role-scoped authorization (see [docs/LLD.md](docs/LLD.md)), typed `AppError` hierarchy (`400`/`401`/`403`/`404`/`409`), SSRF-guarded `WebhookNotifier`, TTL/FIFO janitor protecting active WebSocket rooms, per-IP HTTP & WS rate limiting (`32 KB` max WS payload, isolated `voice_signal` limiter), lazy-loaded board chunks, Service Worker caching, and Biome linting in CI.
 
 ---
 
-## Included Games (8)
+## Included Games (11)
 
 | Game | Players | Complexity | Key Implemented Mechanics |
 | :--- | :---: | :---: | :--- |
 | **Century: Spice Road** | 2–5 | Light | 4 spice tiers, 10-cube caravan cap, 43 merchant cards, market cube placement, 36 point cards, Gold/Silver coins |
+| **Splendor** | 2–4 | Light | 90 cards (`40/30/20`), 10 base-game nobles, `4/5/7` scaled gem piles + Gold wilds, blind reserve masking, 10-token cap & fewest-cards tiebreaker |
 | **Wingspan** | 1–5 | Medium-Heavy | 66 birds, 14 bonus cards, 12 round goals, opening draft, 5-die birdfeeder, 2-for-1 food sub, white/brown/pink powers |
 | **Decrypto** | 4–8 (2 teams) | Medium | Secret 4-word team screens, 24 3-digit codes, dual 4-column clue sheets, private team-only chat, interceptions & miscommunications |
 | **Faraway** | 2–6 | Light | 68 Regions + 45 Sanctuaries, simultaneous play, ascending-duration draft, exact right-to-left reverse scoring |
@@ -56,6 +57,8 @@ No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table li
 | **Skull King** | 2–8 | Light | 70-card 2021 deck, simultaneous bidding, follow-suit + Specials, Mermaid/SK/Pirate/Tigress hierarchy & 14s bonuses |
 | **Jungo** | 2–5 | Light | 72 cards with duals (`1/2..7/8`), fixed un-sortable hand order, take/discard beaten cards, immediate `JUNGO!` drawn combos |
 | **Dixit** | 3–8 | Light | Original 84-card surreal gouache `.webp` deck (`cards-v2/`), automatic reshuffle, 3-player 2-decoy rule, secret voting, official all/none/some + uncapped decoy scoring |
+| **Flip 7** | 2–8 | Light | 94-card weighted deck (`0–12`), Freeze / Flip Three / Second Chance, `+2..+10` & `×2` modifiers, Flip 7 (`+15`) instant round end |
+| **Flip 7: With a Vengeance** | 2–8 | Light | 108-card `0–13` deck, Zero Curse, Unlucky 7 wipe, Lucky 13 pair-safe, red penalties (`÷2`, `-2..-10`), Steal/Swap/Discard/Flip Four/Just One More on active & stayed players |
 
 ---
 
@@ -67,7 +70,7 @@ No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table li
 │   ├─ Shared @theme tokens + ui/ (Modal, CardLightbox, PlayerBadge)  │
 │   ├─ NamePrompt / HomeView / LobbyView / GameShell / GameOverSheet  │
 │   ├─ lib/voice/ (WebRtcMeshManager + VoiceAudioEngine, P2P Audio)   │
-│   └─ games/registry.ts ──▶ 8 lazy-loaded mobile-first Board UIs     │
+│   └─ games/registry.ts ──▶ 11 lazy-loaded mobile-first Board UIs    │
 └──────────────────────────┬───────────────────────────┬──────────────┘
                            │ REST (/api/*)             │ WebSocket (/ws)
 ┌──────────────────────────▼───────────────────────────▼──────────────┐
@@ -83,7 +86,7 @@ No accounts, no passwords, no ads, no SaaS lock-in. Share a 6-character table li
          ▼                                   ▼
 ┌─────────────────────┐           ┌───────────────────────────────────┐
 │  packages/engine    │◀──────────│  packages/games                   │
-│  - GameDefinition   │           │  - 8 isolated pure game plugins   │
+│  - GameDefinition   │           │  - 11 isolated pure game plugins  │
 │  - GameRunner       │           │  - Modular Wingspan rules split   │
 │  - SeededRNG        │           │  - createDefaultRegistry()        │
 │  - Primitives       │           │  - contract.test.ts (all 8 games) │
@@ -137,7 +140,7 @@ flowchart LR
     OIDC --> CDN["S3 Assets Sync<br/>+ CloudFront OAC CDN"]
     OIDC --> SSM["SSM Hybrid SendCommand → GCP VM<br/>Hot SQLite .backup → S3<br/>(triggers Lambda verifier)"]
     SSM --> DEPLOY["Docker Compose + Caddy 2<br/>(awslogs → CloudWatch Logs)<br/>+ DynamoDB Cold Archive"]
-    DEPLOY --> HEALTH["GET /api/health<br/>(ok:true, gamesCount:8)"]
+    DEPLOY --> HEALTH["GET /api/health<br/>(ok:true, gamesCount:11)"]
     HEALTH -->|"Fail"| ROLLBACK["Auto-Rollback to :previous"]
 ```
 

@@ -7,9 +7,12 @@ import { WORD_CLUES } from './decrypto/clues.js';
 import { DECRYPTO_WORDS } from './decrypto/data.js';
 import { dixitGame } from './dixit/index.js';
 import { farawayGame } from './faraway/index.js';
+import { flip7Game } from './flip-7/index.js';
+import { flip7VengeanceGame } from './flip-7-vengeance/index.js';
 import { ALL_GAMES } from './index.js';
 import { jungoGame } from './jungo/index.js';
 import { skullKingGame } from './skull-king/index.js';
+import { splendorGame } from './splendor/index.js';
 import { wingspanGame } from './wingspan/index.js';
 import { BIRD_DECK, BONUS_CARDS } from './wingspan/data.js';
 
@@ -531,7 +534,108 @@ describe('Upgraded Tactical & Chill Bot AI across all 8 games', () => {
     });
   });
 
-  it('GameRunner.suggestBotAction supports both chill and tactical across all 8 games', () => {
+  it('Splendor: prefers buying an affordable high-VP card over taking gems', () => {
+    const rng = new SeededRNG(41);
+    const base = splendorGame.setup(seats(2), splendorGame.defaultOptions, rng);
+    const winningCard = {
+      id: 'sp-win',
+      tier: 3 as const,
+      bonus: 'blue' as const,
+      points: 5,
+      cost: { white: 2, blue: 0, green: 0, red: 0, black: 0 },
+    };
+    const state = {
+      ...base,
+      turnIndex: 0,
+      phase: 'PLAY' as const,
+      market: { ...base.market, 3: [winningCard, null, null, null] },
+      players: [
+        { ...base.players[0]!, tokens: { white: 2, blue: 0, green: 0, red: 0, black: 0, gold: 0 } },
+        base.players[1]!,
+      ],
+    };
+    const act = splendorGame.botAction(state, 'p1', rng, 'tactical');
+    expect(act).toEqual({ type: 'BUY_CARD', source: 'market', tier: 3, cardId: 'sp-win' });
+  });
+
+  it('Flip 7: stays when holding high score with high bust risk and hits when shielded', () => {
+    const rng = new SeededRNG(42);
+    const base = flip7Game.setup(seats(2), flip7Game.defaultOptions, rng);
+    const riskyNums = [12, 11, 10, 9].map((v) => ({
+      id: `n-${v}`,
+      kind: 'number' as const,
+      value: v,
+      label: String(v),
+    }));
+    const state = {
+      ...base,
+      phase: 'TURN' as const,
+      turnIndex: 0,
+      pendingActions: [],
+      dealingQueue: [],
+      players: [
+        { ...base.players[0]!, status: 'active' as const, numbers: riskyNums, modifiers: [], hasSecondChance: false, secondChanceCard: null },
+        { ...base.players[1]!, status: 'active' as const, numbers: [], modifiers: [], hasSecondChance: false, secondChanceCard: null },
+      ],
+    };
+    expect(flip7Game.botAction(state, 'p1', rng, 'tactical')).toEqual({ type: 'STAY' });
+    const shielded = {
+      ...state,
+      players: [{ ...state.players[0]!, hasSecondChance: true }, state.players[1]!],
+    };
+    expect(flip7Game.botAction(shielded, 'p1', rng, 'tactical')).toEqual({ type: 'HIT' });
+  });
+
+  it('Flip 7 Vengeance: targets leader with red penalty and picks safe high steal', () => {
+    const rng = new SeededRNG(43);
+    const base = flip7VengeanceGame.setup(seats(3), flip7VengeanceGame.defaultOptions, rng);
+    const modState = {
+      ...base,
+      phase: 'RESOLVE_MODIFIER' as const,
+      dealingQueue: [],
+      pendingQueue: [
+        {
+          kind: 'modifier' as const,
+          ownerId: 'p1',
+          card: { id: 'm-div', kind: 'modifier' as const, mod: 'div_2' as const, label: '÷2', amount: 2 },
+        },
+      ],
+      players: [
+        { ...base.players[0]!, status: 'active' as const, score: 20, numbers: [{ id: 'a1', kind: 'number' as const, value: 4, label: '4' }], modifiers: [] },
+        { ...base.players[1]!, status: 'stayed' as const, score: 110, numbers: [{ id: 'b1', kind: 'number' as const, value: 13, label: '13' }], modifiers: [] },
+        { ...base.players[2]!, status: 'active' as const, score: 40, numbers: [{ id: 'c1', kind: 'number' as const, value: 3, label: '3' }], modifiers: [] },
+      ],
+    };
+    expect(flip7VengeanceGame.botAction(modState, 'p1', rng, 'tactical')).toEqual({
+      type: 'ASSIGN_MODIFIER',
+      targetPlayerId: 'p2',
+    });
+
+    const stealState = {
+      ...base,
+      phase: 'RESOLVE_ACTION' as const,
+      dealingQueue: [],
+      pendingQueue: [
+        {
+          kind: 'action' as const,
+          ownerId: 'p1',
+          card: { id: 'st-1', kind: 'action' as const, action: 'steal' as const, label: 'Steal' },
+        },
+      ],
+      players: [
+        { ...base.players[0]!, status: 'active' as const, numbers: [{ id: 'a8', kind: 'number' as const, value: 8, label: '8' }], modifiers: [] },
+        { ...base.players[1]!, status: 'stayed' as const, numbers: [{ id: 'b8', kind: 'number' as const, value: 8, label: '8' }, { id: 'b12', kind: 'number' as const, value: 12, label: '12' }], modifiers: [] },
+        { ...base.players[2]!, status: 'active' as const, numbers: [{ id: 'c4', kind: 'number' as const, value: 4, label: '4' }], modifiers: [] },
+      ],
+    };
+    expect(flip7VengeanceGame.botAction(stealState, 'p1', rng, 'tactical')).toEqual({
+      type: 'RESOLVE_ACTION',
+      targetPlayerId: 'p2',
+      cardId: 'b12',
+    });
+  });
+
+  it('GameRunner.suggestBotAction supports both chill and tactical across all games', () => {
     for (const game of ALL_GAMES) {
       const runner = new GameRunner(game);
       const count = Math.max(game.meta.minPlayers, game.meta.supportsTeams ? 4 : 2);

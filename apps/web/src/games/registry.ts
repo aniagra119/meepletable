@@ -29,6 +29,17 @@ const BOARD_REGISTRY: Record<string, React.LazyExoticComponent<AnyBoardComponent
   wingspan: React.lazy(() =>
     import('./wingspan/Board').then((m) => ({ default: m.WingspanBoard as AnyBoardComponent })),
   ),
+  splendor: React.lazy(() =>
+    import('./splendor/Board').then((m) => ({ default: m.SplendorBoard as AnyBoardComponent })),
+  ),
+  'flip-7': React.lazy(() =>
+    import('./flip-7/Board').then((m) => ({ default: m.Flip7Board as AnyBoardComponent })),
+  ),
+  'flip-7-vengeance': React.lazy(() =>
+    import('./flip-7-vengeance/Board').then((m) => ({
+      default: m.Flip7VengeanceBoard as AnyBoardComponent,
+    })),
+  ),
 };
 
 export function getGameBoard(gameId: string) {

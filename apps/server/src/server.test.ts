@@ -68,7 +68,7 @@ describe('MeepleTable Server Integration', () => {
     // Verify all 8 games listed
     const gamesRes = await fetch(`${base}/api/games`);
     const gamesData = (await gamesRes.json()) as { games: Array<{ id: string }> };
-    expect(gamesData.games).toHaveLength(8);
+    expect(gamesData.games).toHaveLength(11);
 
     // 2. Create a Skull King async room & join as Bob
     const createRes = await fetch(`${base}/api/rooms`, {
@@ -928,7 +928,7 @@ describe('MeepleTable Server Integration', () => {
     expect(metricsRes.status).toBe(200);
     const metrics = (await metricsRes.json()) as { ok: boolean; gamesCount: number; activeRooms: number };
     expect(metrics.ok).toBe(true);
-    expect(metrics.gamesCount).toBe(8);
+    expect(metrics.gamesCount).toBe(11);
 
     // 2. Create guest & room
     const g1 = (await (

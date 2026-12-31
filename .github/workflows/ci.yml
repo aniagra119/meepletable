@@ -213,7 +213,7 @@ jobs:
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
           for i in $(seq 1 30); do
             BODY=$(docker compose -f /opt/meepletable/app/deploy/docker-compose.aws.yml exec -T meepletable wget -qO- "http://127.0.0.1:3001/api/health" 2>/dev/null || true)
-            if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -q '"gamesCount":8'; then
+            if echo "$BODY" | grep -q '"ok":true' && echo "$BODY" | grep -Eq '"gamesCount":(1[1-9]|[2-9][0-9])'; then
               echo "Backend health check passed: $BODY"
               docker image prune -f >/dev/null 2>&1 || true
               exit 0

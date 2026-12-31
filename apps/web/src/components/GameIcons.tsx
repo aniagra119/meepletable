@@ -2,6 +2,7 @@ import React from 'react';
 
 export const TABLE_SURFACE_CLASS: Record<string, string> = {
   'century-spice-road': 'table-wood-mahogany',
+  splendor: 'table-splendor-velvet',
   wingspan: 'table-parchment-wingspan',
   decrypto: 'table-spy-console',
   faraway: 'table-alula-atlas',
@@ -9,6 +10,8 @@ export const TABLE_SURFACE_CLASS: Record<string, string> = {
   'skull-king': 'table-pirate-oak',
   jungo: 'table-felt-emerald',
   dixit: 'table-dream-theater',
+  'flip-7': 'table-flip7-indigo',
+  'flip-7-vengeance': 'table-flip7-crimson',
 };
 
 export function GameEmblem({ gameId, className = 'w-10 h-10' }: { gameId: string; className?: string }) {
@@ -99,6 +102,33 @@ export function GameEmblem({ gameId, className = 'w-10 h-10' }: { gameId: string
           <circle cx="35" cy="27" r="1.4" fill="#e5dfd2" />
         </svg>
       );
+    case 'splendor':
+      return (
+        <svg viewBox="0 0 48 48" className={className}>
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#12211d" stroke="rgba(110,231,183,0.35)" strokeWidth="1.5" />
+          <polygon points="24,9 37,20 31,37 17,37 11,20" fill="#10b981" stroke="#e5dfd2" strokeWidth="1.3" strokeLinejoin="round" />
+          <polygon points="24,9 30,20 24,37 18,20" fill="#6ee7b7" opacity="0.45" />
+          <line x1="11" y1="20" x2="37" y2="20" stroke="#e5dfd2" strokeWidth="1" opacity="0.7" />
+        </svg>
+      );
+    case 'flip-7':
+      return (
+        <svg viewBox="0 0 48 48" className={className}>
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#111d30" stroke="rgba(56,189,248,0.4)" strokeWidth="1.5" />
+          <rect x="12" y="10" width="24" height="28" rx="4" fill="#0ea5e9" opacity="0.2" stroke="#7dd3fc" strokeWidth="1.4" />
+          <text x="24" y="31" fontSize="20" fontWeight="900" fill="#e0f2fe" textAnchor="middle">7</text>
+        </svg>
+      );
+    case 'flip-7-vengeance':
+      return (
+        <svg viewBox="0 0 48 48" className={className}>
+          <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="13" fill="#261016" stroke="rgba(244,63,94,0.45)" strokeWidth="1.5" />
+          <rect x="12" y="10" width="24" height="28" rx="4" fill="#f43f5e" opacity="0.22" stroke="#fda4af" strokeWidth="1.4" />
+          <text x="24" y="31" fontSize="19" fontWeight="900" fill="#ffe4e6" textAnchor="middle">13</text>
+          <path d="M10 14 L17 9" stroke="#fbbf24" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M38 14 L31 9" stroke="#fbbf24" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 48 48" className={className}>
@@ -156,6 +186,21 @@ const GAME_COVER_ART: Record<string, CoverArtMeta> = {
     cards: ['/art/dixit/cards-v2/dix-1.webp', '/art/dixit/cards-v2/dix-2.webp', '/art/dixit/cards-v2/dix-4.webp'],
     wash: 'from-black/35 via-black/25 to-[#16181d]',
   },
+  splendor: {
+    bg: '/art/splendor/table-splendor.webp',
+    cards: ['/art/splendor/table-splendor.webp', '/art/splendor/table-splendor.webp', '/art/splendor/table-splendor.webp'],
+    wash: 'from-black/30 via-black/25 to-[#16181d]',
+  },
+  'flip-7': {
+    bg: '/art/flip-7/table-flip-7.webp',
+    cards: ['/art/flip-7/table-flip-7.webp', '/art/flip-7/table-flip-7.webp', '/art/flip-7/table-flip-7.webp'],
+    wash: 'from-black/30 via-black/25 to-[#16181d]',
+  },
+  'flip-7-vengeance': {
+    bg: '/art/flip-7-vengeance/table-flip-7-vengeance.webp',
+    cards: ['/art/flip-7-vengeance/table-flip-7-vengeance.webp', '/art/flip-7-vengeance/table-flip-7-vengeance.webp', '/art/flip-7-vengeance/table-flip-7-vengeance.webp'],
+    wash: 'from-black/30 via-black/25 to-[#16181d]',
+  },
 };
 
 export function GameCoverBanner({
@@ -182,25 +227,65 @@ export function GameCoverBanner({
       <div className={`absolute inset-0 bg-gradient-to-b ${art.wash}`} />
 
       {/* Fanned mini-card showcase anchored top-right clear of bottom titles/buttons */}
-      {!hideFan && (
-        <div className="absolute right-3.5 top-2.5 flex items-center pointer-events-none">
-          <img
-            src={art.cards[0]}
-            alt=""
-            className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-white/20 shadow-lg -rotate-12 -mr-2.5 opacity-90"
-           loading="lazy" decoding="async"/>
-          <img
-            src={art.cards[1]}
-            alt=""
-            className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md object-cover border border-white/30 shadow-2xl z-10"
-           loading="lazy" decoding="async"/>
-          <img
-            src={art.cards[2]}
-            alt=""
-            className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-white/20 shadow-lg rotate-12 -ml-2.5 opacity-90"
-           loading="lazy" decoding="async"/>
-        </div>
-      )}
+      {!hideFan &&
+        (gameId === 'splendor' ? (
+          <div className="absolute right-3.5 top-2.5 flex items-center pointer-events-none">
+            <div className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md bg-gradient-to-b from-blue-900 to-slate-950 border border-sky-300/45 shadow-lg -rotate-12 -mr-2.5 flex flex-col items-center justify-between p-1">
+              <span className="text-[9px] font-black text-sky-200 self-start leading-none">2</span>
+              <span className="w-3 h-3 rounded-sm bg-sky-400 rotate-45 opacity-90" />
+            </div>
+            <div className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md bg-gradient-to-b from-emerald-900 to-slate-950 border border-amber-300/65 shadow-2xl z-10 flex flex-col items-center justify-between p-1">
+              <span className="text-[10px] font-black text-amber-200 self-start leading-none">4</span>
+              <span className="w-3.5 h-3.5 rounded-sm bg-emerald-400 rotate-45 shadow" />
+            </div>
+            <div className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md bg-gradient-to-b from-rose-900 to-slate-950 border border-rose-300/45 shadow-lg rotate-12 -ml-2.5 flex flex-col items-center justify-between p-1">
+              <span className="text-[9px] font-black text-rose-200 self-start leading-none">3</span>
+              <span className="w-3 h-3 rounded-sm bg-rose-400 rotate-45 opacity-90" />
+            </div>
+          </div>
+        ) : gameId === 'flip-7' ? (
+          <div className="absolute right-3.5 top-2.5 flex items-center pointer-events-none">
+            <div className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md bg-gradient-to-b from-sky-700 to-slate-950 border border-sky-300/55 shadow-lg -rotate-12 -mr-2.5 flex items-center justify-center font-display font-black text-sm text-sky-100">
+              5
+            </div>
+            <div className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md bg-gradient-to-b from-amber-500 to-amber-950 border border-amber-200/75 shadow-2xl z-10 flex items-center justify-center font-display font-black text-lg text-amber-50">
+              7
+            </div>
+            <div className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md bg-gradient-to-b from-indigo-600 to-violet-950 border border-indigo-200/55 shadow-lg rotate-12 -ml-2.5 flex items-center justify-center font-display font-black text-xs text-indigo-100">
+              ×2
+            </div>
+          </div>
+        ) : gameId === 'flip-7-vengeance' ? (
+          <div className="absolute right-3.5 top-2.5 flex items-center pointer-events-none">
+            <div className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md bg-gradient-to-b from-red-700 to-black border border-red-400/65 shadow-lg -rotate-12 -mr-2.5 flex items-center justify-center font-display font-black text-xs text-red-100">
+              ÷2
+            </div>
+            <div className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md bg-gradient-to-b from-amber-500/80 to-emerald-950 border border-amber-200/80 shadow-2xl z-10 flex items-center justify-center font-display font-black text-base text-amber-100">
+              13
+            </div>
+            <div className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md bg-gradient-to-b from-orange-600 to-red-950 border border-orange-300/65 shadow-lg rotate-12 -ml-2.5 flex items-center justify-center font-display font-black text-sm text-orange-100">
+              0
+            </div>
+          </div>
+        ) : (
+          <div className="absolute right-3.5 top-2.5 flex items-center pointer-events-none">
+            <img
+              src={art.cards[0]}
+              alt=""
+              className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-white/20 shadow-lg -rotate-12 -mr-2.5 opacity-90"
+             loading="lazy" decoding="async"/>
+            <img
+              src={art.cards[1]}
+              alt=""
+              className="w-9 h-[50px] sm:w-10 sm:h-[58px] rounded-md object-cover border border-white/30 shadow-2xl z-10"
+             loading="lazy" decoding="async"/>
+            <img
+              src={art.cards[2]}
+              alt=""
+              className="w-8 h-11 sm:w-9 sm:h-[52px] rounded-md object-cover border border-white/20 shadow-lg rotate-12 -ml-2.5 opacity-90"
+             loading="lazy" decoding="async"/>
+          </div>
+        ))}
     </div>
   );
 }

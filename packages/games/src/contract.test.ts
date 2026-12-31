@@ -16,7 +16,7 @@ function makeSeats(count: number, supportsTeams: boolean): PlayerSeat[] {
   }));
 }
 
-describe('All 8 Game Plugins Contract Suite', () => {
+describe('All Game Plugins Contract Suite', () => {
   for (const game of ALL_GAMES) {
     describe(game.meta.name, () => {
       const playerCount = Math.max(game.meta.minPlayers, Math.min(4, game.meta.maxPlayers));
