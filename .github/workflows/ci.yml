@@ -36,7 +36,7 @@ jobs:
           if echo "$CHANGED" | grep -qE '^(apps/web/|packages/engine/|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
             WEB=true
           fi
-          if echo "$CHANGED" | grep -qE '^(apps/server/|packages/engine/|packages/games/|Dockerfile$|deploy/Dockerfile\.runtime$|deploy/Caddyfile$|deploy/docker-compose\.aws\.yml$|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
+          if echo "$CHANGED" | grep -qE '^(apps/server/|packages/engine/|packages/games/|Dockerfile$|deploy/Dockerfile\.runtime(\.dockerignore)?$|deploy/Caddyfile$|deploy/docker-compose\.aws\.yml$|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
             SERVER=true
           fi
           echo "web=${WEB}" >> "$GITHUB_OUTPUT"
@@ -206,7 +206,7 @@ jobs:
             packages/engine/package.json packages/engine/dist \
             packages/games/package.json packages/games/dist \
             apps/server/package.json apps/server/dist \
-            deploy/docker-compose.aws.yml deploy/Caddyfile deploy/Dockerfile.runtime
+            deploy/docker-compose.aws.yml deploy/Caddyfile deploy/Dockerfile.runtime deploy/Dockerfile.runtime.dockerignore
           ls -lh "/tmp/meepletable-server-${SHORT}.tar.gz"
           aws s3 cp "/tmp/meepletable-server-${SHORT}.tar.gz" \
             "s3://${BACKUP_BUCKET}/releases/server-${SHORT}.tar.gz" --only-show-errors

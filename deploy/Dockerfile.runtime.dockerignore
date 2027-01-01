@@ -1,0 +1,13 @@
+*
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!packages/engine/package.json
+!packages/engine/dist
+!packages/engine/dist/**
+!packages/games/package.json
+!packages/games/dist
+!packages/games/dist/**
+!apps/server/package.json
+!apps/server/dist
+!apps/server/dist/**
