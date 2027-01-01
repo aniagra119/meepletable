@@ -25,7 +25,7 @@ flowchart TB
     LCAN --> CWA["CloudWatch Alarms<br/>CanaryDown · HighLatency"]
     CWA --> SNS["SNS meepletable-alerts<br/>(Dedicated Gmail alias + label)"]
     GHA["GitHub Actions (main push)"] -->|"OIDC AssumeRoleWithWebIdentity"| S3A
-    GHA -->|"Release tarball"| S3B
+    GHA -->|"Slim server dist/ tarball"| S3B
     GHA -->|"AWS SSM Hybrid SendCommand (No SSH port 22)"| APP
 ```
 
@@ -90,7 +90,7 @@ On `SIGTERM`, the container broadcasts `server_restarting` over WebSockets and e
 
 | Path / Service | Purpose |
 | :--- | :--- |
-| `/opt/meepletable/app` | Extracted release tarball from S3 + `deploy/.env` (`chmod 600`) |
+| `/opt/meepletable/app` | Extracted slim prebuilt `dist/` tarball from S3 + `deploy/Dockerfile.runtime` + `deploy/.env` (`chmod 600`) |
 | `/opt/meepletable/data/meepletable.sqlite` | Persistent disk SQLite database (`WAL` mode) mounted at `/app/data` |
 | `/opt/meepletable/backups/` | Rolling local hot SQLite snapshots (`pre-deploy-<sha>.sqlite`, last 10 retained) |
 | `meepletable` container | Slim `server-runner` image (Node.js 22 + Fastify 5 + `ws` API/WS + voice signaling only, no static web bundle) on internal port `3001` (`awslogs` → `/meepletable/app`) |

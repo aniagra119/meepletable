@@ -21,9 +21,9 @@
 - **Reverse Scoring:** Regions score right-to-left (`8 → 1`); each card's prerequisites and quest only see cards to its right plus Sanctuaries.
 
 ## 5. Classic Art (2–5 players)
-- **Deck:** 65 cards across 5 Exhibitions (11 `+1` masterpiece and 2 `-1` critique cards per exhibition), illustrated with curated public-domain paintings.
-- **Seasons:** Optional `3×` Triple opening bet before the season starts, then turns playing 2 cards into the communal gallery and optionally placing 1 prediction chip on an exclusive slot (`≤2` to `≥8`).
-- **Final Round & Scoring:** Betting closes on the final round, and each player holding 3 cards hangs 2 and **discards 1 face-down**. Correct bets score Prestige and return the chip; missed bets forfeit the chip. Dropping to `≤1` chip refunds all 6 chips for the next season.
+- **Deck:** 65 cards across 5 Exhibitions (11 `+1` masterpiece and 2 `-1` critique cards per exhibition), illustrated with curated public-domain paintings. Deals 11 cards (2–3p, plus a 10-card House deck in 2p), 9 (4p), or 7 (5p) after revealing 2 starter cards face-up.
+- **Seasons:** Opening High-Risk wager (`2×` with 1 token, or `3×` Double Down with 2 tokens), then turns hanging 2 artworks (+1 House card in 2p) and optionally placing 1 token (`1×`) or Double Down (`2×`, once/season) on exclusive tracks (`1−..4−` / `5+..8+`).
+- **Final Round & Scoring:** Betting closes on the final round (3 cards left): simultaneously hang 2 artworks and **discard 1 face-down** (+2 House cards in 2p). Winning bets advance that Category track (max 10); in Official mode, only tracks at `5–10` count once every Category has a curator at `5+`. Dropping to `≤1` token refunds all 6 for the next season.
 
 ## 6. Skull King (2–8 players)
 - **Deck (70 cards, 2021 edition):** 4 suits `1–14` (`jolly_roger` black trump), 5 Escapes, 5 Pirates, 2 Mermaids, 1 Skull King, 1 Tigress.
@@ -40,8 +40,8 @@
 - **Scoring:** Some guessers correct → Storyteller +3 & correct guessers +3. All or none correct → Storyteller 0 & others +2. Plus uncapped +1 per vote received on decoy cards. Automatic discard reshuffle until target score (30 Standard / 20 Quick).
 
 ## 9. Splendor (2–4 players)
-- **Components:** 90 Development Cards (`40` Tier 1, `30` Tier 2, `20` Tier 3), 10 base-game Noble tiles (`5× 4-4`, `5× 3-3-3`, +3 VP each), 5 gem colors (`4/5/7` per color for `2/3/4p`) + `5` Gold wild tokens.
-- **Turn Actions:** Take 3 distinct gems, Take 2 same gems (`≥4` in pile), Reserve 1 card (`+1 Gold`, max 3; deck top blind-reserved & masked from opponents), or Buy 1 card using permanent card-bonus discounts + Gold wilds.
+- **Components:** Exact 90 printed Space Cowboys base-game Development Cards (`40` Tier 1, `30` Tier 2, `20` Tier 3), 10 base-game Noble tiles (`5× 4-4`, `5× 3-3-3`, +3 VP each), 5 gem colors (`4/5/7` per color for `2/3/4p`) + `5` Gold wild tokens.
+- **Turn Actions:** Take 3 distinct gems, Take 2 same gems (`≥4` in pile), Reserve 1 card (`+1 Gold`, max 3; deck top blind-reserved & masked from opponents), Buy 1 card using permanent card-bonus discounts + Gold wilds, or `PASS` only when no legal move exists (deadlock guard).
 - **Limits & Endgame:** 10-token cap (`RETURN_TOKENS`), auto-noble visit (max 1/turn; `CHOOSE_NOBLE` when multiple qualify), triggers at 15 VP (12 VP Quick) and finishes the round equally. Tiebreaker: fewest purchased development cards.
 
 ## 10. Flip 7 (2–8 players)
