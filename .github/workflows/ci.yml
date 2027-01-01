@@ -18,7 +18,7 @@ jobs:
       web: ${{ steps.detect.outputs.web }}
       server: ${{ steps.detect.outputs.server }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - id: detect
@@ -48,11 +48,11 @@ jobs:
       group: ci-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.15.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -68,18 +68,18 @@ jobs:
       group: ci-mobile-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.15.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
@@ -111,11 +111,11 @@ jobs:
       CLOUDFRONT_DIST_ID: EYKLZ0WB6I6XY
       VITE_CDN_URL: https://d3oz0x0nryfxe9.cloudfront.net
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.15.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -127,7 +127,7 @@ jobs:
           pnpm --filter @meepletable/web build
 
       - name: Configure AWS credentials via GitHub OIDC (no static keys)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
           aws-region: ap-south-1
@@ -176,11 +176,11 @@ jobs:
       SSM_INSTANCE_ID: mi-0d8bb794f9354a42b
       BACKUP_BUCKET: meepletable-backups-058264095790
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.15.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -193,7 +193,7 @@ jobs:
           pnpm --filter @meepletable/server build
 
       - name: Configure AWS credentials via GitHub OIDC (no static keys)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
           aws-region: ap-south-1
