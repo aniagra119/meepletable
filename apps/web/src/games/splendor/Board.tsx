@@ -283,7 +283,7 @@ export function SplendorBoard({ view, viewerId, isYourTurn, onAction }: GameBoar
 
         <div className="rounded-2xl bg-[#111514]/85 border border-white/[0.09] p-2.5 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 w-full sm:w-auto flex-nowrap">
               {GEM_COLORS.map((c) => (
                 <SplendorGemChip
                   key={c}
@@ -342,35 +342,70 @@ export function SplendorBoard({ view, viewerId, isYourTurn, onAction }: GameBoar
       </div>
 
       {/* 3-Tier Market Grid (Tier 3 -> Tier 1) */}
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {([3, 2, 1] as CardTier[]).map((tier) => {
-          const deckColor =
+          const deckTheme =
             tier === 3
-              ? 'from-sky-950/90 to-slate-950 border-sky-400/35 text-sky-200'
+              ? {
+                  outer: 'from-[#1e3562] via-[#17284a] to-[#0f1a33] border-[#7aa2ea]/55 text-sky-100',
+                  frame: 'border-[#9ec0ff]/35',
+                  roman: 'III',
+                  pips: 3,
+                  pipColor: 'bg-sky-200',
+                }
               : tier === 2
-                ? 'from-amber-950/90 to-stone-950 border-amber-400/35 text-amber-200'
-                : 'from-emerald-950/90 to-slate-950 border-emerald-400/35 text-emerald-200';
+                ? {
+                    outer: 'from-[#6b4d1b] via-[#4a3412] to-[#2e200b] border-[#e6be73]/55 text-amber-100',
+                    frame: 'border-[#f0cf8e]/35',
+                    roman: 'II',
+                    pips: 2,
+                    pipColor: 'bg-amber-200',
+                  }
+                : {
+                    outer: 'from-[#144a38] via-[#0f3629] to-[#0a231b] border-[#66cfa8]/55 text-emerald-100',
+                    frame: 'border-[#8be0bf]/35',
+                    roman: 'I',
+                    pips: 1,
+                    pipColor: 'bg-emerald-200',
+                  };
+          const canBlindReserve =
+            canActPlay && (me?.reservedCount ?? 3) < 3 && view.deckCounts[tier] > 0;
           return (
-            <div key={tier} className="grid grid-cols-[50px_1fr] sm:grid-cols-[68px_1fr] gap-2 items-stretch">
+            <div key={tier} className="grid grid-cols-[54px_1fr] sm:grid-cols-[74px_1fr] gap-2 items-stretch">
               <button
                 type="button"
-                disabled={!canActPlay || (me?.reservedCount ?? 3) >= 3 || view.deckCounts[tier] <= 0}
+                disabled={!canBlindReserve}
                 onClick={() => {
                   playCardSnap();
                   onAction({ type: 'RESERVE_CARD', tier });
                 }}
                 title="Blind-reserve top card (+1 Gold)"
-                className={`rounded-xl border bg-gradient-to-b ${deckColor} flex flex-col items-center justify-center p-1 text-center transition ${
-                  canActPlay && (me?.reservedCount ?? 3) < 3 && view.deckCounts[tier] > 0
-                    ? 'cursor-pointer hover:brightness-125'
-                    : 'opacity-70 cursor-default'
+                className={`relative h-[168px] sm:h-[192px] rounded-2xl border bg-gradient-to-b ${deckTheme.outer} p-1.5 flex flex-col items-center justify-between text-center shadow-[4px_5px_0_rgba(10,12,15,0.85),0_10px_18px_-4px_rgba(0,0,0,0.75)] transition ${
+                  canBlindReserve
+                    ? 'cursor-pointer hover:-translate-y-0.5 hover:brightness-115'
+                    : 'opacity-75 cursor-default'
                 }`}
               >
-                <span className="text-[9px] font-black uppercase tracking-wider">T{tier}</span>
-                <span className="font-display font-black text-base leading-tight">
-                  {view.deckCounts[tier]}
+                <span className={`w-full h-full rounded-xl border ${deckTheme.frame} flex flex-col items-center justify-between py-2.5 px-1 bg-black/15`}>
+                  <span className="flex items-center gap-0.5" aria-hidden="true">
+                    {Array.from({ length: deckTheme.pips }).map((_, idx) => (
+                      <span key={idx} className={`w-1.5 h-1.5 rounded-full ${deckTheme.pipColor} opacity-90 shadow`} />
+                    ))}
+                  </span>
+
+                  <span className="font-display font-black text-xl sm:text-2xl tracking-wider leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]">
+                    {deckTheme.roman}
+                  </span>
+
+                  <span className="flex flex-col items-center gap-0.5">
+                    <span className="px-1.5 py-0.5 rounded-full bg-black/55 border border-white/20 font-mono text-[11px] font-black leading-none text-[#f5efe0]">
+                      {view.deckCounts[tier]}
+                    </span>
+                    <span className="text-[7.5px] font-bold uppercase tracking-widest opacity-80">
+                      Blind
+                    </span>
+                  </span>
                 </span>
-                <span className="text-[8px] opacity-75">Blind</span>
               </button>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 min-w-0">
@@ -379,7 +414,7 @@ export function SplendorBoard({ view, viewerId, isYourTurn, onAction }: GameBoar
                     return (
                       <div
                         key={`empty-${tier}-${slot}`}
-                        className="h-[132px] sm:h-[144px] rounded-xl border border-dashed border-white/[0.08] bg-black/20"
+                        className="h-[168px] sm:h-[192px] rounded-2xl border border-dashed border-white/[0.10] bg-black/25"
                       />
                     );
                   }
