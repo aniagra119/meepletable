@@ -33,10 +33,10 @@ jobs:
           echo "$CHANGED"
           WEB=false
           SERVER=false
-          if echo "$CHANGED" | grep -qE '^(apps/web/|packages/engine/|packages/games/|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
+          if echo "$CHANGED" | grep -qE '^(apps/web/|packages/engine/|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
             WEB=true
           fi
-          if echo "$CHANGED" | grep -qE '^(apps/server/|packages/engine/|packages/games/|Dockerfile$|deploy/Caddyfile$|deploy/docker-compose\.aws\.yml$|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
+          if echo "$CHANGED" | grep -qE '^(apps/server/|packages/engine/|packages/games/|Dockerfile$|deploy/Dockerfile\.runtime$|deploy/Caddyfile$|deploy/docker-compose\.aws\.yml$|pnpm-lock\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'; then
             SERVER=true
           fi
           echo "web=${WEB}" >> "$GITHUB_OUTPUT"
@@ -78,7 +78,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      - id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm exec playwright install-deps chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       - run: pnpm test:mobile
 
   deploy-web:
@@ -148,8 +159,8 @@ jobs:
             --paths "/index.html" "/sw.js" "/manifest.json"
 
   deploy-server:
-    needs: [verify, mobile-ui, changes, deploy-web]
-    if: always() && needs.verify.result == 'success' && needs.mobile-ui.result == 'success' && (needs.deploy-web.result == 'success' || needs.deploy-web.result == 'skipped') && needs.changes.outputs.server == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [verify, mobile-ui, changes]
+    if: needs.verify.result == 'success' && needs.mobile-ui.result == 'success' && needs.changes.outputs.server == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -166,6 +177,20 @@ jobs:
       BACKUP_BUCKET: meepletable-backups-058264095790
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Build slim server artifacts on runner
+        run: |
+          pnpm install --frozen-lockfile --filter @meepletable/server...
+          pnpm --filter @meepletable/engine build
+          pnpm --filter @meepletable/games build
+          pnpm --filter @meepletable/server build
 
       - name: Configure AWS credentials via GitHub OIDC (no static keys)
         uses: aws-actions/configure-aws-credentials@v4
@@ -173,13 +198,19 @@ jobs:
           role-to-assume: arn:aws:iam::058264095790:role/meepletable-github-deploy
           aws-region: ap-south-1
 
-      - name: Upload release tarball to S3
+      - name: Upload slim runtime tarball to S3
         run: |
           SHORT="${GITHUB_SHA:0:7}"
-          git archive --format=tar.gz HEAD -o "/tmp/meepletable-${SHORT}.tar.gz"
-          aws s3 cp "/tmp/meepletable-${SHORT}.tar.gz" \
-            "s3://${BACKUP_BUCKET}/releases/${SHORT}.tar.gz" --only-show-errors
-          echo "RELEASE_KEY=releases/${SHORT}.tar.gz" >> "$GITHUB_ENV"
+          tar -czf "/tmp/meepletable-server-${SHORT}.tar.gz" \
+            package.json pnpm-workspace.yaml pnpm-lock.yaml \
+            packages/engine/package.json packages/engine/dist \
+            packages/games/package.json packages/games/dist \
+            apps/server/package.json apps/server/dist \
+            deploy/docker-compose.aws.yml deploy/Caddyfile deploy/Dockerfile.runtime
+          ls -lh "/tmp/meepletable-server-${SHORT}.tar.gz"
+          aws s3 cp "/tmp/meepletable-server-${SHORT}.tar.gz" \
+            "s3://${BACKUP_BUCKET}/releases/server-${SHORT}.tar.gz" --only-show-errors
+          echo "RELEASE_KEY=releases/server-${SHORT}.tar.gz" >> "$GITHUB_ENV"
           echo "SHORT_SHA=${SHORT}" >> "$GITHUB_ENV"
 
       - name: Deploy slim backend container & Caddy edge via SSM Hybrid (zero inbound SSH)
@@ -200,13 +231,36 @@ jobs:
             docker tag deploy-meepletable:latest deploy-meepletable:previous
           fi
           aws s3 cp "s3://__BACKUP_BUCKET__/__RELEASE_KEY__" /tmp/release.tar.gz --region __AWS_REGION__ --only-show-errors
+          rm -rf /opt/meepletable/app/packages/engine/dist /opt/meepletable/app/packages/games/dist /opt/meepletable/app/apps/server/dist
           tar -xzf /tmp/release.tar.gz -C /opt/meepletable/app && rm -f /tmp/release.tar.gz
-          DOMAIN=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/domain --query Parameter.Value --output text)
-          PUBLIC_BASE_URL=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/public_base_url --query Parameter.Value --output text)
-          CDN_ORIGIN=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/cdn_url --query Parameter.Value --output text)
-          MATCH_ARCHIVE_TABLE=$(aws ssm get-parameter --region __AWS_REGION__ --name /meepletable/match_archive_table --query Parameter.Value --output text)
-          printf 'DOMAIN=%s\nPUBLIC_BASE_URL=%s\nCDN_ORIGIN=%s\nMATCH_ARCHIVE_TABLE=%s\nAWS_REGION=%s\nADMIN_ACTIVITY_KEY=%s\n' \
-            "$DOMAIN" "$PUBLIC_BASE_URL" "$CDN_ORIGIN" "$MATCH_ARCHIVE_TABLE" "__AWS_REGION__" "__ADMIN_ACTIVITY_KEY__" > /opt/meepletable/app/deploy/.env
+          PARAMS_JSON=$(aws ssm get-parameters --region __AWS_REGION__ \
+            --names /meepletable/domain /meepletable/public_base_url /meepletable/cdn_url /meepletable/match_archive_table \
+            --output json)
+          PARAMS_JSON="$PARAMS_JSON" AWS_REGION_VAL="__AWS_REGION__" ADMIN_KEY_VAL="__ADMIN_ACTIVITY_KEY__" python3 - <<'ENVPY'
+          import json, os
+          data = json.loads(os.environ['PARAMS_JSON'])
+          params = {p['Name']: p['Value'] for p in data.get('Parameters', [])}
+          required = [
+              '/meepletable/domain',
+              '/meepletable/public_base_url',
+              '/meepletable/cdn_url',
+              '/meepletable/match_archive_table',
+          ]
+          missing = [k for k in required if k not in params]
+          if missing:
+              raise SystemExit(f"Missing SSM parameters: {missing}")
+          lines = [
+              f"DOMAIN={params['/meepletable/domain']}",
+              f"PUBLIC_BASE_URL={params['/meepletable/public_base_url']}",
+              f"CDN_ORIGIN={params['/meepletable/cdn_url']}",
+              f"MATCH_ARCHIVE_TABLE={params['/meepletable/match_archive_table']}",
+              f"AWS_REGION={os.environ['AWS_REGION_VAL']}",
+              f"ADMIN_ACTIVITY_KEY={os.environ['ADMIN_KEY_VAL']}",
+              "DOCKERFILE=deploy/Dockerfile.runtime",
+          ]
+          with open('/opt/meepletable/app/deploy/.env', 'w', encoding='utf-8') as f:
+              f.write("\n".join(lines) + "\n")
+          ENVPY
           chmod 600 /opt/meepletable/app/deploy/.env
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml up -d --build
           # Reload Caddy cleanly in case only Caddyfile changed
@@ -218,7 +272,7 @@ jobs:
               docker image prune -f >/dev/null 2>&1 || true
               exit 0
             fi
-            sleep 2
+            sleep 1
           done
           echo "Health check failed; rolling back to :previous"
           cd /opt/meepletable/app && docker compose -f deploy/docker-compose.aws.yml logs --tail=40 || true
@@ -256,7 +310,7 @@ jobs:
             --parameters file:///tmp/ssm-commands.json \
             --query "Command.CommandId" --output text)"
           echo "SSM CommandId: ${CMD_ID}"
-          for attempt in $(seq 1 120); do
+          for attempt in $(seq 1 180); do
             STATUS="$(aws ssm get-command-invocation \
               --command-id "${CMD_ID}" \
               --instance-id "${SSM_INSTANCE_ID}" \
@@ -270,7 +324,7 @@ jobs:
               aws ssm get-command-invocation --command-id "${CMD_ID}" --instance-id "${SSM_INSTANCE_ID}" --query "[StandardOutputContent,StandardErrorContent]" --output text
               exit 1
             fi
-            sleep 5
+            sleep 2
           done
           echo "::error::SSM deploy timed out"
           exit 1

@@ -35,19 +35,19 @@ flowchart TB
 
 Every pull request and push to `main` runs two parallel quality gates:
 - **`verify`:** `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck`, `pnpm lint` (Biome), and `pnpm test` (Vitest across engine, games, server, and web WebRTC mesh suites).
-- **`mobile-ui`:** Playwright `375×812` Chromium smoke & 3D card containment checks (`pnpm test:mobile`).
+- **`mobile-ui`:** Playwright `375×812` Chromium smoke & 3D card containment checks (`pnpm test:mobile`), caching `~/.cache/ms-playwright` across pushes.
 
-On pushes to `main` (or manual `workflow_dispatch`), a lightweight `changes` job routes deployment to **two independent OIDC jobs** (`meepletable-github-deploy`, **zero AWS keys and zero SSH keys**):
+On pushes to `main` (or manual `workflow_dispatch`), a lightweight `changes` job routes deployment to **two parallel, independent OIDC jobs** (`meepletable-github-deploy`, **zero AWS keys and zero SSH keys**):
 
 1. **`deploy-web` (Frontend → S3 + CloudFront, Zero Backend Restart):**
-   - Triggered by changes under `apps/web/**`, `packages/engine/**`, `packages/games/**`, or lockfile/workflow changes.
+   - Triggered by changes under `apps/web/**`, `packages/engine/**`, or lockfile/workflow changes.
    - Builds `@meepletable/web` with `VITE_CDN_URL=https://d3oz0x0nryfxe9.cloudfront.net` (rewriting Vite `base`, `/art/*` including Classic Art paintings via domain `artSlug` and path-versioned Dixit `cards-v2/`, and `/sfx/*` straight to CloudFront).
    - Uploads immutable `/assets/*`, `/art/*`, and `/sfx/*` first (`Cache-Control: public, max-age=31536000, immutable`), then uploads mutable shell files (`index.html`, `sw.js`, `manifest.json`, `icon.svg`) with `no-cache, must-revalidate`, and invalidates `/index.html`, `/sw.js`, and `/manifest.json`.
    - **Frontend-only edits ship with zero container rebuild and zero WebSocket disconnects.**
-2. **`deploy-server` (Backend → Slim `server-runner` Container via SSM Hybrid):**
-   - Triggered by changes under `apps/server/**`, `packages/**`, `Dockerfile`, `deploy/Caddyfile`, `deploy/docker-compose.aws.yml`, or lockfile/workflow changes (waits for `deploy-web` if both run so S3 already serves the new bundle before Caddy reloads).
-   - Packages `git archive HEAD` to `s3://<backup_bucket>/releases/<sha>.tar.gz` (3-day lifecycle) and invokes `AWS-RunShellScript` (`bash`) via **AWS Systems Manager Hybrid (`ssm:SendCommand`)** on the managed GCP `e2-micro` instance (`mi-*`).
-   - Snapshots SQLite via `sqlite3 .backup` to S3 (automatically triggering `meepletable-backup-verifier`), tags `:previous`, rebuilds only the slim `target: server-runner` API/WS image (no frontend build on the VM!), reloads Caddy, and polls BOTH `https://rollnight.duckdns.org/api/health` and the CDN-backed SPA HTML (`cloudfront.net/assets/`). Any failure rolls back to `:previous`.
+2. **`deploy-server` (Backend → Prebuilt `dist/` + `Dockerfile.runtime` via SSM Hybrid):**
+   - Triggered by changes under `apps/server/**`, `packages/**`, `Dockerfile`, `deploy/Dockerfile.runtime`, `deploy/Caddyfile`, `deploy/docker-compose.aws.yml`, or lockfile/workflow changes (runs in parallel with `deploy-web`).
+   - Compiles `@meepletable/engine`, `@meepletable/games`, and `@meepletable/server` on the GitHub Actions runner, packages only the slim runtime `dist/` + `package.json` manifests to `s3://<backup_bucket>/releases/server-<sha>.tar.gz` (3-day lifecycle), and invokes `AWS-RunShellScript` (`bash`) via **AWS Systems Manager Hybrid (`ssm:SendCommand`)** on the managed GCP `e2-micro` instance (`mi-*`).
+   - Snapshots SQLite via `sqlite3 .backup` to S3 (automatically triggering `meepletable-backup-verifier`), tags `:previous`, fetches all `/meepletable/*` SSM parameters in one batched call, swaps in `deploy/Dockerfile.runtime` (cached `node:22-alpine` + `pnpm install --prod`, zero `tsc` on the 1 GB VM!), reloads Caddy, and polls `/api/health`. Any failure rolls back to `:previous`.
 
 On `SIGTERM`, the container broadcasts `server_restarting` over WebSockets and executes `PRAGMA wal_checkpoint(PASSIVE)` before shutdown.
 

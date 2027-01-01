@@ -2,7 +2,7 @@ services:
   meepletable:
     build:
       context: ..
-      dockerfile: Dockerfile
+      dockerfile: ${DOCKERFILE:-Dockerfile}
       target: server-runner
     restart: unless-stopped
     environment:
