@@ -4,78 +4,135 @@ function cost(white = 0, blue = 0, green = 0, red = 0, black = 0): GemCost {
   return { white, blue, green, red, black };
 }
 
+function card(
+  id: string,
+  tier: CardTier,
+  bonus: GemColor,
+  points: number,
+  white: number,
+  blue: number,
+  green: number,
+  red: number,
+  black: number,
+): SplendorCard {
+  return { id, tier, bonus, points, cost: cost(white, blue, green, red, black) };
+}
+
 /**
- * Rotate cost distribution cleanly across the 5 gem colors so all 5 bonus colors
- * have balanced, official-style Splendor cost curves (90 cards total: 40/30/20).
+ * Exact 90 development cards from the printed Space Cowboys base game (40 / 30 / 20).
+ * Helper arguments: (id, tier, bonus, points, white, blue, green, red, black).
  */
-const RING: readonly GemColor[] = ['white', 'blue', 'green', 'red', 'black'];
-
-function makeRotatedCost(bonus: GemColor, offsets: Array<[number, number]>): GemCost {
-  const idx = RING.indexOf(bonus);
-  const c = cost();
-  for (const [step, amount] of offsets) {
-    const color = RING[(idx + step + 5) % 5]!;
-    c[color] += amount;
-  }
-  return c;
-}
-
-interface CardTemplate {
-  points: number;
-  offsets: Array<[number, number]>;
-}
-
-// 8 cards per bonus color × 5 = 40 Level 1 cards (exact official cost patterns)
-const TIER_1_TEMPLATES: readonly CardTemplate[] = [
-  { points: 0, offsets: [[1, 1], [2, 1], [3, 1], [4, 1]] },
-  { points: 0, offsets: [[1, 2], [2, 1], [3, 1], [4, 1]] },
-  { points: 0, offsets: [[1, 2], [2, 2], [3, 1]] },
-  { points: 0, offsets: [[0, 1], [2, 3], [3, 1]] },
-  { points: 0, offsets: [[2, 2], [4, 2]] },
-  { points: 0, offsets: [[1, 2], [4, 1]] },
-  { points: 0, offsets: [[1, 3]] },
-  { points: 1, offsets: [[3, 4]] },
-];
-
-// 6 cards per bonus color × 5 = 30 Level 2 cards (exact official cost patterns)
-const TIER_2_TEMPLATES: readonly CardTemplate[] = [
-  { points: 1, offsets: [[2, 3], [3, 2], [4, 2]] },
-  { points: 1, offsets: [[0, 2], [1, 3], [4, 3]] },
-  { points: 2, offsets: [[3, 5]] },
-  { points: 2, offsets: [[2, 1], [3, 4], [4, 2]] },
-  { points: 2, offsets: [[1, 3], [2, 5]] },
-  { points: 3, offsets: [[0, 6]] },
-];
-
-// 4 cards per bonus color × 5 = 20 Level 3 cards
-const TIER_3_TEMPLATES: readonly CardTemplate[] = [
-  { points: 3, offsets: [[1, 3], [2, 3], [3, 5], [4, 3]] },
-  { points: 4, offsets: [[4, 7]] },
-  { points: 4, offsets: [[0, 3], [3, 3], [4, 6]] },
-  { points: 5, offsets: [[0, 3], [4, 7]] },
-];
-
-function buildTier(tier: CardTier, templates: readonly CardTemplate[]): SplendorCard[] {
-  const out: SplendorCard[] = [];
-  let seq = 1;
-  for (const bonus of RING) {
-    for (const tpl of templates) {
-      out.push({
-        id: `sp-t${tier}-${seq++}`,
-        tier,
-        bonus,
-        points: tpl.points,
-        cost: makeRotatedCost(bonus, tpl.offsets),
-      });
-    }
-  }
-  return out;
-}
-
 export const SPLENDOR_DECK_DATA: readonly SplendorCard[] = [
-  ...buildTier(1, TIER_1_TEMPLATES),
-  ...buildTier(2, TIER_2_TEMPLATES),
-  ...buildTier(3, TIER_3_TEMPLATES),
+  // Tier 1 (40 cards: 8 per bonus color)
+  // Black (Onyx)
+  card('sp-t1-1', 1, 'black', 0, 1, 1, 1, 1, 0),
+  card('sp-t1-2', 1, 'black', 0, 1, 2, 1, 1, 0),
+  card('sp-t1-3', 1, 'black', 0, 2, 2, 0, 1, 0),
+  card('sp-t1-4', 1, 'black', 0, 0, 0, 1, 3, 1),
+  card('sp-t1-5', 1, 'black', 0, 0, 0, 2, 1, 0),
+  card('sp-t1-6', 1, 'black', 0, 2, 0, 2, 0, 0),
+  card('sp-t1-7', 1, 'black', 0, 0, 0, 3, 0, 0),
+  card('sp-t1-8', 1, 'black', 1, 0, 4, 0, 0, 0),
+  // Blue (Sapphire)
+  card('sp-t1-9', 1, 'blue', 0, 1, 0, 1, 1, 1),
+  card('sp-t1-10', 1, 'blue', 0, 1, 0, 1, 2, 1),
+  card('sp-t1-11', 1, 'blue', 0, 1, 0, 2, 2, 0),
+  card('sp-t1-12', 1, 'blue', 0, 0, 1, 3, 1, 0),
+  card('sp-t1-13', 1, 'blue', 0, 1, 0, 0, 0, 2),
+  card('sp-t1-14', 1, 'blue', 0, 0, 0, 2, 0, 2),
+  card('sp-t1-15', 1, 'blue', 0, 0, 0, 0, 0, 3),
+  card('sp-t1-16', 1, 'blue', 1, 0, 0, 0, 4, 0),
+  // White (Diamond)
+  card('sp-t1-17', 1, 'white', 0, 0, 1, 1, 1, 1),
+  card('sp-t1-18', 1, 'white', 0, 0, 1, 2, 1, 1),
+  card('sp-t1-19', 1, 'white', 0, 0, 2, 2, 0, 1),
+  card('sp-t1-20', 1, 'white', 0, 3, 1, 0, 0, 1),
+  card('sp-t1-21', 1, 'white', 0, 0, 0, 0, 2, 1),
+  card('sp-t1-22', 1, 'white', 0, 0, 2, 0, 0, 2),
+  card('sp-t1-23', 1, 'white', 0, 0, 3, 0, 0, 0),
+  card('sp-t1-24', 1, 'white', 1, 0, 0, 4, 0, 0),
+  // Green (Emerald)
+  card('sp-t1-25', 1, 'green', 0, 1, 1, 0, 1, 1),
+  card('sp-t1-26', 1, 'green', 0, 1, 1, 0, 1, 2),
+  card('sp-t1-27', 1, 'green', 0, 0, 1, 0, 2, 2),
+  card('sp-t1-28', 1, 'green', 0, 1, 3, 1, 0, 0),
+  card('sp-t1-29', 1, 'green', 0, 2, 1, 0, 0, 0),
+  card('sp-t1-30', 1, 'green', 0, 0, 2, 0, 2, 0),
+  card('sp-t1-31', 1, 'green', 0, 0, 0, 0, 3, 0),
+  card('sp-t1-32', 1, 'green', 1, 0, 0, 0, 0, 4),
+  // Red (Ruby)
+  card('sp-t1-33', 1, 'red', 0, 1, 1, 1, 0, 1),
+  card('sp-t1-34', 1, 'red', 0, 2, 1, 1, 0, 1),
+  card('sp-t1-35', 1, 'red', 0, 2, 0, 1, 0, 2),
+  card('sp-t1-36', 1, 'red', 0, 1, 0, 0, 1, 3),
+  card('sp-t1-37', 1, 'red', 0, 0, 2, 1, 0, 0),
+  card('sp-t1-38', 1, 'red', 0, 2, 0, 0, 2, 0),
+  card('sp-t1-39', 1, 'red', 0, 3, 0, 0, 0, 0),
+  card('sp-t1-40', 1, 'red', 1, 4, 0, 0, 0, 0),
+
+  // Tier 2 (30 cards: 6 per bonus color)
+  // Black (Onyx)
+  card('sp-t2-1', 2, 'black', 1, 3, 2, 2, 0, 0),
+  card('sp-t2-2', 2, 'black', 1, 3, 0, 3, 0, 2),
+  card('sp-t2-3', 2, 'black', 2, 0, 1, 4, 2, 0),
+  card('sp-t2-4', 2, 'black', 2, 0, 0, 5, 3, 0),
+  card('sp-t2-5', 2, 'black', 2, 5, 0, 0, 0, 0),
+  card('sp-t2-6', 2, 'black', 3, 0, 0, 0, 0, 6),
+  // Blue (Sapphire)
+  card('sp-t2-7', 2, 'blue', 1, 0, 2, 2, 3, 0),
+  card('sp-t2-8', 2, 'blue', 1, 0, 2, 3, 0, 3),
+  card('sp-t2-9', 2, 'blue', 2, 5, 3, 0, 0, 0),
+  card('sp-t2-10', 2, 'blue', 2, 2, 0, 0, 1, 4),
+  card('sp-t2-11', 2, 'blue', 2, 0, 5, 0, 0, 0),
+  card('sp-t2-12', 2, 'blue', 3, 0, 6, 0, 0, 0),
+  // White (Diamond)
+  card('sp-t2-13', 2, 'white', 1, 0, 0, 3, 2, 2),
+  card('sp-t2-14', 2, 'white', 1, 2, 3, 0, 3, 0),
+  card('sp-t2-15', 2, 'white', 2, 0, 0, 1, 4, 2),
+  card('sp-t2-16', 2, 'white', 2, 0, 0, 0, 5, 3),
+  card('sp-t2-17', 2, 'white', 2, 0, 0, 0, 5, 0),
+  card('sp-t2-18', 2, 'white', 3, 6, 0, 0, 0, 0),
+  // Green (Emerald)
+  card('sp-t2-19', 2, 'green', 1, 3, 0, 2, 3, 0),
+  card('sp-t2-20', 2, 'green', 1, 2, 3, 0, 0, 2),
+  card('sp-t2-21', 2, 'green', 2, 4, 2, 0, 0, 1),
+  card('sp-t2-22', 2, 'green', 2, 0, 5, 3, 0, 0),
+  card('sp-t2-23', 2, 'green', 2, 0, 0, 5, 0, 0),
+  card('sp-t2-24', 2, 'green', 3, 0, 0, 6, 0, 0),
+  // Red (Ruby)
+  card('sp-t2-25', 2, 'red', 1, 2, 0, 0, 2, 3),
+  card('sp-t2-26', 2, 'red', 1, 0, 3, 0, 2, 3),
+  card('sp-t2-27', 2, 'red', 2, 1, 4, 2, 0, 0),
+  card('sp-t2-28', 2, 'red', 2, 3, 0, 0, 0, 5),
+  card('sp-t2-29', 2, 'red', 2, 0, 0, 0, 0, 5),
+  card('sp-t2-30', 2, 'red', 3, 0, 0, 0, 6, 0),
+
+  // Tier 3 (20 cards: 4 per bonus color)
+  // Black (Onyx)
+  card('sp-t3-1', 3, 'black', 3, 3, 3, 5, 3, 0),
+  card('sp-t3-2', 3, 'black', 4, 0, 0, 0, 7, 0),
+  card('sp-t3-3', 3, 'black', 4, 0, 0, 3, 6, 3),
+  card('sp-t3-4', 3, 'black', 5, 0, 0, 0, 7, 3),
+  // Blue (Sapphire)
+  card('sp-t3-5', 3, 'blue', 3, 3, 0, 3, 3, 5),
+  card('sp-t3-6', 3, 'blue', 4, 7, 0, 0, 0, 0),
+  card('sp-t3-7', 3, 'blue', 4, 6, 3, 0, 0, 3),
+  card('sp-t3-8', 3, 'blue', 5, 7, 3, 0, 0, 0),
+  // White (Diamond)
+  card('sp-t3-9', 3, 'white', 3, 0, 3, 3, 5, 3),
+  card('sp-t3-10', 3, 'white', 4, 0, 0, 0, 0, 7),
+  card('sp-t3-11', 3, 'white', 4, 3, 0, 0, 3, 6),
+  card('sp-t3-12', 3, 'white', 5, 3, 0, 0, 0, 7),
+  // Green (Emerald)
+  card('sp-t3-13', 3, 'green', 3, 5, 3, 0, 3, 3),
+  card('sp-t3-14', 3, 'green', 4, 0, 7, 0, 0, 0),
+  card('sp-t3-15', 3, 'green', 4, 3, 6, 3, 0, 0),
+  card('sp-t3-16', 3, 'green', 5, 0, 7, 3, 0, 0),
+  // Red (Ruby)
+  card('sp-t3-17', 3, 'red', 3, 3, 5, 3, 0, 3),
+  card('sp-t3-18', 3, 'red', 4, 0, 0, 7, 0, 0),
+  card('sp-t3-19', 3, 'red', 4, 0, 3, 6, 3, 0),
+  card('sp-t3-20', 3, 'red', 5, 0, 0, 7, 3, 0),
 ];
 
 // 10 Official Base-Game Noble Tiles (5 × 4-4, 5 × 3-3-3; 3 Prestige Points each)

@@ -207,6 +207,53 @@ describe('Splendor rules & invariants', () => {
     });
   });
 
+  it('matches exact physical Space Cowboys color pairings, uniqueness, and demand totals', () => {
+    const colors = ['white', 'blue', 'green', 'red', 'black'] as const;
+    const uniqueKeys = new Set(
+      SPLENDOR_DECK_DATA.map((c) => [c.tier, c.bonus, c.points, ...colors.map((g) => c.cost[g])].join(',')),
+    );
+    expect(uniqueKeys.size).toBe(90);
+
+    const demand = (items: ReadonlyArray<{ req?: Record<string, number>; cost?: Record<string, number> }>) =>
+      Object.fromEntries(
+        colors.map((g) => [g, items.reduce((s, it) => s + ((it.cost ?? it.req)![g] ?? 0), 0)]),
+      );
+
+    expect(demand(SPLENDOR_DECK_DATA.filter((c) => c.tier === 1))).toEqual({
+      white: 33, blue: 33, green: 33, red: 33, black: 33,
+    });
+    expect(demand(SPLENDOR_DECK_DATA.filter((c) => c.tier === 2))).toEqual({
+      white: 41, blue: 41, green: 41, red: 41, black: 41,
+    });
+    expect(demand(SPLENDOR_DECK_DATA.filter((c) => c.tier === 3))).toEqual({
+      white: 43, blue: 43, green: 43, red: 43, black: 43,
+    });
+    expect(demand(SPLENDOR_NOBLES_DATA)).toEqual({
+      white: 17, blue: 17, green: 17, red: 17, black: 17,
+    });
+
+    // Spot-check signature non-cyclic printed cards
+    const has = (
+      tier: 1 | 2 | 3,
+      bonus: (typeof colors)[number],
+      points: number,
+      expected: Record<(typeof colors)[number], number>,
+    ) =>
+      SPLENDOR_DECK_DATA.some(
+        (c) =>
+          c.tier === tier &&
+          c.bonus === bonus &&
+          c.points === points &&
+          colors.every((g) => c.cost[g] === expected[g]),
+      );
+
+    expect(has(2, 'blue', 2, { white: 0, blue: 5, green: 0, red: 0, black: 0 })).toBe(true);
+    expect(has(2, 'green', 2, { white: 0, blue: 0, green: 5, red: 0, black: 0 })).toBe(true);
+    expect(has(2, 'red', 2, { white: 0, blue: 0, green: 0, red: 0, black: 5 })).toBe(true);
+    expect(has(1, 'black', 1, { white: 0, blue: 4, green: 0, red: 0, black: 0 })).toBe(true);
+    expect(has(3, 'black', 5, { white: 0, blue: 0, green: 0, red: 7, black: 3 })).toBe(true);
+  });
+
   it('rejects PASS when a legal move exists and permits PASS on a true deadlock', () => {
     const runner = new GameRunner(splendorGame);
     const snap = runner.init(seats(2), undefined, 77);
